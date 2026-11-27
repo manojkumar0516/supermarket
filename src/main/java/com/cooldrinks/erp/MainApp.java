@@ -1,0 +1,33 @@
+package com.cooldrinks.erp;
+
+import com.cooldrinks.erp.database.DatabaseInitializer;
+import com.cooldrinks.erp.ui.views.LoginView;
+import javafx.application.Application;
+import javafx.stage.Stage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class MainApp extends Application {
+    private static final Logger logger = LoggerFactory.getLogger(MainApp.class);
+
+    @Override
+    public void start(Stage primaryStage) {
+        try {
+            logger.info("Starting COOLDRINKS ERP application...");
+
+            // Step 1: Initialize local SQLite Database and schema tables
+            DatabaseInitializer.initialize();
+
+            // Step 2: Open Login View
+            LoginView loginView = new LoginView(primaryStage);
+            loginView.show();
+
+        } catch (Exception e) {
+            logger.error("Fatal error during application launch", e);
+        }
+    }
+
+    public static void main(String[] args) {
+        launch(args);
+    }
+}

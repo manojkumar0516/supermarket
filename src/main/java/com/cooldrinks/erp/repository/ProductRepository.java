@@ -1,0 +1,534 @@
+package com.cooldrinks.erp.repository;
+
+import com.cooldrinks.erp.database.DatabaseManager;
+import com.cooldrinks.erp.model.Product;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+public class ProductRepository {
+    private static final Logger logger = LoggerFactory.getLogger(ProductRepository.class);
+
+    public List<Product> findAll() {
+        List<Product> list = new ArrayList<>();
+        String sql = """
+            SELECT p.*, b.name as brand_name, c.name as category_name, u.code as unit_name
+            FROM products p
+            LEFT JOIN brands b ON p.brand_id = b.id
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN units u ON p.unit_id = u.id
+            ORDER BY p.name ASC;
+        """;
+        try (Connection conn = DatabaseManager.getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                list.add(mapResultSetToProduct(rs));
+            }
+        } catch (SQLException e) {
+            logger.error("Error listing products", e);
+        }
+        return list;
+    }
+
+    public List<Product> search(String query) {
+        if (query == null || query.trim().isEmpty()) {
+            return findAll();
+        }
+        String cleanQuery = query.trim();
+        String[] parts = cleanQuery.split("\\s+");
+        List<Product> list = new ArrayList<>();
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("""
+            SELECT p.*, b.name as brand_name, c.name as category_name, u.code as unit_name
+            FROM products p
+            LEFT JOIN brands b ON p.brand_id = b.id
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN units u ON p.unit_id = u.id
+            WHERE\s
+        """);
+
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) sb.append(" AND ");
+            sb.append("(p.name LIKE ? OR p.name_tamil LIKE ? OR p.code LIKE ? OR p.barcode LIKE ? OR b.name LIKE ?)");
+        }
+        sb.append(" ORDER BY p.name ASC;");
+
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sb.toString())) {
+            int paramIndex = 1;
+            for (String part : parts) {
+                String pattern = "%" + part + "%";
+                pstmt.setString(paramIndex++, pattern);
+                pstmt.setString(paramIndex++, pattern);
+                pstmt.setString(paramIndex++, pattern);
+                pstmt.setString(paramIndex++, pattern);
+                pstmt.setString(paramIndex++, pattern);
+            }
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapResultSetToProduct(rs));
+                }
+            }
+        } catch (SQLException e) {
+            logger.error("Error searching products with query: {}", query, e);
+        }
+
+        sortByRelevance(list, cleanQuery);
+        return list;
+    }
+
+    /**
+     * Sorts products by relevance based on search query.
+     * Items whose name or code starts with the query appear at the very top.
+     */
+    public static void sortByRelevance(List<Product> products, String query) {
+        if (products == null || products.isEmpty() || query == null || query.isBlank()) {
+            return;
+        }
+        String q = query.trim().toLowerCase();
+        products.sort((p1, p2) -> {
+            int score1 = calculateRelevanceScore(p1, q);
+            int score2 = calculateRelevanceScore(p2, q);
+            if (score1 != score2) {
+                return Integer.compare(score1, score2);
+            }
+            // Shorter product name first if both are in top prefix tiers (score <= 200)
+            String name1 = p1.getName() != null ? p1.getName() : "";
+            String name2 = p2.getName() != null ? p2.getName() : "";
+            if (score1 <= 200 && name1.length() != name2.length()) {
+                return Integer.compare(name1.length(), name2.length());
+            }
+            // Fallback: alphabetical
+            return name1.compareToIgnoreCase(name2);
+        });
+    }
+
+    public static int calculateRelevanceScore(Product p, String q) {
+        if (p == null) return 9999;
+
+        String name = p.getName() != null ? p.getName().trim().toLowerCase() : "";
+        String nameTamil = p.getNameTamil() != null ? p.getNameTamil().trim().toLowerCase() : "";
+        String code = p.getCode() != null ? p.getCode().trim().toLowerCase() : "";
+        String barcode = p.getBarcode() != null ? p.getBarcode().trim().toLowerCase() : "";
+        String brand = p.getBrandName() != null ? p.getBrandName().trim().toLowerCase() : "";
+
+        // 1. Exact match on Name, Tamil Name, Code, Barcode
+        if (name.equals(q) || nameTamil.equals(q)) return 10;
+        if (code.equals(q)) return 20;
+        if (barcode.equals(q)) return 30;
+
+        // 2. Name or Tamil Name starts with search query (Top priority for user typing letters)
+        // E.g. "Mango 200 ML" or "மாம்பழம்"
+        if (name.startsWith(q) || nameTamil.startsWith(q)) return 100;
+
+        // 3. Multi-word phrase where all query tokens exist in product name or Tamil name
+        if (q.contains(" ")) {
+            String[] queryTokens = q.split("\\s+");
+            boolean allTokensInName = true;
+            for (String token : queryTokens) {
+                if (!name.contains(token) && !nameTamil.contains(token)) {
+                    allTokensInName = false;
+                    break;
+                }
+            }
+            if (allTokensInName) {
+                return 120;
+            }
+        }
+
+        // 4. Code starts with query
+        if (code.startsWith(q)) return 150;
+
+        // 5. Barcode starts with query
+        if (barcode.startsWith(q)) return 160;
+
+        // 6. Brand starts with query
+        if (brand.startsWith(q)) return 170;
+
+        // 7. Name contains a word that starts with query
+        // E.g. "Real Mango" -> word "Mango" starts with "m"
+        String[] words = name.split("[\\s,\\-_/()\\[\\]]+");
+        boolean matchesNonUnitWord = false;
+        boolean matchesUnitWord = false;
+        int wordMatchIndex = -1;
+
+        for (int i = 0; i < words.length; i++) {
+            String w = words[i];
+            if (w.startsWith(q)) {
+                // If the word is a measurement unit (like "ml", "pet", "bottle") and user only typed a prefix (like "m"),
+                // do not treat it as a primary product identity match
+                if (isMeasurementUnit(w) && !w.equals(q)) {
+                    matchesUnitWord = true;
+                } else {
+                    matchesNonUnitWord = true;
+                    wordMatchIndex = i;
+                    break;
+                }
+            }
+        }
+
+        if (matchesNonUnitWord) {
+            return 200 + Math.min(wordMatchIndex * 5, 45);
+        }
+
+        // 8. Brand has a word starting with query
+        if (!brand.isEmpty()) {
+            String[] brandWords = brand.split("[\\s,\\-_/()\\[\\]]+");
+            for (String w : brandWords) {
+                if (w.startsWith(q)) {
+                    return 260;
+                }
+            }
+        }
+
+        // 9. Name contains the query
+        int nameIdx = name.indexOf(q);
+        if (nameIdx >= 0) {
+            boolean isUnitSuffix = matchesUnitWord;
+            // Check if match is inside a measurement suffix like "300ml" or "500ml" when typing "m"
+            if (!isUnitSuffix && q.equals("m") && nameIdx > 0 && Character.isDigit(name.charAt(nameIdx - 1))) {
+                isUnitSuffix = true;
+            }
+            if (isUnitSuffix) {
+                return 450 + Math.min(nameIdx, 40);
+            }
+            return 300 + Math.min(nameIdx, 90);
+        }
+
+        // 10. Code contains query
+        int codeIdx = code.indexOf(q);
+        if (codeIdx >= 0) {
+            return 500 + Math.min(codeIdx, 50);
+        }
+
+        // 11. Brand contains query
+        int brandIdx = brand.indexOf(q);
+        if (brandIdx >= 0) {
+            return 600 + Math.min(brandIdx, 50);
+        }
+
+        // 12. Barcode contains query
+        if (barcode.contains(q)) {
+            return 700;
+        }
+
+        return 900;
+    }
+
+    private static boolean isMeasurementUnit(String word) {
+        String w = word.toLowerCase();
+        return w.equals("ml") || w.equals("l") || w.equals("ltr") || w.equals("liter") || w.equals("litre")
+                || w.equals("litres") || w.equals("gm") || w.equals("g") || w.equals("kg")
+                || w.equals("pcs") || w.equals("pc") || w.equals("box") || w.equals("case")
+                || w.equals("can") || w.equals("pet") || w.equals("bottle");
+    }
+
+    public Optional<Product> findByBarcode(String barcode) {
+        String sql = """
+            SELECT p.*, b.name as brand_name, c.name as category_name, u.code as unit_name
+            FROM products p
+            LEFT JOIN brands b ON p.brand_id = b.id
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN units u ON p.unit_id = u.id
+            WHERE p.barcode = ? OR p.code = ?;
+        """;
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, barcode);
+            pstmt.setString(2, barcode);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    return Optional.of(mapResultSetToProduct(rs));
+                }
+            }
+        } catch (SQLException e) {
+            logger.error("Error finding product by barcode: {}", barcode, e);
+        }
+        return Optional.empty();
+    }
+
+    public String generateNextProductCode() {
+        String sql = "SELECT MAX(CAST(code AS INTEGER)) FROM products WHERE code GLOB '[0-9]*';";
+        try (Connection conn = DatabaseManager.getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            if (rs.next()) {
+                int max = rs.getInt(1);
+                if (max >= 100) {
+                    return String.valueOf(max + 1);
+                }
+            }
+        } catch (SQLException e) {
+            logger.error("Error generating next product code", e);
+        }
+        return "101";
+    }
+
+    public Optional<Product> findById(int id) {
+        String sql = """
+            SELECT p.*, b.name as brand_name, c.name as category_name, u.code as unit_name
+            FROM products p
+            LEFT JOIN brands b ON p.brand_id = b.id
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN units u ON p.unit_id = u.id
+            WHERE p.id = ?;
+        """;
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, id);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    return Optional.of(mapResultSetToProduct(rs));
+                }
+            }
+        } catch (SQLException e) {
+            logger.error("Error finding product by ID: {}", id, e);
+        }
+        return Optional.empty();
+    }
+
+    public boolean save(Product p) {
+        p.setCurrentStock(p.getOpeningStock());
+        String sql = """
+            INSERT INTO products (
+                code, barcode, name, name_tamil, brand_id, category_id, sub_category, size, unit_id, pack_size,
+                purchase_rate, selling_rate, box_selling_price, wholesale_rate, retail_rate, mrp, gst_percent, hsn_code,
+                cess_percent, min_stock, max_stock, reorder_level, opening_stock, opening_stock_value, current_stock, active, image_path
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        """;
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            setProductParameters(pstmt, p);
+            int rows = pstmt.executeUpdate();
+            if (rows > 0) {
+                try (ResultSet keys = pstmt.getGeneratedKeys()) {
+                    if (keys.next()) {
+                        p.setId(keys.getInt(1));
+                    }
+                }
+                return true;
+            }
+        } catch (SQLException e) {
+            logger.error("Error saving product: {}", p.getName(), e);
+        }
+        return false;
+    }
+
+    public boolean update(Product p) {
+        String sql = """
+            UPDATE products SET
+                code = ?, barcode = ?, name = ?, name_tamil = ?, brand_id = ?, category_id = ?, sub_category = ?, size = ?,
+                unit_id = ?, pack_size = ?, purchase_rate = ?, selling_rate = ?, box_selling_price = ?, wholesale_rate = ?,
+                retail_rate = ?, mrp = ?, gst_percent = ?, hsn_code = ?, cess_percent = ?, min_stock = ?,
+                max_stock = ?, reorder_level = ?, opening_stock = ?, opening_stock_value = ?, current_stock = ?, active = ?, image_path = ?
+            WHERE id = ?;
+        """;
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            setProductParameters(pstmt, p);
+            pstmt.setInt(28, p.getId());
+            return pstmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            logger.error("Error updating product ID: {}", p.getId(), e);
+            return false;
+        }
+    }
+
+    public void updateStock(Connection conn, int productId, int stockChange) throws SQLException {
+        String sql = "UPDATE products SET current_stock = current_stock + ? WHERE id = ?;";
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, stockChange);
+            pstmt.setInt(2, productId);
+            pstmt.executeUpdate();
+        }
+    }
+
+    public void updateStockAndRate(Connection conn, int productId, int stockChange, double newPurchaseRate) throws SQLException {
+        String sql = "UPDATE products SET current_stock = current_stock + ?, purchase_rate = ? WHERE id = ?;";
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, stockChange);
+            pstmt.setDouble(2, newPurchaseRate);
+            pstmt.setInt(3, productId);
+            pstmt.executeUpdate();
+        }
+    }
+
+    public List<Product> getLowStockItems() {
+        List<Product> list = new ArrayList<>();
+        String sql = """
+            SELECT p.*, b.name as brand_name, c.name as category_name, u.code as unit_name
+            FROM products p
+            LEFT JOIN brands b ON p.brand_id = b.id
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN units u ON p.unit_id = u.id
+            WHERE p.current_stock <= p.min_stock AND p.active = 1
+            ORDER BY p.current_stock ASC;
+        """;
+        try (Connection conn = DatabaseManager.getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                list.add(mapResultSetToProduct(rs));
+            }
+        } catch (SQLException e) {
+            logger.error("Error getting low stock items", e);
+        }
+        return list;
+    }
+
+    private void setProductParameters(PreparedStatement pstmt, Product p) throws SQLException {
+        pstmt.setString(1, p.getCode());
+        pstmt.setString(2, p.getBarcode());
+        pstmt.setString(3, p.getName());
+        pstmt.setString(4, p.getNameTamil());
+        if (p.getCategoryId() == null && p.getCategoryName() != null && !p.getCategoryName().trim().isEmpty()) {
+            p.setCategoryId(new CategoryRepository().getOrCreateCategory(p.getCategoryName().trim()));
+        }
+        if (p.getBrandId() != null) pstmt.setInt(5, p.getBrandId()); else pstmt.setNull(5, Types.INTEGER);
+        if (p.getCategoryId() != null) pstmt.setInt(6, p.getCategoryId()); else pstmt.setNull(6, Types.INTEGER);
+        pstmt.setString(7, p.getSubCategory());
+        pstmt.setString(8, p.getSize());
+        if (p.getUnitId() != null) pstmt.setInt(9, p.getUnitId()); else pstmt.setNull(9, Types.INTEGER);
+        pstmt.setInt(10, p.getPackSize());
+        pstmt.setDouble(11, p.getPurchaseRate());
+        pstmt.setDouble(12, p.getSellingRate());
+        pstmt.setDouble(13, p.getBoxSellingPrice());
+        pstmt.setDouble(14, p.getWholesaleRate());
+        pstmt.setDouble(15, p.getRetailRate());
+        pstmt.setDouble(16, p.getMrp());
+        pstmt.setDouble(17, p.getGstPercent());
+        pstmt.setString(18, p.getHsnCode());
+        pstmt.setDouble(19, p.getCessPercent());
+        pstmt.setInt(20, p.getMinStock());
+        pstmt.setInt(21, p.getMaxStock());
+        pstmt.setInt(22, p.getReorderLevel());
+        pstmt.setInt(23, p.getOpeningStock());
+        pstmt.setDouble(24, p.getOpeningStockValue());
+        pstmt.setInt(25, p.getCurrentStock());
+        pstmt.setInt(26, p.isActive() ? 1 : 0);
+        pstmt.setString(27, p.getImagePath());
+    }
+
+    public boolean delete(int id) {
+        String sql = "DELETE FROM products WHERE id = ?;";
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, id);
+            return pstmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            logger.error("Error deleting product ID: {}", id, e);
+            return false;
+        }
+    }
+
+
+    private Product mapResultSetToProduct(ResultSet rs) throws SQLException {
+        Product p = new Product();
+        p.setId(rs.getInt("id"));
+        p.setCode(rs.getString("code"));
+        p.setBarcode(rs.getString("barcode"));
+        p.setName(rs.getString("name"));
+        try {
+            p.setNameTamil(rs.getString("name_tamil"));
+        } catch (SQLException ignored) {}
+        try {
+            p.setImagePath(rs.getString("image_path"));
+        } catch (SQLException ignored) {}
+        int bId = rs.getInt("brand_id"); if (!rs.wasNull()) p.setBrandId(bId);
+        p.setBrandName(rs.getString("brand_name"));
+        int cId = rs.getInt("category_id"); if (!rs.wasNull()) p.setCategoryId(cId);
+        p.setCategoryName(rs.getString("category_name"));
+        p.setSubCategory(rs.getString("sub_category"));
+        p.setSize(rs.getString("size"));
+        int uId = rs.getInt("unit_id"); if (!rs.wasNull()) p.setUnitId(uId);
+        p.setUnitName(rs.getString("unit_name"));
+        p.setPackSize(rs.getInt("pack_size"));
+        p.setPurchaseRate(rs.getDouble("purchase_rate"));
+        p.setSellingRate(rs.getDouble("selling_rate"));
+        try {
+            p.setBoxSellingPrice(rs.getDouble("box_selling_price"));
+        } catch (SQLException ignored) {}
+        p.setWholesaleRate(rs.getDouble("wholesale_rate"));
+        p.setRetailRate(rs.getDouble("retail_rate"));
+        p.setMrp(rs.getDouble("mrp"));
+        p.setGstPercent(rs.getDouble("gst_percent"));
+        p.setHsnCode(rs.getString("hsn_code"));
+        p.setCessPercent(rs.getDouble("cess_percent"));
+        p.setMinStock(rs.getInt("min_stock"));
+        p.setMaxStock(rs.getInt("max_stock"));
+        p.setReorderLevel(rs.getInt("reorder_level"));
+        p.setOpeningStock(rs.getInt("opening_stock"));
+        p.setOpeningStockValue(rs.getDouble("opening_stock_value"));
+        p.setCurrentStock(rs.getInt("current_stock"));
+        p.setActive(rs.getInt("active") == 1);
+        return p;
+    }
+
+    public List<BatchInfo> findAllBatches() {
+        List<BatchInfo> list = new ArrayList<>();
+        String sql = """
+            SELECT b.*, p.name as product_name, p.code as product_code, c.name as category_name
+            FROM batches b
+            LEFT JOIN products p ON b.product_id = p.id
+            LEFT JOIN categories c ON p.category_id = c.id
+            ORDER BY b.expiry_date ASC;
+        """;
+        try (Connection conn = DatabaseManager.getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                BatchInfo b = new BatchInfo();
+                b.setId(rs.getInt("id"));
+                b.setProductId(rs.getInt("product_id"));
+                b.setProductCode(rs.getString("product_code"));
+                b.setProductName(rs.getString("product_name"));
+                b.setCategoryName(rs.getString("category_name"));
+                b.setBatchNo(rs.getString("batch_no"));
+                b.setExpiryDate(rs.getString("expiry_date"));
+                b.setPurchaseRate(rs.getDouble("purchase_rate"));
+                b.setQuantity(rs.getInt("quantity"));
+                list.add(b);
+            }
+        } catch (SQLException e) {
+            logger.error("Error fetching batches", e);
+        }
+        return list;
+    }
+
+    public static class BatchInfo {
+        private int id;
+        private int productId;
+        private String productCode;
+        private String productName;
+        private String categoryName;
+        private String batchNo;
+        private String expiryDate;
+        private double purchaseRate;
+        private int quantity;
+
+        public int getId() { return id; }
+        public void setId(int id) { this.id = id; }
+        public int getProductId() { return productId; }
+        public void setProductId(int productId) { this.productId = productId; }
+        public String getProductCode() { return productCode; }
+        public void setProductCode(String productCode) { this.productCode = productCode; }
+        public String getProductName() { return productName; }
+        public void setProductName(String productName) { this.productName = productName; }
+        public String getCategoryName() { return categoryName; }
+        public void setCategoryName(String categoryName) { this.categoryName = categoryName; }
+        public String getBatchNo() { return batchNo; }
+        public void setBatchNo(String batchNo) { this.batchNo = batchNo; }
+        public String getExpiryDate() { return expiryDate; }
+        public void setExpiryDate(String expiryDate) { this.expiryDate = expiryDate; }
+        public double getPurchaseRate() { return purchaseRate; }
+        public void setPurchaseRate(double purchaseRate) { this.purchaseRate = purchaseRate; }
+        public int getQuantity() { return quantity; }
+        public void setQuantity(int quantity) { this.quantity = quantity; }
+    }
+}
