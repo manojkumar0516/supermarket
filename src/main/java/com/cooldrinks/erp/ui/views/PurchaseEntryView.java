@@ -46,7 +46,7 @@ public class PurchaseEntryView {
     private DatePicker dueDateState;
     private ComboBox<String> comboPaymentType;
 
-    private ComboBox<Product> comboProduct;
+    private com.cooldrinks.erp.ui.components.ProductSearchField comboProduct;
     private TextField txtBatchNo;
     private DatePicker dateExpiry;
     private Spinner<Integer> spinQty;
@@ -151,10 +151,9 @@ public class PurchaseEntryView {
         addBar.setAlignment(Pos.CENTER_LEFT);
         addBar.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 12px; -fx-background-radius: 8px; -fx-border-color: #E2E8F0;");
 
-        comboProduct = new ComboBox<>();
-        comboProduct.setPromptText("Search Product (F2)...");
-        comboProduct.setPrefWidth(220);
-        comboProduct.getItems().setAll(productRepository.findAll());
+        comboProduct = new com.cooldrinks.erp.ui.components.ProductSearchField();
+        comboProduct.setPromptText("Type code / name / tag (F2)");
+        comboProduct.setPrefWidth(300);
 
         txtBatchNo = new TextField("BAT-" + String.format("%03d", (int)(Math.random() * 900) + 100));
         txtBatchNo.setPromptText("Batch No");
@@ -177,7 +176,7 @@ public class PurchaseEntryView {
         comboUnitMode.setPrefWidth(120);
 
         Runnable updateRateFromUnit = () -> {
-            Product p = comboProduct.getSelectionModel().getSelectedItem();
+            Product p = comboProduct.getSelectedProduct();
             if (p != null) {
                 String u = comboUnitMode.getValue();
                 if (u != null && u.startsWith("BOX")) {
@@ -188,7 +187,7 @@ public class PurchaseEntryView {
             }
         };
 
-        comboProduct.setOnAction(e -> updateRateFromUnit.run());
+        comboProduct.setOnProductSelected(prod -> { updateRateFromUnit.run(); spinQty.requestFocus(); });
         comboUnitMode.setOnAction(e -> updateRateFromUnit.run());
 
         Button btnQuickEditProduct = new Button("✏️ EDIT (F3)");
@@ -496,7 +495,13 @@ public class PurchaseEntryView {
             else if (e.getCode() == KeyCode.F4) spinQty.requestFocus();
             else if (e.getCode() == KeyCode.F6) savePurchase(false);
             else if (e.getCode() == KeyCode.F7) savePurchase(true);
-            else if (e.getCode() == KeyCode.ESCAPE) mainLayout.loadSalesBillingView();
+            else if (e.getCode() == KeyCode.ESCAPE) {
+                // Esc leaves this screen - but never throws away items without asking.
+                if (itemList.isEmpty() || AlertUtils.showConfirmation("Discard Purchase",
+                        "This purchase has " + itemList.size() + " item(s) that are not saved.\nLeave and discard them?")) {
+                    mainLayout.loadSalesBillingView();
+                }
+            }
         });
 
         ScrollPane scrollPane = new ScrollPane(root);
@@ -539,7 +544,7 @@ public class PurchaseEntryView {
     }
 
     private void addItem() {
-        Product p = comboProduct.getSelectionModel().getSelectedItem();
+        Product p = comboProduct.getSelectedProduct();
         if (p == null) {
             AlertUtils.showError("Missing Product", "Please select a product");
             return;
@@ -858,7 +863,7 @@ public class PurchaseEntryView {
     }
 
     private void showQuickEditProductDialog() {
-        Product p = comboProduct.getSelectionModel().getSelectedItem();
+        Product p = comboProduct.getSelectedProduct();
         if (p == null) {
             AlertUtils.showError("No Product Selected", "Please select a product from dropdown first.");
             return;
@@ -972,14 +977,8 @@ public class PurchaseEntryView {
                         txtPurchaseRate.setText(String.format("%.2f", p.getPurchaseRate()));
                     }
 
-                    List<Product> products = productRepository.findAll();
-                    comboProduct.getItems().setAll(products);
-                    for (Product prod : products) {
-                        if (prod.getId() == p.getId()) {
-                            comboProduct.getSelectionModel().select(prod);
-                            break;
-                        }
-                    }
+                    comboProduct.refresh();
+                    productRepository.findById(p.getId()).ifPresent(comboProduct::setSelectedProduct);
                     dialog.close();
                 } else {
                     AlertUtils.showError("Error", "Could not update product master.");

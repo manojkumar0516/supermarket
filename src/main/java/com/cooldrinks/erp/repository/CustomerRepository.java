@@ -124,11 +124,32 @@ public class CustomerRepository {
             return getOrCreateWalkInCustomer();
         }
 
+        // Name typed but no mobile: reuse the same-named customer that has no mobile instead of
+        // creating a duplicate every bill. (Never give them a fake mobile - they cannot earn points.)
+        if (cleanMobile.isEmpty()) {
+            String sql = "SELECT * FROM customers WHERE LOWER(name) = LOWER(?) AND (mobile IS NULL OR mobile = '' OR mobile = '9999999999') AND code != 'WALK-IN' LIMIT 1;";
+            try (Connection conn = DatabaseManager.getConnection();
+                 PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setString(1, cleanName);
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    if (rs.next()) {
+                        return mapResultSetToCustomer(rs);
+                    }
+                }
+            } catch (SQLException e) {
+                logger.error("Error looking up customer by name", e);
+            }
+        }
+
         // Create new customer entry for this shopper
         Customer newCust = new Customer();
         newCust.setCode("CUST-" + (System.currentTimeMillis() % 100000));
+        // Only a mobile number given: save as "Customer 4321" (name can be edited later in Customers)
+        if (!cleanMobile.isEmpty() && "Walk-in Customer".equalsIgnoreCase(cleanName)) {
+            cleanName = "Customer " + cleanMobile.substring(Math.max(0, cleanMobile.length() - 4));
+        }
         newCust.setName(cleanName);
-        newCust.setMobile(cleanMobile.isEmpty() ? "9999999999" : cleanMobile);
+        newCust.setMobile(cleanMobile.isEmpty() ? null : cleanMobile);
         newCust.setCustomerType("RETAIL");
         newCust.setOpeningBalanceType("DEBIT");
         newCust.setPaymentTerms("IMMEDIATE");
@@ -202,7 +223,7 @@ public class CustomerRepository {
                 }
                 // Also create opening balance entry in customer ledger
                 if (c.getOpeningBalance() > 0) {
-                    insertLedgerEntry(conn, c.getId(), "2026-10-01", "Opening Balance", "OPENING", "OP-" + c.getCode(),
+                    insertLedgerEntry(conn, c.getId(), java.time.LocalDate.now().toString(), "Opening Balance", "OPENING", "OP-" + c.getCode(),
                             "DEBIT".equalsIgnoreCase(c.getOpeningBalanceType()) ? c.getOpeningBalance() : 0.0,
                             "CREDIT".equalsIgnoreCase(c.getOpeningBalanceType()) ? c.getOpeningBalance() : 0.0,
                             c.getOpeningBalance());
@@ -322,15 +343,27 @@ public class CustomerRepository {
         c.setPaymentTerms(rs.getString("payment_terms"));
         int rId = rs.getInt("route_id");
         if (!rs.wasNull()) c.setRouteId(rId);
-        c.setRouteName(rs.getString("route_name"));
+        if (hasColumn(rs, "route_name")) c.setRouteName(rs.getString("route_name"));
         int sId = rs.getInt("salesman_id");
         if (!rs.wasNull()) c.setSalesmanId(sId);
-        c.setSalesmanName(rs.getString("salesman_name"));
+        if (hasColumn(rs, "salesman_name")) c.setSalesmanName(rs.getString("salesman_name"));
         c.setPriceLevel(rs.getString("price_level"));
         c.setActive(rs.getInt("active") == 1);
         c.setPendingBottles(rs.getInt("pending_bottles"));
+        if (hasColumn(rs, "loyalty_points")) c.setLoyaltyPoints(rs.getInt("loyalty_points"));
         c.setPendingCrates(rs.getInt("pending_crates"));
-        c.setOutstanding(rs.getDouble("calculated_outstanding"));
+        c.setOutstanding(hasColumn(rs, "calculated_outstanding")
+                ? rs.getDouble("calculated_outstanding")
+                : rs.getDouble("opening_balance"));
         return c;
+    }
+
+    // Plain "SELECT * FROM customers" queries don't include joined/computed columns.
+    private static boolean hasColumn(ResultSet rs, String column) throws SQLException {
+        java.sql.ResultSetMetaData md = rs.getMetaData();
+        for (int i = 1; i <= md.getColumnCount(); i++) {
+            if (column.equalsIgnoreCase(md.getColumnLabel(i))) return true;
+        }
+        return false;
     }
 }

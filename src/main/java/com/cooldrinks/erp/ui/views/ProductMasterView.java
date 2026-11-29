@@ -267,6 +267,7 @@ public class ProductMasterView {
                             (p.getName() != null && p.getName().toLowerCase().contains(q)) ||
                             (p.getNameTamil() != null && p.getNameTamil().toLowerCase().contains(q)) ||
                             (p.getBarcode() != null && p.getBarcode().toLowerCase().contains(q)) ||
+                            (p.getTags() != null && p.getTags().toLowerCase().contains(q)) ||
                             (p.getCategoryName() != null && p.getCategoryName().toLowerCase().contains(q));
                     boolean matchCat = cat == null || "All Categories".equals(cat) || (p.getCategoryName() != null && p.getCategoryName().equalsIgnoreCase(cat));
                     return matchQ && matchCat;
@@ -323,6 +324,9 @@ public class ProductMasterView {
         TextField txtNameTamil = new TextField(existing != null && existing.getNameTamil() != null ? existing.getNameTamil() : "");
         txtNameTamil.setPromptText("தமிழ் பெயர் (e.g. பொன்னி புழுங்கல் அரிசி 1கிலோ)");
 
+        TextField txtTags = new TextField(existing != null && existing.getTags() != null ? existing.getTags() : "");
+        txtTags.setPromptText("Words staff will type, e.g. arisi rice ponni");
+
         ComboBox<String> comboCat = new ComboBox<>();
         categoryRepository.findAll().forEach(c -> comboCat.getItems().add(c.getName()));
         if (comboCat.getItems().isEmpty()) {
@@ -374,12 +378,13 @@ public class ProductMasterView {
         HBox row1 = new HBox(12, createFormField("Item Code (Fast Bill No) *", txtCode), createFormField("Barcode (Scanner)", txtBarcode));
         VBox row2 = createFormField("Product Name (English) *", txtName);
         VBox row3 = createFormField("Tamil Name (தமிழ் பெயர்)", txtNameTamil);
+        VBox row3b = createFormField("Search Tags (Tamil words in English letters, separated by space)", txtTags);
         HBox row4 = new HBox(12, createFormField("Category", comboCat), createFormField("Pack Size (Pcs per Box)", txtPackSize));
         HBox row5 = new HBox(12, createFormField("Purchase Price (Rs.)", txtPurPrice), createFormField("Piece Selling Price (Rs.) *", txtSellPrice));
         HBox row6 = new HBox(12, createFormField("Box Selling Price (Rs.) *", txtBoxSellPrice), createFormField("MRP (Rs.)", txtMrp));
         HBox row7 = new HBox(12, createFormField("GST Rate (%)", txtGst), createFormField("Opening Stock (Pieces)", txtOpeningStock));
 
-        formFieldsBox.getChildren().addAll(row1, row2, row3, row4, row5, row6, row7);
+        formFieldsBox.getChildren().addAll(row1, row2, row3, row3b, row4, row5, row6, row7);
 
         // --- PRODUCT IMAGE SECTION (RIGHT SECTION) ---
         VBox imageCard = new VBox(10);
@@ -491,6 +496,21 @@ public class ProductMasterView {
                 AlertUtils.showWarning("Missing Details", "Please enter product name and item code.");
                 return;
             }
+            // Code and barcode must be unique: billing looks products up by them.
+            int selfId = existing != null ? existing.getId() : -1;
+            for (Product other : productRepository.findAll()) {
+                if (other.getId() == selfId) continue;
+                boolean codeClash = code.equalsIgnoreCase(other.getCode())
+                        || code.equals(other.getBarcode());
+                String bc = txtBarcode.getText().trim();
+                boolean barcodeClash = !bc.isEmpty() && (bc.equals(other.getBarcode()) || bc.equalsIgnoreCase(other.getCode()));
+                if (codeClash || barcodeClash) {
+                    AlertUtils.showWarning("Code Already Used",
+                            (codeClash ? "Item code " + code : "Barcode " + bc) + " is already used by: ["
+                                    + other.getCode() + "] " + other.getName() + "\nPlease use a different one.");
+                    return;
+                }
+            }
 
             try {
                 double sell = Double.parseDouble(txtSellPrice.getText().trim());
@@ -508,6 +528,7 @@ public class ProductMasterView {
                 prod.setCode(code);
                 prod.setName(name);
                 prod.setNameTamil(txtNameTamil.getText().trim());
+                prod.setTags(com.cooldrinks.erp.repository.ProductRepository.normalizeTags(txtTags.getText()));
                 prod.setBarcode(txtBarcode.getText().trim());
                 prod.setCategoryName(comboCat.getValue());
                 prod.setPackSize(pack > 0 ? pack : 1);
@@ -540,7 +561,7 @@ public class ProductMasterView {
 
         root.getChildren().addAll(lblTitle, scroll, btnRow);
 
-        Scene scene = new Scene(root, 730, 620);
+        Scene scene = new Scene(root, 730, 680);
         try {
             scene.getStylesheets().add(getClass().getResource("/css/styles.css").toExternalForm());
         } catch (Exception ignored) {}

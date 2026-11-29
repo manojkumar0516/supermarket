@@ -47,7 +47,7 @@ public class DatabaseInitializer {
                     account_number TEXT,
                     ifsc TEXT,
                     upi_id TEXT,
-                    invoice_prefix TEXT DEFAULT 'CD/',
+                    invoice_prefix TEXT DEFAULT 'INV/',
                     starting_invoice_no INTEGER DEFAULT 1,
                     financial_year TEXT DEFAULT '2026-27',
                     default_gst_type TEXT DEFAULT 'INTRA_STATE',
@@ -239,6 +239,9 @@ public class DatabaseInitializer {
             } catch (SQLException ignored) {}
             try {
                 stmt.execute("ALTER TABLE products ADD COLUMN image_path TEXT;");
+            } catch (SQLException ignored) {}
+            try {
+                stmt.execute("ALTER TABLE products ADD COLUMN tags TEXT;");
             } catch (SQLException ignored) {}
 
             // Backfill Tamil names & box prices for standard supermarket catalog if missing
@@ -710,6 +713,8 @@ public class DatabaseInitializer {
 
             logger.info("Tables checked/created successfully.");
 
+            applyLoyaltySchema(stmt);
+
             // Seed default master data if empty
             seedInitialData(conn);
 
@@ -717,6 +722,53 @@ public class DatabaseInitializer {
             logger.error("Error initializing database schema", e);
             throw new RuntimeException("Database initialization failed", e);
         }
+    }
+
+    /** Customer loyalty points: balances, per-bill points, settings and a full history table. */
+    private static void applyLoyaltySchema(Statement stmt) throws SQLException {
+        String[] alters = {
+            "ALTER TABLE customers ADD COLUMN loyalty_points INTEGER DEFAULT 0;",
+            "ALTER TABLE sales ADD COLUMN points_redeemed INTEGER DEFAULT 0;",
+            "ALTER TABLE sales ADD COLUMN points_value REAL DEFAULT 0.0;",
+            "ALTER TABLE sales ADD COLUMN points_earned INTEGER DEFAULT 0;",
+            "ALTER TABLE company_settings ADD COLUMN loyalty_enabled INTEGER DEFAULT 1;",
+            "ALTER TABLE company_settings ADD COLUMN loyalty_spend_per_point REAL DEFAULT 100.0;",
+            "ALTER TABLE company_settings ADD COLUMN loyalty_point_value REAL DEFAULT 1.0;",
+            "ALTER TABLE company_settings ADD COLUMN loyalty_min_redeem INTEGER DEFAULT 100;",
+            // Receipt printing
+            "ALTER TABLE company_settings ADD COLUMN receipt_printer TEXT;",
+            "ALTER TABLE company_settings ADD COLUMN receipt_width_mm INTEGER DEFAULT 80;",
+            "ALTER TABLE company_settings ADD COLUMN auto_print INTEGER DEFAULT 0;",
+            // Billing: customer mobile number required on every bill
+            "ALTER TABLE company_settings ADD COLUMN mobile_required INTEGER DEFAULT 1;"
+        };
+        for (String sql : alters) {
+            try {
+                stmt.execute(sql);
+            } catch (SQLException ignored) {
+                // column already exists
+            }
+        }
+        stmt.execute("""
+            CREATE TABLE IF NOT EXISTS loyalty_transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                customer_id INTEGER NOT NULL,
+                sale_id INTEGER,
+                invoice_no TEXT,
+                txn_date TEXT NOT NULL,
+                txn_type TEXT NOT NULL,
+                points INTEGER NOT NULL,
+                balance_after INTEGER NOT NULL,
+                remarks TEXT,
+                created_by TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (customer_id) REFERENCES customers(id)
+            );
+        """);
+        stmt.execute("CREATE INDEX IF NOT EXISTS idx_loyalty_customer ON loyalty_transactions(customer_id);");
+        stmt.execute("CREATE INDEX IF NOT EXISTS idx_loyalty_sale ON loyalty_transactions(sale_id);");
+        // Older versions saved customers without a mobile as 9999999999 (the walk-in number).
+        stmt.execute("UPDATE customers SET mobile = NULL WHERE mobile = '9999999999' AND code != 'WALK-IN';");
     }
 
     private static void seedInitialData(Connection conn) throws SQLException {
@@ -741,15 +793,15 @@ public class DatabaseInitializer {
                         company_name, address, city, district, state, pin_code, phone, email, gstin, pan, fssai,
                         bank_name, account_number, ifsc, upi_id, invoice_prefix, starting_invoice_no, financial_year
                     ) VALUES (
-                        'MALLIKA AGENCY', '124 Market Road, Main Bazaar', 'Rajapalayam', 'Virudhunagar',
-                        'Tamil Nadu', '626117', '9876543210', 'contact@mallikaagency.com', '33AAACD1234F1Z5',
+                        'MY SUPERMARKET', '', '', '',
+                        'Tamil Nadu', '', '', '', '',
                         'AAACD1234F', '12423001000555', '', '', '',
                         '', 'CD/', 1, '2026-27'
                     );
                 """);
                 logger.info("Default company settings seeded.");
             } else {
-                stmt.execute("UPDATE company_settings SET company_name = 'MALLIKA AGENCY' WHERE company_name LIKE '%COOLDRINKS%' OR company_name = 'COOLDRINKS ERP AGENCIES';");
+                stmt.execute("UPDATE company_settings SET company_name = 'MY SUPERMARKET' WHERE company_name LIKE '%COOLDRINKS%' OR company_name = 'COOLDRINKS ERP AGENCIES';");
             }
 
             // 3. Units (Standard packaging units for dropdowns)
@@ -833,6 +885,31 @@ public class DatabaseInitializer {
                 logger.info("Supermarket staple FMCG products seeded.");
             }
 
+            // Search tags for the standard catalog: Tamil words typed in English letters, so staff can
+            // find items by the word they actually use ("arisi", "paal", "ennai"). Only fills empty tags.
+            stmt.execute("""
+                UPDATE products SET tags = CASE code
+                    WHEN '101' THEN 'arisi ponni rice' WHEN '102' THEN 'thuvaram paruppu dal toor'
+                    WHEN '103' THEN 'uppu salt' WHEN '104' THEN 'atta godhumai maavu wheat'
+                    WHEN '105' THEN 'ennai oil sunflower' WHEN '106' THEN 'ennai oil'
+                    WHEN '107' THEN 'sakkarai seeni jeeni sugar' WHEN '108' THEN 'ulundhu ulunthu paruppu urad dal'
+                    WHEN '109' THEN 'paasi pasi paruppu moong dal' WHEN '110' THEN 'kadalai maavu besan'
+                    WHEN '201' THEN 'paal milk aavin' WHEN '202' THEN 'vennai butter'
+                    WHEN '203' THEN 'thayir curd' WHEN '204' THEN 'paneer' WHEN '205' THEN 'cheese'
+                    WHEN '301' THEN 'biscuit parle' WHEN '302' THEN 'biscuit marie' WHEN '303' THEN 'noodles maggi'
+                    WHEN '304' THEN 'chips lays' WHEN '305' THEN 'biscuit chocolate'
+                    WHEN '401' THEN 'kaapi coffee bru' WHEN '402' THEN 'tea thool theyilai'
+                    WHEN '403' THEN 'horlicks health' WHEN '404' THEN 'coke cool drinks' WHEN '405' THEN 'sprite cool drinks'
+                    WHEN '501' THEN 'paste colgate' WHEN '502' THEN 'soap sopu dettol'
+                    WHEN '503' THEN 'shampoo' WHEN '504' THEN 'shampoo'
+                    WHEN '601' THEN 'soap powder thool surf' WHEN '602' THEN 'paathiram vim dish'
+                    WHEN '603' THEN 'toilet harpic' WHEN '604' THEN 'conditioner comfort'
+                    WHEN '701' THEN 'milagai thool chilli' WHEN '702' THEN 'manjal thool turmeric'
+                    WHEN '703' THEN 'masala garam' WHEN '704' THEN 'malli thool coriander'
+                    ELSE tags END
+                WHERE (tags IS NULL OR tags = '') AND barcode GLOB '8901030000[0-9][0-9]';
+            """);
+
             // Clean Production setup - No dummy transactions, routes, salesmen, vehicles, godowns, or brands auto-seeded
             logger.info("Database schema & essential tables initialized cleanly.");
 
@@ -845,7 +922,7 @@ public class DatabaseInitializer {
     public static boolean resetDatabaseToFreshState() {
         logger.info("Resetting business database to fresh state (clearing all dummy data)...");
         String[] tablesToTruncate = {
-            "sale_items", "sales", "sales_return_items", "sales_returns",
+            "loyalty_transactions", "sale_items", "sales", "sales_return_items", "sales_returns",
             "purchase_items", "purchases", "purchase_return_items", "purchase_returns",
             "stock_adjustments", "empty_returns", "receipts", "payments", "expenses",
             "customer_ledger", "supplier_ledger", "delivery_items", "delivery_challans",

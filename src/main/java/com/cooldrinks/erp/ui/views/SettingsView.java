@@ -6,6 +6,7 @@ import com.cooldrinks.erp.repository.SettingsRepository;
 import com.cooldrinks.erp.repository.UserRepository;
 import com.cooldrinks.erp.service.BackupService;
 import com.cooldrinks.erp.utils.AlertUtils;
+import com.cooldrinks.erp.utils.FormatUtils;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -41,7 +42,7 @@ public class SettingsView {
         tabPrinter.setContent(createPrinterSettingsTab());
 
         // 4. Tax Settings
-        Tab tabTax = new Tab("Tax Settings");
+        Tab tabTax = new Tab("GST Info");
         tabTax.setClosable(false);
         tabTax.setContent(createTaxSettingsTab());
 
@@ -55,7 +56,11 @@ public class SettingsView {
         tabBackup.setClosable(false);
         tabBackup.setContent(createBackupRestoreTab());
 
-        tabPane.getTabs().addAll(tabShop, tabBilling, tabPrinter, tabTax, tabUsers, tabBackup);
+        Tab tabLoyalty = new Tab("Loyalty Points");
+        tabLoyalty.setClosable(false);
+        tabLoyalty.setContent(createLoyaltySettingsTab());
+
+        tabPane.getTabs().addAll(tabShop, tabBilling, tabLoyalty, tabPrinter, tabTax, tabUsers, tabBackup);
         root.getChildren().add(tabPane);
         return root;
     }
@@ -85,13 +90,15 @@ public class SettingsView {
         Button btnSave = new Button("Save Shop Details");
         btnSave.getStyleClass().add("btn-primary");
         btnSave.setOnAction(e -> {
-            company.setCompanyName(txtName.getText().trim());
-            company.setPhone(txtPhone.getText().trim());
-            company.setEmail(txtEmail.getText().trim());
-            company.setAddress(txtAddress.getText().trim());
-            company.setCity(txtCity.getText().trim());
-            company.setGstin(txtGstin.getText().trim());
-            if (settingsRepository.saveOrUpdate(company)) {
+            // Reload so settings saved from other tabs are not overwritten with old values
+            CompanySettings fresh = settingsRepository.getCompanySettings();
+            fresh.setCompanyName(txtName.getText().trim());
+            fresh.setPhone(txtPhone.getText().trim());
+            fresh.setEmail(txtEmail.getText().trim());
+            fresh.setAddress(txtAddress.getText().trim());
+            fresh.setCity(txtCity.getText().trim());
+            fresh.setGstin(txtGstin.getText().trim());
+            if (settingsRepository.saveOrUpdate(fresh)) {
                 AlertUtils.showSuccess("Saved", "Shop details updated successfully!");
             }
         });
@@ -111,22 +118,21 @@ public class SettingsView {
 
         TextField txtPrefix = new TextField(company.getInvoicePrefix() != null ? company.getInvoicePrefix() : "INV-");
         Spinner<Integer> spinStart = new Spinner<>(1, 999999, company.getStartingInvoiceNo());
-        CheckBox chkAutoPrint = new CheckBox("Automatically print invoice on bill payment");
-        chkAutoPrint.setSelected(true);
-        CheckBox chkBarcodeReturn = new CheckBox("Automatically return focus to barcode scanner after adding item");
-        chkBarcodeReturn.setSelected(true);
 
         grid.add(new Label("Invoice Number Prefix:"), 0, 0); grid.add(txtPrefix, 1, 0);
         grid.add(new Label("Starting Invoice Number:"), 0, 1); grid.add(spinStart, 1, 1);
-        grid.add(chkAutoPrint, 0, 2, 2, 1);
-        grid.add(chkBarcodeReturn, 0, 3, 2, 1);
+        CheckBox chkMobileRequired = new CheckBox("Customer mobile number required for every bill (all customers earn loyalty points)");
+        chkMobileRequired.setSelected(company.isMobileRequired());
+        grid.add(chkMobileRequired, 0, 2, 2, 1);
 
         Button btnSave = new Button("Save Billing Settings");
         btnSave.getStyleClass().add("btn-primary");
         btnSave.setOnAction(e -> {
-            company.setInvoicePrefix(txtPrefix.getText().trim());
-            company.setStartingInvoiceNo(spinStart.getValue());
-            if (settingsRepository.saveOrUpdate(company)) {
+            CompanySettings fresh = settingsRepository.getCompanySettings();
+            fresh.setInvoicePrefix(txtPrefix.getText().trim());
+            fresh.setStartingInvoiceNo(spinStart.getValue());
+            fresh.setMobileRequired(chkMobileRequired.isSelected());
+            if (settingsRepository.saveOrUpdate(fresh)) {
                 AlertUtils.showSuccess("Saved", "Billing settings saved successfully!");
             }
         });
@@ -136,7 +142,75 @@ public class SettingsView {
         return box;
     }
 
+    private Node createLoyaltySettingsTab() {
+        CompanySettings company = settingsRepository.getCompanySettings();
+
+        GridPane grid = new GridPane();
+        grid.setHgap(16);
+        grid.setVgap(12);
+        grid.setPadding(new Insets(20));
+
+        CheckBox chkEnabled = new CheckBox("Give loyalty points to customers (needs customer mobile number on the bill)");
+        chkEnabled.setSelected(company.isLoyaltyEnabled());
+        TextField txtSpend = new TextField(FormatUtils.formatTwoDecimals(company.getLoyaltySpendPerPoint()));
+        TextField txtValue = new TextField(FormatUtils.formatTwoDecimals(company.getLoyaltyPointValue()));
+        TextField txtMin = new TextField(String.valueOf(company.getLoyaltyMinRedeem()));
+
+        Label lblExample = new Label();
+        lblExample.getStyleClass().add("points-hint");
+        Runnable example = () -> {
+            try {
+                double spend = Double.parseDouble(txtSpend.getText().trim());
+                double value = Double.parseDouble(txtValue.getText().trim());
+                int min = Integer.parseInt(txtMin.getText().trim());
+                int earned = (int) Math.floor(1000 / spend);
+                lblExample.setText("Example: a Rs.1000 bill earns " + earned + " points. "
+                        + min + " points = " + FormatUtils.formatCurrency(min * value) + " off a later bill.");
+            } catch (Exception ex) {
+                lblExample.setText("Enter numbers only.");
+            }
+        };
+        txtSpend.textProperty().addListener((o, a, b) -> example.run());
+        txtValue.textProperty().addListener((o, a, b) -> example.run());
+        txtMin.textProperty().addListener((o, a, b) -> example.run());
+        example.run();
+
+        grid.add(chkEnabled, 0, 0, 2, 1);
+        grid.add(new Label("Rupees spent for 1 point (Rs.):"), 0, 1); grid.add(txtSpend, 1, 1);
+        grid.add(new Label("Value of 1 point when used (Rs.):"), 0, 2); grid.add(txtValue, 1, 2);
+        grid.add(new Label("Minimum points before customer can use them:"), 0, 3); grid.add(txtMin, 1, 3);
+        grid.add(lblExample, 0, 4, 2, 1);
+
+        Button btnSave = new Button("Save Loyalty Settings");
+        btnSave.getStyleClass().add("btn-primary");
+        btnSave.setOnAction(e -> {
+            try {
+                double spend = Double.parseDouble(txtSpend.getText().trim());
+                double value = Double.parseDouble(txtValue.getText().trim());
+                int min = Integer.parseInt(txtMin.getText().trim());
+                if (spend <= 0 || value <= 0 || min < 0) throw new NumberFormatException();
+                CompanySettings fresh = settingsRepository.getCompanySettings();
+                fresh.setLoyaltyEnabled(chkEnabled.isSelected());
+                fresh.setLoyaltySpendPerPoint(spend);
+                fresh.setLoyaltyPointValue(value);
+                fresh.setLoyaltyMinRedeem(min);
+                if (settingsRepository.saveOrUpdate(fresh)) {
+                    AlertUtils.showSuccess("Saved", "Loyalty settings saved.");
+                } else {
+                    AlertUtils.showError("Not Saved", "Could not save loyalty settings.");
+                }
+            } catch (NumberFormatException ex) {
+                AlertUtils.showWarning("Invalid Value", "Rupees per point and point value must be more than 0. Minimum points must be 0 or more.");
+            }
+        });
+
+        VBox box = new VBox(16, grid, btnSave);
+        box.setPadding(new Insets(10));
+        return box;
+    }
+
     private Node createPrinterSettingsTab() {
+        CompanySettings company = settingsRepository.getCompanySettings();
         VBox box = new VBox(16);
         box.setPadding(new Insets(20));
 
@@ -144,55 +218,90 @@ public class SettingsView {
         grid.setHgap(16);
         grid.setVgap(12);
 
+        final String DEFAULT = "Windows default printer";
         ComboBox<String> comboPrinter = new ComboBox<>();
-        comboPrinter.getItems().addAll("Default System Printer", "Thermal 80mm POS Printer", "Thermal 58mm POS Printer", "A4 Laser Printer");
-        comboPrinter.getSelectionModel().select(0);
+        comboPrinter.getItems().add(DEFAULT);
+        comboPrinter.getItems().addAll(com.cooldrinks.erp.service.ReceiptPrinter.installedPrinters());
+        String saved = company.getReceiptPrinter();
+        comboPrinter.setValue(saved != null && comboPrinter.getItems().contains(saved) ? saved : DEFAULT);
+        comboPrinter.setPrefWidth(320);
 
         ComboBox<String> comboPaper = new ComboBox<>();
-        comboPaper.getItems().addAll("3-Inch Thermal (80mm)", "2-Inch Thermal (58mm)", "A4 Standard", "A5 Half Sheet");
-        comboPaper.getSelectionModel().select(0);
+        comboPaper.getItems().addAll("80 mm (3 inch) roll", "58 mm (2 inch) roll");
+        comboPaper.getSelectionModel().select(company.getReceiptWidthMm() == 58 ? 1 : 0);
 
-        grid.add(new Label("Selected Receipt Printer:"), 0, 0); grid.add(comboPrinter, 1, 0);
-        grid.add(new Label("Paper Format / Size:"), 0, 1);      grid.add(comboPaper, 1, 1);
+        CheckBox chkAuto = new CheckBox("Print receipt automatically after every bill");
+        chkAuto.setSelected(company.isAutoPrint());
 
-        Button btnTestPrint = new Button("Test Print Receipt");
-        btnTestPrint.getStyleClass().add("btn-subtle");
-        btnTestPrint.setOnAction(e -> AlertUtils.showSuccess("Printer Ready", "Test receipt sent to " + comboPrinter.getValue() + "."));
+        Label lblHelp = new Label("Tip: install the receipt printer in Windows first, then choose it here and press Test Print.\n"
+                + "If auto print is off, press F9 on the billing screen to print the last bill.");
+        lblHelp.getStyleClass().add("points-hint");
+
+        grid.add(new Label("Receipt printer:"), 0, 0); grid.add(comboPrinter, 1, 0);
+        grid.add(new Label("Paper width:"), 0, 1);     grid.add(comboPaper, 1, 1);
+        grid.add(chkAuto, 0, 2, 2, 1);
+
+        java.util.function.Supplier<CompanySettings> collect = () -> {
+            CompanySettings fresh = settingsRepository.getCompanySettings();
+            fresh.setReceiptPrinter(DEFAULT.equals(comboPrinter.getValue()) ? null : comboPrinter.getValue());
+            fresh.setReceiptWidthMm(comboPaper.getSelectionModel().getSelectedIndex() == 1 ? 58 : 80);
+            fresh.setAutoPrint(chkAuto.isSelected());
+            return fresh;
+        };
 
         Button btnSave = new Button("Save Printer Settings");
         btnSave.getStyleClass().add("btn-primary");
-        btnSave.setOnAction(e -> AlertUtils.showSuccess("Saved", "Printer preferences saved successfully!"));
+        btnSave.setOnAction(e -> {
+            if (settingsRepository.saveOrUpdate(collect.get())) {
+                AlertUtils.showSuccess("Saved", "Printer settings saved.");
+            } else {
+                AlertUtils.showError("Not Saved", "Could not save printer settings.");
+            }
+        });
 
-        HBox btnRow = new HBox(10, btnSave, btnTestPrint);
-        box.getChildren().addAll(grid, btnRow);
+        Button btnPreview = new Button("Preview Sample Receipt");
+        btnPreview.getStyleClass().add("btn-subtle");
+        btnPreview.setOnAction(e -> {
+            settingsRepository.saveOrUpdate(collect.get());
+            com.cooldrinks.erp.service.ReceiptPrinter.preview(com.cooldrinks.erp.service.ReceiptPrinter.sampleSale(), box.getScene().getWindow());
+        });
+
+        Button btnTestPrint = new Button("Test Print");
+        btnTestPrint.getStyleClass().add("btn-subtle");
+        btnTestPrint.setOnAction(e -> {
+            settingsRepository.saveOrUpdate(collect.get());
+            var r = com.cooldrinks.erp.service.ReceiptPrinter.print(com.cooldrinks.erp.service.ReceiptPrinter.sampleSale(), box.getScene().getWindow(), false);
+            if (r.ok()) AlertUtils.showSuccess("Test Print", r.message());
+            else AlertUtils.showError("Test Print", r.message());
+        });
+
+        HBox btnRow = new HBox(10, btnSave, btnPreview, btnTestPrint);
+        box.getChildren().addAll(grid, lblHelp, btnRow);
         return box;
     }
 
     private Node createTaxSettingsTab() {
-        VBox box = new VBox(16);
+        // Describes how GST works in this app. (The old controls here were never saved or used.)
+        VBox box = new VBox(12);
         box.setPadding(new Insets(20));
 
-        GridPane grid = new GridPane();
-        grid.setHgap(16);
-        grid.setVgap(12);
+        Label title = new Label("How GST is calculated");
+        title.getStyleClass().add("form-label");
+        Label body = new Label(
+                "\u2022 Selling prices are GST-inclusive (like MRP). The bill total is exactly the price x quantity.\n"
+              + "\u2022 The GST inside the price is worked out per item and split equally into CGST and SGST.\n"
+              + "\u2022 Each product has its own GST rate (0%, 5%, 12%, 18%, 28%). Set it in Products > Edit.\n"
+              + "\u2022 The receipt and the A4 invoice show the taxable value and the CGST / SGST split.\n"
+              + "\u2022 GST reports (GSTR-1, GSTR-3B, HSN summary) are in Reports > GST.");
+        body.setWrapText(true);
+        body.getStyleClass().add("points-hint");
 
-        ComboBox<String> comboGstMode = new ComboBox<>();
-        comboGstMode.getItems().addAll("Tax Inclusive (Retail Standard)", "Tax Exclusive (Added at checkout)");
-        comboGstMode.getSelectionModel().select(0);
+        CompanySettings company = settingsRepository.getCompanySettings();
+        Label gstin = new Label("Shop GSTIN: " + (company.getGstin() == null || company.getGstin().isBlank()
+                ? "not set (add it in Shop Details)" : company.getGstin()));
+        gstin.getStyleClass().add("form-label");
 
-        TextField txtDefaultGst = new TextField("18.0");
-        CheckBox chkPrintGstSplit = new CheckBox("Print CGST / SGST split breakdown on receipt");
-        chkPrintGstSplit.setSelected(true);
-
-        grid.add(new Label("Tax Calculation Mode:"), 0, 0); grid.add(comboGstMode, 1, 0);
-        grid.add(new Label("Default GST Rate (%):"), 0, 1);  grid.add(txtDefaultGst, 1, 1);
-        grid.add(chkPrintGstSplit, 0, 2, 2, 1);
-
-        Button btnSave = new Button("Save Tax Settings");
-        btnSave.getStyleClass().add("btn-primary");
-        btnSave.setOnAction(e -> AlertUtils.showSuccess("Saved", "Tax settings updated successfully!"));
-
-        box.getChildren().addAll(grid, btnSave);
+        box.getChildren().addAll(title, body, gstin);
         return box;
     }
 
@@ -233,7 +342,7 @@ public class SettingsView {
         Label lblDesc = new Label("Perform one-click backups of your supermarket sales, inventory, and billing records.");
         lblDesc.setStyle("-fx-text-fill: #64748B;");
 
-        Button btnBackup = new Button("â¬‡ CREATE IMMEDIATE BACKUP");
+        Button btnBackup = new Button("⬇ CREATE IMMEDIATE BACKUP");
         btnBackup.getStyleClass().add("btn-primary");
         btnBackup.setOnAction(e -> {
             try {

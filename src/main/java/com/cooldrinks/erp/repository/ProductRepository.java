@@ -55,7 +55,7 @@ public class ProductRepository {
 
         for (int i = 0; i < parts.length; i++) {
             if (i > 0) sb.append(" AND ");
-            sb.append("(p.name LIKE ? OR p.name_tamil LIKE ? OR p.code LIKE ? OR p.barcode LIKE ? OR b.name LIKE ?)");
+            sb.append("(p.name LIKE ? OR p.name_tamil LIKE ? OR p.code LIKE ? OR p.barcode LIKE ? OR b.name LIKE ? OR p.tags LIKE ?)");
         }
         sb.append(" ORDER BY p.name ASC;");
 
@@ -64,11 +64,7 @@ public class ProductRepository {
             int paramIndex = 1;
             for (String part : parts) {
                 String pattern = "%" + part + "%";
-                pstmt.setString(paramIndex++, pattern);
-                pstmt.setString(paramIndex++, pattern);
-                pstmt.setString(paramIndex++, pattern);
-                pstmt.setString(paramIndex++, pattern);
-                pstmt.setString(paramIndex++, pattern);
+                for (int k = 0; k < 6; k++) pstmt.setString(paramIndex++, pattern);
             }
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
@@ -118,10 +114,16 @@ public class ProductRepository {
         String barcode = p.getBarcode() != null ? p.getBarcode().trim().toLowerCase() : "";
         String brand = p.getBrandName() != null ? p.getBrandName().trim().toLowerCase() : "";
 
-        // 1. Exact match on Name, Tamil Name, Code, Barcode
+        String[] tagWords = p.getTags() != null ? p.getTags().toLowerCase().split("[\\s,]+") : new String[0];
+
+        // 1. Exact match on Name, Tamil Name, Code, Tag, Barcode
         if (name.equals(q) || nameTamil.equals(q)) return 10;
+        for (String t : tagWords) if (!t.isEmpty() && t.equals(q)) return 15;
         if (code.equals(q)) return 20;
         if (barcode.equals(q)) return 30;
+
+        // 1b. A tag word starts with the query (e.g. "ari" -> tag "arisi")
+        for (String t : tagWords) if (!t.isEmpty() && t.startsWith(q)) return 105;
 
         // 2. Name or Tamil Name starts with search query (Top priority for user typing letters)
         // E.g. "Mango 200 ML" or "மாம்பழம்"
@@ -218,7 +220,39 @@ public class ProductRepository {
             return 700;
         }
 
+        // 13. Tag contains query
+        for (String t : tagWords) if (t.contains(q)) return 750;
+
         return 900;
+    }
+
+    /**
+     * True if the product matches what the user typed. Every typed word must appear in the
+     * code, barcode, English name, Tamil name, brand or tags. Used for live suggestions.
+     */
+    public static boolean matches(Product p, String query) {
+        if (p == null) return false;
+        if (query == null || query.isBlank()) return true;
+        String hay = String.join(" ",
+                nz(p.getCode()), nz(p.getBarcode()), nz(p.getName()), nz(p.getNameTamil()),
+                nz(p.getBrandName()), nz(p.getTags())).toLowerCase();
+        for (String token : query.toLowerCase().trim().split("\\s+")) {
+            if (!hay.contains(token)) return false;
+        }
+        return true;
+    }
+
+    private static String nz(String s) { return s == null ? "" : s; }
+
+    /** Filters active products by {@link #matches} and orders them by relevance. Shared by every product search. */
+    public static List<Product> rank(List<Product> products, String query, int limit) {
+        String q = query == null ? "" : query.trim();
+        List<Product> out = new ArrayList<>();
+        for (Product p : products) {
+            if (p.isActive() && matches(p, q)) out.add(p);
+        }
+        sortByRelevance(out, q);
+        return out.size() > limit ? new ArrayList<>(out.subList(0, limit)) : out;
     }
 
     private static boolean isMeasurementUnit(String word) {
@@ -299,8 +333,8 @@ public class ProductRepository {
             INSERT INTO products (
                 code, barcode, name, name_tamil, brand_id, category_id, sub_category, size, unit_id, pack_size,
                 purchase_rate, selling_rate, box_selling_price, wholesale_rate, retail_rate, mrp, gst_percent, hsn_code,
-                cess_percent, min_stock, max_stock, reorder_level, opening_stock, opening_stock_value, current_stock, active, image_path
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                cess_percent, min_stock, max_stock, reorder_level, opening_stock, opening_stock_value, current_stock, active, image_path, tags
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """;
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -326,13 +360,13 @@ public class ProductRepository {
                 code = ?, barcode = ?, name = ?, name_tamil = ?, brand_id = ?, category_id = ?, sub_category = ?, size = ?,
                 unit_id = ?, pack_size = ?, purchase_rate = ?, selling_rate = ?, box_selling_price = ?, wholesale_rate = ?,
                 retail_rate = ?, mrp = ?, gst_percent = ?, hsn_code = ?, cess_percent = ?, min_stock = ?,
-                max_stock = ?, reorder_level = ?, opening_stock = ?, opening_stock_value = ?, current_stock = ?, active = ?, image_path = ?
+                max_stock = ?, reorder_level = ?, opening_stock = ?, opening_stock_value = ?, current_stock = ?, active = ?, image_path = ?, tags = ?
             WHERE id = ?;
         """;
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             setProductParameters(pstmt, p);
-            pstmt.setInt(28, p.getId());
+            pstmt.setInt(29, p.getId());
             return pstmt.executeUpdate() > 0;
         } catch (SQLException e) {
             logger.error("Error updating product ID: {}", p.getId(), e);
@@ -413,6 +447,14 @@ public class ProductRepository {
         pstmt.setInt(25, p.getCurrentStock());
         pstmt.setInt(26, p.isActive() ? 1 : 0);
         pstmt.setString(27, p.getImagePath());
+        pstmt.setString(28, normalizeTags(p.getTags()));
+    }
+
+    /** Lower-case, single-space separated tags (commas allowed on input). */
+    public static String normalizeTags(String tags) {
+        if (tags == null) return null;
+        String t = tags.toLowerCase().replace(',', ' ').trim().replaceAll("\\s+", " ");
+        return t.isEmpty() ? null : t;
     }
 
     public boolean delete(int id) {
@@ -439,6 +481,9 @@ public class ProductRepository {
         } catch (SQLException ignored) {}
         try {
             p.setImagePath(rs.getString("image_path"));
+        } catch (SQLException ignored) {}
+        try {
+            p.setTags(rs.getString("tags"));
         } catch (SQLException ignored) {}
         int bId = rs.getInt("brand_id"); if (!rs.wasNull()) p.setBrandId(bId);
         p.setBrandName(rs.getString("brand_name"));

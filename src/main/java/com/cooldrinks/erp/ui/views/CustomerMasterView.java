@@ -100,14 +100,31 @@ public class CustomerMasterView {
             }
         });
 
+        TableColumn<Customer, String> colPoints = new TableColumn<>("Points");
+        colPoints.setCellValueFactory(cell -> new SimpleStringProperty(
+                "WALK-IN".equalsIgnoreCase(cell.getValue().getCode()) ? "-" : "⭐ " + cell.getValue().getLoyaltyPoints()));
+        colPoints.setPrefWidth(90);
+        colPoints.setStyle("-fx-alignment: CENTER; -fx-font-weight: bold; -fx-text-fill: #92400E;");
+
         TableColumn<Customer, Void> colAction = new TableColumn<>("Actions");
-        colAction.setPrefWidth(140);
+        colAction.setPrefWidth(210);
         colAction.setStyle("-fx-alignment: CENTER;");
         colAction.setCellFactory(param -> new TableCell<>() {
             private final Button btnEdit = new Button("Edit");
             private final Button btnDelete = new Button("Delete");
-            private final HBox container = new HBox(6, btnEdit, btnDelete);
+            private final Button btnPoints = new Button("Points");
+            private final HBox container = new HBox(6, btnEdit, btnPoints, btnDelete);
             {
+                btnPoints.getStyleClass().add("btn-subtle");
+                btnPoints.setStyle("-fx-padding: 3px 8px; -fx-font-size: 11px;");
+                btnPoints.setOnAction(e -> {
+                    Customer c = getTableView().getItems().get(getIndex());
+                    if ("WALK-IN".equalsIgnoreCase(c.getCode())) {
+                        AlertUtils.showWarning("No Points", "Walk-in customers do not collect points. Save the customer with a mobile number.");
+                        return;
+                    }
+                    CustomerPointsDialog.show(c, CustomerMasterView.this::refreshData);
+                });
                 btnEdit.getStyleClass().add("btn-subtle");
                 btnEdit.setStyle("-fx-padding: 3px 8px; -fx-font-size: 11px;");
                 btnDelete.setStyle("-fx-background-color: transparent; -fx-text-fill: #EF4444; -fx-font-size: 11px; -fx-cursor: hand;");
@@ -142,7 +159,7 @@ public class CustomerMasterView {
             }
         });
 
-        tableCustomers.getColumns().addAll(colCode, colName, colMobile, colCity, colOutstanding, colAction);
+        tableCustomers.getColumns().addAll(colCode, colName, colMobile, colCity, colOutstanding, colPoints, colAction);
 
         root.getChildren().addAll(toolbar, tableCustomers);
 

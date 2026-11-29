@@ -635,21 +635,18 @@ public class StockOverviewView {
         comboCat.getItems().addAll(categories);
         comboCat.getSelectionModel().select(0);
 
-        ComboBox<Product> comboProd = new ComboBox<>();
-        comboProd.setPrefWidth(220);
-        comboProd.getItems().setAll(allProds);
-        if (!comboProd.getItems().isEmpty()) comboProd.getSelectionModel().select(0);
+        com.cooldrinks.erp.ui.components.ProductSearchField comboProd = new com.cooldrinks.erp.ui.components.ProductSearchField(() -> {
+            String selCat = comboCat.getValue();
+            if (selCat == null || "ALL CATEGORIES".equalsIgnoreCase(selCat)) return allProds;
+            return allProds.stream()
+                    .filter(p -> selCat.equalsIgnoreCase(p.getCategoryName() != null ? p.getCategoryName() : "General"))
+                    .collect(Collectors.toList());
+        });
+        comboProd.setPrefWidth(320);
 
         comboCat.setOnAction(e -> {
-            String selCat = comboCat.getValue();
-            if ("ALL CATEGORIES".equalsIgnoreCase(selCat)) {
-                comboProd.getItems().setAll(allProds);
-            } else {
-                comboProd.getItems().setAll(allProds.stream()
-                        .filter(p -> selCat.equalsIgnoreCase(p.getCategoryName() != null ? p.getCategoryName() : "General"))
-                        .collect(Collectors.toList()));
-            }
-            if (!comboProd.getItems().isEmpty()) comboProd.getSelectionModel().select(0);
+            comboProd.refresh();
+            comboProd.clearSelection();
         });
 
         ComboBox<String> comboType = new ComboBox<>();
@@ -670,12 +667,12 @@ public class StockOverviewView {
         lblAdjustCalc.setStyle("-fx-font-weight: bold; -fx-text-fill: #2563EB;");
 
         Runnable calcAdjust = () -> {
-            Product selP = comboProd.getValue();
+            Product selP = comboProd.getSelectedProduct();
             int packSize = (selP != null && selP.getPackSize() > 0) ? selP.getPackSize() : 1;
             int totalAdjustPcs = (spinCases.getValue() * packSize) + spinLoose.getValue();
             lblAdjustCalc.setText(String.format("Total Adjustment Qty: %d Cases + %d Pcs (%d Total Pcs)", spinCases.getValue(), spinLoose.getValue(), totalAdjustPcs));
         };
-        comboProd.setOnAction(e -> calcAdjust.run());
+        comboProd.setOnProductSelected(prod -> calcAdjust.run());
         spinCases.valueProperty().addListener((o, oldV, newV) -> calcAdjust.run());
         spinLoose.valueProperty().addListener((o, oldV, newV) -> calcAdjust.run());
         calcAdjust.run();
@@ -691,7 +688,7 @@ public class StockOverviewView {
         Button btnSave = new Button("💾 CONFIRM STOCK ADJUSTMENT");
         btnSave.getStyleClass().add("btn-primary");
         btnSave.setOnAction(e -> {
-            Product p = comboProd.getSelectionModel().getSelectedItem();
+            Product p = comboProd.getSelectedProduct();
             if (p == null) {
                 AlertUtils.showError("Product Required", "Please select a product.");
                 return;

@@ -135,6 +135,9 @@ public class SalesRepository {
                     }
                 }
 
+                // 3b. Loyalty points (earn / redeem) - same transaction as the bill
+                com.cooldrinks.erp.service.LoyaltyService.applySale(conn, sale);
+
                 // 4. Update Empty Bottle/Crate Balance for Customer
                 int bottleNet = sale.getBottlesIssued() - sale.getBottlesReturned();
                 int crateNet = sale.getCratesIssued() - sale.getCratesReturned();
@@ -249,6 +252,7 @@ public class SalesRepository {
     }
 
     public boolean updateSaleInTransaction(Sale updatedSale) {
+        lastErrorMessage = null;
         try {
             DatabaseManager.executeTransaction(conn -> {
                 // 1. Fetch old sale to revert its stock, ledger, and container impacts
@@ -268,6 +272,9 @@ public class SalesRepository {
                     if (oldBottleNet != 0 || oldCrateNet != 0) {
                         customerRepository.updateEmptyBalance(conn, oldSale.getCustomerId(), -oldBottleNet, -oldCrateNet);
                     }
+
+                    // Undo the old bill's loyalty points
+                    com.cooldrinks.erp.service.LoyaltyService.reverseSale(conn, oldSale.getId(), oldSale.getInvoiceNo(), updatedSale.getCreatedBy());
 
                     // Remove old ledger entry
                     String deleteLedgerSql = "DELETE FROM customer_ledger WHERE voucher_no = ? AND voucher_type = 'SALE';";
@@ -408,9 +415,12 @@ public class SalesRepository {
                         }
                     }
                 }
+                // Re-apply loyalty points for the edited bill
+                com.cooldrinks.erp.service.LoyaltyService.applySale(conn, updatedSale);
             });
             return true;
         } catch (SQLException e) {
+            lastErrorMessage = e.getMessage();
             logger.error("Error updating sales transaction: {}", updatedSale.getInvoiceNo(), e);
             return false;
         }
@@ -456,6 +466,9 @@ public class SalesRepository {
                         pstmt.setInt(1, sale.getId());
                         pstmt.executeUpdate();
                     }
+
+                    // 5b. Undo loyalty points given / used by this bill
+                    com.cooldrinks.erp.service.LoyaltyService.reverseSale(conn, sale.getId(), sale.getInvoiceNo(), sale.getCreatedBy());
 
                     // 6. Delete sale header
                     String deleteSaleSql = "DELETE FROM sales WHERE id = ?;";
@@ -575,7 +588,7 @@ public class SalesRepository {
     public List<SaleItem> getSaleItems(Connection conn, int saleId) throws SQLException {
         List<SaleItem> items = new ArrayList<>();
         String sql = """
-            SELECT si.*, p.name as product_name, p.code as product_code
+            SELECT si.*, p.name as product_name, p.name_tamil as product_name_tamil, p.code as product_code
             FROM sale_items si
             LEFT JOIN products p ON si.product_id = p.id
             WHERE si.sale_id = ?;
@@ -590,6 +603,7 @@ public class SalesRepository {
                     item.setProductId(rs.getInt("product_id"));
                     item.setProductName(rs.getString("product_name"));
                     item.setProductCode(rs.getString("product_code"));
+                    item.setProductNameTamil(rs.getString("product_name_tamil"));
                     item.setHsn(rs.getString("hsn"));
                     item.setBatchNo(rs.getString("batch_no"));
                     item.setQty(rs.getInt("qty"));
@@ -632,6 +646,11 @@ public class SalesRepository {
         s.setRouteName(rs.getString("route_name"));
         int vId = rs.getInt("vehicle_id"); if (!rs.wasNull()) s.setVehicleId(vId);
         s.setPaymentType(rs.getString("payment_type"));
+        try {
+            s.setPointsRedeemed(rs.getInt("points_redeemed"));
+            s.setPointsValue(rs.getDouble("points_value"));
+            s.setPointsEarned(rs.getInt("points_earned"));
+        } catch (SQLException ignored) {}
         s.setReferenceNo(rs.getString("reference_no"));
         s.setSubtotal(rs.getDouble("subtotal"));
         s.setDiscount(rs.getDouble("discount"));

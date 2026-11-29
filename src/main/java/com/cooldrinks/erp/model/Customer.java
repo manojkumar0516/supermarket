@@ -130,4 +130,9 @@ public class Customer {
     public String toString() {
         return name + (businessName != null && !businessName.isEmpty() ? " (" + businessName + ")" : "");
     }
+
+    // ---- Loyalty points ----
+    private int loyaltyPoints;
+    public int getLoyaltyPoints() { return loyaltyPoints; }
+    public void setLoyaltyPoints(int loyaltyPoints) { this.loyaltyPoints = loyaltyPoints; }
 }

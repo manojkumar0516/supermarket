@@ -71,4 +71,8 @@ public class SaleItem {
 
     public double getTotal() { return total; }
     public void setTotal(double total) { this.total = total; }
+
+    private String productNameTamil;
+    public String getProductNameTamil() { return productNameTamil; }
+    public void setProductNameTamil(String productNameTamil) { this.productNameTamil = productNameTamil; }
 }

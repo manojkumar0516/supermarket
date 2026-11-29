@@ -424,3 +424,259 @@
 .chart-horizontal-grid-lines {
     -fx-stroke: #F1F5F9;
 }
+
+/* --------------------------------------------------------------------------
+   PRODUCT SEARCH SUGGESTIONS (shared by billing, purchase, stock screens)
+   Large, high-contrast rows so staff can read names quickly.
+   -------------------------------------------------------------------------- */
+.product-search-field {
+    -fx-font-size: 15px;
+    -fx-pref-height: 40px;
+}
+.suggestion-list {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #CBD5E1;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.18), 14, 0, 0, 4);
+}
+.suggestion-list .list-cell {
+    -fx-padding: 6px 10px;
+}
+.suggestion-list .list-cell:selected {
+    -fx-background-color: #DBEAFE;
+}
+.product-cell-code {
+    -fx-font-weight: 800;
+    -fx-font-size: 14px;
+    -fx-text-fill: #1D4ED8;
+    -fx-background-color: #EFF6FF;
+    -fx-padding: 4px 8px;
+    -fx-background-radius: 4px;
+    -fx-min-width: 52px;
+    -fx-alignment: center;
+}
+.product-cell-name {
+    -fx-font-weight: 700;
+    -fx-font-size: 14px;
+    -fx-text-fill: #0F172A;
+}
+.product-cell-tamil {
+    -fx-font-size: 13px;
+    -fx-text-fill: #334155;
+}
+.product-cell-meta {
+    -fx-font-size: 11px;
+    -fx-text-fill: #64748B;
+}
+.product-cell-meta-low {
+    -fx-font-size: 11px;
+    -fx-text-fill: #DC2626;
+    -fx-font-weight: 700;
+}
+.product-cell-price {
+    -fx-font-weight: 800;
+    -fx-font-size: 14px;
+    -fx-text-fill: #059669;
+}
+.product-cell-box-price {
+    -fx-font-weight: 700;
+    -fx-font-size: 12px;
+    -fx-text-fill: #2563EB;
+}
+.btn-add-piece {
+    -fx-padding: 3px 10px;
+    -fx-min-width: 64px;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-background-color: #ECFDF5;
+    -fx-text-fill: #059669;
+}
+.btn-add-box {
+    -fx-padding: 3px 10px;
+    -fx-min-width: 64px;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-background-color: #EFF6FF;
+    -fx-text-fill: #2563EB;
+}
+
+/* --------------------------------------------------------------------------
+   SHARED FORM / DIALOG
+   -------------------------------------------------------------------------- */
+.dialog-body {
+    -fx-background-color: #FFFFFF;
+}
+.form-label {
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #334155;
+}
+
+/* --------------------------------------------------------------------------
+   PAYMENT DIALOG
+   -------------------------------------------------------------------------- */
+.pay-total-card {
+    -fx-background-color: #0F172A;
+    -fx-background-radius: 8px;
+}
+.pay-total-tag {
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #94A3B8;
+}
+.pay-total-amount {
+    -fx-font-size: 32px;
+    -fx-font-weight: 900;
+    -fx-text-fill: #10B981;
+}
+.pay-method-toggle {
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-cursor: hand;
+}
+.pay-method-toggle:selected {
+    -fx-background-color: #2563EB;
+    -fx-text-fill: #FFFFFF;
+}
+.pay-received-input {
+    -fx-font-size: 16px;
+    -fx-font-weight: 700;
+}
+.pay-change-ok {
+    -fx-font-size: 18px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #10B981;
+}
+.pay-change-due {
+    -fx-font-size: 18px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #EF4444;
+}
+.btn-note {
+    -fx-font-size: 12px;
+    -fx-padding: 4px 10px;
+}
+
+/* --------------------------------------------------------------------------
+   LOYALTY POINTS
+   -------------------------------------------------------------------------- */
+.points-badge {
+    -fx-background-color: #FEF3C7;
+    -fx-text-fill: #92400E;
+    -fx-font-weight: 800;
+    -fx-font-size: 12px;
+    -fx-padding: 4px 10px;
+    -fx-background-radius: 12px;
+}
+.points-badge.points-badge-new {
+    -fx-background-color: #DCFCE7;
+    -fx-text-fill: #166534;
+}
+.points-box {
+    -fx-background-color: #FFFBEB;
+    -fx-border-color: #FCD34D;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-padding: 10px 12px;
+}
+.points-balance {
+    -fx-font-size: 13px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #92400E;
+}
+.points-hint {
+    -fx-font-size: 12px;
+    -fx-text-fill: #78716C;
+}
+.points-earn-preview {
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #059669;
+}
+
+/* Billing status line under the product list */
+.status-good {
+    -fx-text-fill: #065F46;
+    -fx-background-color: #D1FAE5;
+    -fx-font-weight: 700;
+}
+.status-bad {
+    -fx-text-fill: #991B1B;
+    -fx-background-color: #FEE2E2;
+    -fx-font-weight: 700;
+}
+.status-line {
+    -fx-font-size: 13px;
+    -fx-text-fill: #475569;
+    -fx-padding: 8px;
+    -fx-background-color: #F1F5F9;
+    -fx-background-radius: 6px;
+}
+.status-line.status-good {
+    -fx-text-fill: #065F46;
+    -fx-background-color: #D1FAE5;
+    -fx-font-weight: 700;
+}
+.status-line.status-bad {
+    -fx-text-fill: #991B1B;
+    -fx-background-color: #FEE2E2;
+    -fx-font-weight: 700;
+}
+.cart-name {
+    -fx-font-weight: 700;
+    -fx-font-size: 13px;
+    -fx-text-fill: #0F172A;
+}
+.cart-name-tamil {
+    -fx-font-size: 12px;
+    -fx-text-fill: #475569;
+}
+
+/* Language switch (English / தமிழ்) */
+.btn-language {
+    -fx-background-color: #FEF3C7;
+    -fx-text-fill: #92400E;
+    -fx-font-weight: 800;
+    -fx-font-size: 13px;
+    -fx-padding: 6px 14px;
+    -fx-background-radius: 16px;
+    -fx-cursor: hand;
+}
+
+/* Required field left empty / invalid */
+.text-field.input-error {
+    -fx-border-color: #DC2626;
+    -fx-border-width: 2px;
+    -fx-border-radius: 6px;
+    -fx-background-color: #FEF2F2;
+}
+
+/* ==========================================================================
+   READABILITY (staff-friendly) - easier to read at the counter
+   ========================================================================== */
+.root { -fx-font-smoothing-type: lcd; }
+/* Grey hint text inside boxes was too faint */
+.text-field, .text-area, .combo-box, .date-picker .text-field, .password-field {
+    -fx-prompt-text-fill: #64748B;
+}
+/* Clear blue ring on the box you are typing in */
+.text-field:focused, .password-field:focused, .combo-box:focused, .text-area:focused {
+    -fx-border-color: #2563EB;
+    -fx-border-width: 2px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+}
+/* Taller table rows so bigger text is not cut */
+.table-row-cell { -fx-cell-size: 44px; }
+.table-view .column-header .label { -fx-text-fill: #0F172A; -fx-font-weight: 800; }
+.table-view .table-cell { -fx-text-fill: #0F172A; }
+/* Selected list row: strong colour, readable text */
+.list-cell:filled:selected, .table-row-cell:filled:selected { -fx-background-color: #DBEAFE; }
+.list-cell:filled:selected .label, .table-row-cell:filled:selected .table-cell { -fx-text-fill: #0F172A; }
+/* Text size button next to the language button */
+.btn-text-size { -fx-min-width: 46px; -fx-font-weight: 900; }
+/* Product list on billing: rows always fit the width, so no sideways scroll bar */
+.no-hscroll .scroll-bar:horizontal { -fx-pref-height: 0; -fx-max-height: 0; -fx-opacity: 0; -fx-padding: 0; }
+.no-hscroll .list-cell { -fx-padding: 4px 6px; }
+.btn-eye { -fx-min-width: 40px; -fx-font-size: 15px; -fx-padding: 4px 8px; }

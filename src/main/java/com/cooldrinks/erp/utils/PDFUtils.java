@@ -40,7 +40,7 @@ public class PDFUtils {
 
             // Company Header if available
             if (company != null) {
-                Paragraph compPara = new Paragraph(company.getCompanyName() != null ? company.getCompanyName() : "MALLIKA AGENCY", companyFont);
+                Paragraph compPara = new Paragraph(company.getCompanyName() != null ? company.getCompanyName() : "MY SUPERMARKET", companyFont);
                 compPara.setAlignment(Element.ALIGN_CENTER);
                 document.add(compPara);
 

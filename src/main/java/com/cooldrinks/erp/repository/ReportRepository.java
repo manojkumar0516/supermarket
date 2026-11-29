@@ -341,7 +341,7 @@ public class ReportRepository {
              Statement stmt = conn.createStatement()) {
 
             // 1. Gross Sales & Taxable Value
-            String sqlSales = String.format("SELECT COALESCE(SUM(grand_total), 0), COALESCE(SUM(subtotal), 0), COALESCE(SUM(tax_amount), 0) FROM sales WHERE invoice_date BETWEEN '%s' AND '%s' AND status != 'CANCELLED';", fromDate, toDate);
+            String sqlSales = String.format("SELECT COALESCE(SUM(grand_total), 0), COALESCE(SUM(subtotal), 0), COALESCE(SUM(cgst + sgst + igst), 0) FROM sales WHERE invoice_date BETWEEN '%s' AND '%s' AND status != 'CANCELLED';", fromDate, toDate);
             ResultSet rsSales = stmt.executeQuery(sqlSales);
             if (rsSales.next()) {
                 fs.setGrossSales(rsSales.getDouble(1));
@@ -351,7 +351,7 @@ public class ReportRepository {
 
             // 2. COGS (Cost of Goods Sold)
             String sqlCogs = String.format("""
-                SELECT COALESCE(SUM(si.quantity * COALESCE(p.purchase_rate, 0)), 0)
+                SELECT COALESCE(SUM((si.qty * CASE WHEN UPPER(COALESCE(si.unit,'')) IN ('BOX','CASE','CRATE') THEN MAX(COALESCE(p.pack_size,1),1) ELSE 1 END) * COALESCE(p.purchase_rate, 0)), 0)
                 FROM sale_items si
                 JOIN sales s ON si.sale_id = s.id
                 JOIN products p ON si.product_id = p.id
@@ -565,7 +565,7 @@ public class ReportRepository {
             // 5. Invoices List
             String sqlInv = String.format("""
                 SELECT s.invoice_no, COALESCE(c.name, 'Cash Customer') as customer_name,
-                       s.grand_total, s.paid_amount, s.due_amount, s.payment_type, s.created_at
+                       s.grand_total, s.paid_amount, s.balance_amount AS due_amount, s.payment_type, s.created_at
                 FROM sales s
                 LEFT JOIN customers c ON s.customer_id = c.id
                 WHERE s.invoice_date = '%s' AND s.status != 'CANCELLED'
@@ -587,7 +587,7 @@ public class ReportRepository {
             // 6. Product Sales Items List
             String sqlItems = String.format("""
                 SELECT p.name as prod_name, COALESCE(c.name, 'General') as cat_name,
-                       SUM(si.quantity) as total_qty, SUM(si.total_amount) as total_val, COALESCE(p.pack_size, 1) as pack_size
+                       SUM((si.qty * CASE WHEN UPPER(COALESCE(si.unit,'')) IN ('BOX','CASE','CRATE') THEN MAX(COALESCE(p.pack_size,1),1) ELSE 1 END)) as total_qty, SUM(si.total) as total_val, COALESCE(p.pack_size, 1) as pack_size
                 FROM sale_items si
                 JOIN sales s ON si.sale_id = s.id
                 JOIN products p ON si.product_id = p.id

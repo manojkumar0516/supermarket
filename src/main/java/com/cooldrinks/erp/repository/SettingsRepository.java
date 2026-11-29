@@ -39,6 +39,17 @@ public class SettingsRepository {
                 c.setDefaultGstType(rs.getString("default_gst_type"));
                 c.setDefaultPaymentMode(rs.getString("default_payment_mode"));
                 c.setLogoPath(rs.getString("logo_path"));
+                try {
+                    c.setLoyaltyEnabled(rs.getInt("loyalty_enabled") == 1);
+                    if (rs.getDouble("loyalty_spend_per_point") > 0) c.setLoyaltySpendPerPoint(rs.getDouble("loyalty_spend_per_point"));
+                    if (rs.getDouble("loyalty_point_value") > 0) c.setLoyaltyPointValue(rs.getDouble("loyalty_point_value"));
+                    c.setLoyaltyMinRedeem(rs.getInt("loyalty_min_redeem"));
+                    c.setReceiptPrinter(rs.getString("receipt_printer"));
+                    int w = rs.getInt("receipt_width_mm");
+                    c.setReceiptWidthMm(w == 58 ? 58 : 80);
+                    c.setAutoPrint(rs.getInt("auto_print") == 1);
+                    c.setMobileRequired(rs.getInt("mobile_required") == 1);
+                } catch (SQLException ignored) {}
                 return c;
             }
         } catch (SQLException e) {
@@ -55,7 +66,10 @@ public class SettingsRepository {
                     company_name = ?, address = ?, city = ?, district = ?, state = ?, pin_code = ?,
                     phone = ?, email = ?, gstin = ?, pan = ?, fssai = ?, bank_name = ?, account_number = ?,
                     ifsc = ?, upi_id = ?, invoice_prefix = ?, starting_invoice_no = ?, financial_year = ?,
-                    default_gst_type = ?, default_payment_mode = ?, logo_path = ?, updated_at = CURRENT_TIMESTAMP
+                    default_gst_type = ?, default_payment_mode = ?, logo_path = ?,
+                    loyalty_enabled = ?, loyalty_spend_per_point = ?, loyalty_point_value = ?, loyalty_min_redeem = ?,
+                    receipt_printer = ?, receipt_width_mm = ?, auto_print = ?, mobile_required = ?,
+                    updated_at = CURRENT_TIMESTAMP
                 WHERE id = ?;
             """;
         } else {
@@ -63,8 +77,10 @@ public class SettingsRepository {
                 INSERT INTO company_settings (
                     company_name, address, city, district, state, pin_code, phone, email, gstin, pan, fssai,
                     bank_name, account_number, ifsc, upi_id, invoice_prefix, starting_invoice_no, financial_year,
-                    default_gst_type, default_payment_mode, logo_path
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                    default_gst_type, default_payment_mode, logo_path,
+                    loyalty_enabled, loyalty_spend_per_point, loyalty_point_value, loyalty_min_redeem,
+                    receipt_printer, receipt_width_mm, auto_print, mobile_required
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
             """;
         }
 
@@ -91,9 +107,17 @@ public class SettingsRepository {
             pstmt.setString(19, c.getDefaultGstType());
             pstmt.setString(20, c.getDefaultPaymentMode());
             pstmt.setString(21, c.getLogoPath());
+            pstmt.setInt(22, c.isLoyaltyEnabled() ? 1 : 0);
+            pstmt.setDouble(23, c.getLoyaltySpendPerPoint() > 0 ? c.getLoyaltySpendPerPoint() : 100.0);
+            pstmt.setDouble(24, c.getLoyaltyPointValue() > 0 ? c.getLoyaltyPointValue() : 1.0);
+            pstmt.setInt(25, Math.max(0, c.getLoyaltyMinRedeem()));
+            pstmt.setString(26, c.getReceiptPrinter());
+            pstmt.setInt(27, c.getReceiptWidthMm() == 58 ? 58 : 80);
+            pstmt.setInt(28, c.isAutoPrint() ? 1 : 0);
+            pstmt.setInt(29, c.isMobileRequired() ? 1 : 0);
 
             if (c.getId() > 0) {
-                pstmt.setInt(22, c.getId());
+                pstmt.setInt(30, c.getId());
             }
 
             return pstmt.executeUpdate() > 0;
@@ -156,12 +180,12 @@ public class SettingsRepository {
 
     private CompanySettings createDefaultSettings() {
         CompanySettings c = new CompanySettings();
-        c.setCompanyName("MALLIKA AGENCY");
-        c.setAddress("4/8, AVAP COMPLEX, WEST PANDIAN COLONY, MADURAI BYE PASS ROAD");
+        c.setCompanyName("MY SUPERMARKET");
+        c.setAddress("");
         c.setCity("VIRUDHUNAGAR");
         c.setPinCode("626001");
-        c.setPhone("9080530072");
-        c.setGstin("33GLQPM1240Q1ZJ");
+        c.setPhone("");
+        c.setGstin("");
         c.setInvoicePrefix("GST");
         c.setStartingInvoiceNo(1001);
         c.setFinancialYear("2026-27");

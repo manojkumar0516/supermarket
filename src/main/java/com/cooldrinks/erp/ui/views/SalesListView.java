@@ -172,12 +172,19 @@ public class SalesListView {
         Label lblTitle = new Label("INVOICE VIEW 🌙");
         lblTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 900; -fx-text-fill: #1e293b;");
 
-        ComboBox<String> comboFormat = new ComboBox<>(FXCollections.observableArrayList("A5 Split", "A4 Standard", "Thermal 3-Inch"));
-        comboFormat.setValue("A5 Split");
+        ComboBox<String> comboFormat = new ComboBox<>(FXCollections.observableArrayList("A4 Tax Invoice", "Thermal Receipt"));
+        comboFormat.setValue("Thermal Receipt");
 
         Button btnPrint = new Button("🖨️ PRINT INVOICE");
         btnPrint.setStyle("-fx-background-color: #2563eb; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnPrint.setOnAction(e -> {
+            if ("Thermal Receipt".equals(comboFormat.getValue())) {
+                com.cooldrinks.erp.service.ReceiptPrinter.Result r = com.cooldrinks.erp.service.ReceiptPrinter.print(sale, dialog, true);
+                if (!r.ok() && !r.message().contains("cancelled")) {
+                    com.cooldrinks.erp.utils.AlertUtils.showError("Print", r.message());
+                }
+                return;
+            }
             try {
                 javafx.print.PrinterJob job = javafx.print.PrinterJob.createPrinterJob();
                 if (job != null) {

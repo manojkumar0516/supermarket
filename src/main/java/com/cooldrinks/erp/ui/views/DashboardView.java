@@ -301,6 +301,14 @@ public class DashboardView {
         contentRow.getChildren().addAll(leftCol, rightCol);
 
         root.getChildren().addAll(gridCards, actionToolbar, contentRow);
+        // F5 = New Bill (as shown on the button) - only while the dashboard is shown
+        com.cooldrinks.erp.ui.components.ScreenShortcuts.whileShowing(root, e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.F5) {
+                e.consume();
+                // After this key press is finished, so the new billing screen does not also see this F5 as "Pay".
+                javafx.application.Platform.runLater(mainLayout::loadSalesBillingView);
+            }
+        });
         return root;
     }
 

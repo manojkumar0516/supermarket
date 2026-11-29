@@ -486,7 +486,7 @@ public class FinancialReportsView {
         box.setPadding(new Insets(15));
         box.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 8px; -fx-border-color: #E2E8F0;");
 
-        Label lblHead = new Label("MALLIKA AGENCY - TRADING AND PROFIT & LOSS STATEMENT");
+        Label lblHead = new Label("TRADING AND PROFIT & LOSS STATEMENT");
         lblHead.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #0F172A;");
 
         GridPane grid = new GridPane();

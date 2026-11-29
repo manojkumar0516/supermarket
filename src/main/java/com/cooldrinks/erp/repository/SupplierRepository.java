@@ -80,7 +80,7 @@ public class SupplierRepository {
                     }
                 }
                 if (s.getOpeningBalance() > 0) {
-                    insertSupplierLedgerEntry(conn, s.getId(), "2026-10-01", "Opening Balance", "OPENING", "SOP-" + s.getCode(), 0.0, s.getOpeningBalance(), s.getOpeningBalance());
+                    insertSupplierLedgerEntry(conn, s.getId(), java.time.LocalDate.now().toString(), "Opening Balance", "OPENING", "SOP-" + s.getCode(), 0.0, s.getOpeningBalance(), s.getOpeningBalance());
                 }
                 return true;
             }
