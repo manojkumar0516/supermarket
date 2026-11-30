@@ -18,7 +18,11 @@ public class MainApp extends Application {
             // Step 1: Initialize local SQLite Database and schema tables
             DatabaseInitializer.initialize();
 
-            // Step 2: Open Login View
+            // Step 2: English / Tamil switch for every window
+            com.cooldrinks.erp.i18n.I18n.install();
+            com.cooldrinks.erp.ui.TextSize.install();
+
+            // Step 3: Open Login View
             LoginView loginView = new LoginView(primaryStage);
             loginView.show();
 

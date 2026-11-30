@@ -34,6 +34,8 @@ public class LoginView {
         brandIcon.setStyle("-fx-font-size: 38px;");
 
         Label titleLabel = new Label("SUPERMARKET POS");
+        titleLabel.setWrapText(true);
+        titleLabel.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
         titleLabel.setStyle("-fx-font-size: 22px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
 
         Label subTitle = new Label("RETAIL BILLING & INVENTORY MANAGEMENT");
@@ -48,8 +50,6 @@ public class LoginView {
         txtUsername.setStyle("-fx-padding: 10px 14px; -fx-font-size: 14px; -fx-border-color: #CBD5E1; -fx-border-radius: 6px;");
 
         PasswordField txtPassword = new PasswordField();
-        txtPassword.setText("admin123");
-        txtPassword.setPromptText("Password");
         txtPassword.setStyle("-fx-padding: 10px 14px; -fx-font-size: 14px; -fx-border-color: #CBD5E1; -fx-border-radius: 6px;");
 
         Label lblError = new Label();
@@ -69,8 +69,26 @@ public class LoginView {
             -fx-cursor: hand;
         """);
 
-        Label demoHint = new Label("Demo Credentials: admin / admin123");
+        Label demoHint = new Label("First time? Sign in as admin and set a new password.");
         demoHint.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
+        demoHint.setWrapText(true);
+        demoHint.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+
+        Hyperlink forgot = new Hyperlink("Forgot password?");
+        forgot.setOnAction(e -> {
+            Alert a = new Alert(Alert.AlertType.INFORMATION);
+            a.initOwner(stage);
+            a.setTitle("Forgot Password");
+            a.setHeaderText("How to reset the password");
+            a.setContentText("Staff: ask the shop owner (admin) to set a new password for you.\n\n"
+                    + "Owner / admin forgot the password:\n"
+                    + "1. Close this app.\n"
+                    + "2. In the app folder, double-click  Reset_Admin_Password.bat\n"
+                    + "3. Sign in as  admin  with password  admin123\n"
+                    + "4. The app will ask you to set a new password straight away.\n\n"
+                    + "Only someone with access to this computer can do this. Bills and data are not changed.");
+            a.showAndWait();
+        });
 
         Runnable doLogin = () -> {
             String u = txtUsername.getText().trim();
@@ -82,10 +100,17 @@ public class LoginView {
                 return;
             }
             if (authService.login(u, p)) {
+                if ("admin123".equals(p) && !com.cooldrinks.erp.ui.views.ChangePasswordDialog.forceChange(stage)) {
+                    authService.logout();
+                    lblError.setText("Please set a new password to continue.");
+                    lblError.setManaged(true);
+                    lblError.setVisible(true);
+                    return;
+                }
                 MainLayout mainLayout = new MainLayout(stage);
                 mainLayout.show();
             } else {
-                lblError.setText("Invalid credentials. Try admin / admin123");
+                lblError.setText("Wrong username or password.");
                 lblError.setManaged(true);
                 lblError.setVisible(true);
             }
@@ -94,7 +119,9 @@ public class LoginView {
         btnLogin.setOnAction(e -> doLogin.run());
         txtPassword.setOnAction(e -> doLogin.run());
 
-        card.getChildren().addAll(headerBox, new Separator(), txtUsername, txtPassword, lblError, btnLogin, demoHint);
+        javafx.scene.layout.HBox langRow = new javafx.scene.layout.HBox(com.cooldrinks.erp.ui.components.LanguageButton.create());
+        langRow.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
+        card.getChildren().addAll(langRow, headerBox, new Separator(), txtUsername, com.cooldrinks.erp.ui.components.PasswordEye.wrap(txtPassword), lblError, btnLogin, demoHint, forgot);
 
         StackPane root = new StackPane(card);
         root.setStyle("-fx-background-color: #F8FAFC;");
@@ -105,7 +132,7 @@ public class LoginView {
             scene.getStylesheets().add(getClass().getResource("/css/styles.css").toExternalForm());
         } catch (Exception ignored) {}
 
-        stage.setTitle("MALLIKA AGENCY - Sign In");
+        stage.setTitle("Supermarket POS - Sign In");
         stage.setScene(scene);
         stage.show();
     }

@@ -212,7 +212,21 @@ public class MainLayout {
         clock.setCycleCount(Animation.INDEFINITE);
         clock.play();
 
-        header.getChildren().addAll(btnToggle, lblPageTitle, spacer, timeLabel, userBadge);
+        timeLabel.getStyleClass().add("no-translate");
+        userBadge.getStyleClass().add("no-translate");
+        // Click your name for: Change Password / Sign Out
+        userBadge.setStyle("-fx-cursor: hand;");
+        userBadge.setTooltip(new Tooltip("Click for Change Password / Sign Out"));
+        ContextMenu userMenu = new ContextMenu();
+        MenuItem miPassword = new MenuItem("🔑 Change Password");
+        miPassword.setOnAction(e -> {
+            if (com.cooldrinks.erp.ui.views.ChangePasswordDialog.change(stage)) {
+                com.cooldrinks.erp.utils.AlertUtils.showSuccess("Password Changed", "Your new password is saved. Use it next time you sign in.");
+            }
+        });
+        userMenu.getItems().add(miPassword);
+        userBadge.setOnMouseClicked(e -> userMenu.show(userBadge, javafx.geometry.Side.BOTTOM, 0, 4));
+        header.getChildren().addAll(btnToggle, lblPageTitle, spacer, timeLabel, com.cooldrinks.erp.ui.components.TextSizeButton.create(), com.cooldrinks.erp.ui.components.LanguageButton.create(), userBadge);
         return header;
     }
 

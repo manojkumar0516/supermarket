@@ -1,0 +1,506 @@
+# English<TAB>Tamil. {n} = any number. Lookups also ignore case.
+{n} Products	{n} பொருட்கள்
+{n} Products in Supermarket	கடையில் {n} பொருட்கள்
+{n} Customers	{n} வாடிக்கையாளர்கள்
+{n} Suppliers	{n} விநியோகஸ்தர்கள்
+{n} Bills	{n} பில்கள்
+({n} items)	({n} பொருட்கள்)
+⭐ {n} pts	⭐ {n} புள்ளிகள்
+Stock: {n}	இருப்பு: {n}
+Box ₹{n}	பெட்டி ₹{n}
+Added Piece:	பீஸ் சேர்க்கப்பட்டது:
+Added Box:	பெட்டி சேர்க்கப்பட்டது:
+Points used:	பயன்படுத்திய புள்ளிகள்:
+Points earned:	பெற்ற புள்ளிகள்:
+Balance:	இருப்பு புள்ளிகள்:
+F9 = print receipt	F9 = ரசீது அச்சிடு
+🖨 Printed	🖨 அச்சிடப்பட்டது
+Last Bill (F9)	கடைசி பில் (F9)
+Find	தேடு
+Clear	அழி
+History	வரலாறு
+Name:	பெயர்:
+Mobile:	மொபைல்:
+Bill No:	பில் எண்:
+Pc	பீஸ்
+Box	பெட்டி
++ Pc	+ பீஸ்
++ Box	+ பெட்டி
+Use points	புள்ளிகளை பயன்படுத்து
+Points	புள்ளிகள்
+Loyalty Points	புள்ளிகள் திட்டம்
+GST Info	GST விவரம்
+Printer Settings	பிரிண்டர் அமைப்புகள்
+Test Print	சோதனை அச்சு
+Preview Sample Receipt	மாதிரி ரசீது பார்
+Save Printer Settings	பிரிண்டர் அமைப்புகளை சேமி
+Save Loyalty Settings	புள்ளி அமைப்புகளை சேமி
+Receipt printer:	ரசீது பிரிண்டர்:
+Paper width:	காகித அகலம்:
+Print receipt automatically after every bill	ஒவ்வொரு பில்லுக்கும் தானாக ரசீது அச்சிடு
+Search Tags (Tamil words in English letters, separated by space)	தேடல் சொற்கள் (தமிழ் சொற்களை ஆங்கில எழுத்தில், இடைவெளி விட்டு)
+Add / Remove Points	புள்ளிகள் சேர் / குறை
+Date	தேதி
+Type	வகை
+Bill No	பில் எண்
+Details	விவரங்கள்
+Close	மூடு
+Language	மொழி
+English	English
+தமிழ்	தமிழ்
+Bills	பில்கள்
+Customers	வாடிக்கையாளர்கள்
+Pcs	பீஸ்
+Pcs / Case	பீஸ் / பெட்டி
+Products	பொருட்கள்
+pts	புள்ளிகள்
+| Paid:	| செலுத்தியது:
+(0 items)	(0 பொருட்கள்)
++ ADD CUSTOMER	+ வாடிக்கையாளர் சேர்
++ ADD PRODUCT	+ பொருள் சேர்
+1. Select Category:	1. வகையை தேர்வு செய்:
+10-digit Mobile No	10 இலக்க மொபைல் எண்
+2. Select Product:	2. பொருளை தேர்வு செய்:
+ACT	செயல்
+Add New Customer	புதிய வாடிக்கையாளர் சேர்
+ADD NEW CUSTOMER	புதிய வாடிக்கையாளர் சேர்
+Add New Product	புதிய பொருள் சேர்
+ADD NEW PRODUCT	புதிய பொருள் சேர்
+Address	முகவரி
+Address:	முகவரி:
+AMOUNT TO PAY	செலுத்த வேண்டிய தொகை
+Backup & Restore	காப்பு பிரதி & மீட்டமை
+BACKUP & RESTORE	காப்பு பிரதி & மீட்டமை
+Backup Completed	காப்பு பிரதி முடிந்தது
+Backup Created	காப்பு பிரதி எடுக்கப்பட்டது
+Backup Error	காப்பு பிரதி பிழை
+Backup failed:	காப்பு பிரதி தோல்வி:
+Barcode	பார்கோடு
+BATCH NO	பேட்ச் எண்
+Batch No	பேட்ச் எண்
+Batch Qty (Pcs)	பேட்ச் அளவு (பீஸ்)
+Batch:	பேட்ச்:
+Bill #	பில் #
+BILL NO	பில் எண்
+BILLING CART	பில் பட்டியல்
+BILLING COUNTER	பில் கவுண்டர்
+Box Buy Price (₹):	பெட்டி வாங்கும் விலை (₹):
+Box Price (Rs.)	பெட்டி விலை (Rs.)
+Box ₹	பெட்டி ₹
+CARD	கார்டு
+Cases/Boxes:	பெட்டிகள்:
+CASH	ரொக்கம்
+Category	வகை
+Category Name	வகை பெயர்
+CATEGORY:	வகை:
+CGST (₹)	CGST (₹)
+CGST:	CGST:
+CGST: ₹ 0.00	CGST: ₹ 0.00
+City / Area	ஊர் / பகுதி
+City / Area:	ஊர் / பகுதி:
+City:	ஊர்:
+Clear All Dummy Data	மாதிரி தரவை எல்லாம் அழி
+Clear Bill	பில்லை அழி
+Code	குறியீடு
+Code Already Used	குறியீடு ஏற்கனவே உள்ளது
+Code:	குறியீடு:
+COGS (Purchase Cost)	விற்ற பொருள் அடக்கவிலை (வாங்கும் விலை)
+Credit (₹)	வரவு (₹)
+Customer	வாடிக்கையாளர்
+Customer Code:	வாடிக்கையாளர் குறியீடு:
+Customer deleted successfully!	வாடிக்கையாளர் நீக்கப்பட்டார்!
+Customer Full Name	வாடிக்கையாளர் முழு பெயர்
+Customer Name	வாடிக்கையாளர் பெயர்
+Customer Name *:	வாடிக்கையாளர் பெயர் *:
+Customer Name is required.	வாடிக்கையாளர் பெயர் கட்டாயம் வேண்டும்.
+Customer saved successfully!	வாடிக்கையாளர் சேமிக்கப்பட்டார்!
+Customer:	வாடிக்கையாளர்:
+CUSTOMERS DIRECTORY	வாடிக்கையாளர் பட்டியல்
+Customers exported to Excel successfully.	வாடிக்கையாளர்கள் Excel-க்கு ஏற்றுமதி ஆனது.
+Customers sample template saved to	வாடிக்கையாளர் மாதிரி கோப்பு சேமித்த இடம்:
+Daily Report exported successfully to	தினசரி அறிக்கை ஏற்றுமதி ஆன இடம்:
+Dashboard	முகப்பு
+DASHBOARD OVERVIEW	முகப்பு சுருக்கம்
+DATA MANAGEMENT CENTER (IMPORT / EXPORT / BACKUP)	தரவு மேலாண்மை (இறக்குமதி / ஏற்றுமதி / காப்பு பிரதி)
+DATABASE BACKUP & DATA SAFETY	தரவு காப்பு பிரதி & பாதுகாப்பு
+Database Reset	தரவை மீட்டமை
+DATE	தேதி
+Date:	தேதி:
+Day of Week	கிழமை
+Days to Expiry	காலாவதிக்கு மீதி நாட்கள்
+Debit (₹)	பற்று (₹)
+Default Backup Directory:	காப்பு பிரதி இடம்:
+Delete	நீக்கு
+Delete Customer	வாடிக்கையாளரை நீக்கு
+Delete Estimate	மதிப்பீட்டை நீக்கு
+Delete Failed	நீக்க முடியவில்லை
+Delete Product	பொருளை நீக்கு
+Delete Supplier	விநியோகஸ்தரை நீக்கு
+Deleted	நீக்கப்பட்டது
+DISPATCH & SHIPMENT	அனுப்புதல் & டெலிவரி
+Due:	நிலுவை:
+Edit	திருத்து
+EDIT BILL -	பில் திருத்து -
+Edit Customer -	வாடிக்கையாளர் திருத்து -
+EDIT CUSTOMER DETAILS	வாடிக்கையாளர் விவரங்கள் திருத்து
+Edit Product	பொருள் திருத்து
+EDIT PRODUCT DETAILS	பொருள் விவரங்கள் திருத்து
+EDIT PURCHASE INVOICE:	கொள்முதல் பில் திருத்து:
+Email:	ஈமெயில்:
+Empty Cart	பட்டியல் காலி
+Error	பிழை
+Est Net Profit (₹)	தோராய நிகர லாபம் (₹)
+Estimate No	மதிப்பீடு எண்
+Estimate Total	மதிப்பீடு மொத்தம்
+Expiry Date	காலாவதி தேதி
+EXPIRY DATE	காலாவதி தேதி
+Expiry:	காலாவதி:
+Export Customer Ledger	வாடிக்கையாளர் கணக்கு புத்தகம் ஏற்றுமதி
+Export Customers Excel	வாடிக்கையாளர்கள் Excel ஏற்றுமதி
+Export Failed	ஏற்றுமதி தோல்வி
+Export Products Excel	பொருட்கள் Excel ஏற்றுமதி
+Export Suppliers Excel	விநியோகஸ்தர்கள் Excel ஏற்றுமதி
+Exported	ஏற்றுமதி ஆனது
+Failed	தோல்வி
+Failed to create database backup:	காப்பு பிரதி எடுக்க முடியவில்லை:
+Failed to save image:	படம் சேமிக்க முடியவில்லை:
+Filter Estimates:	மதிப்பீடுகளை வடிகட்டு:
+Filter:	வடிகட்டு:
+FINANCE & ACCOUNTS	பணம் & கணக்குகள்
+Full Name	முழு பெயர்
+GRAND TOTAL	மொத்த தொகை
+GRAND TOTAL:	மொத்த தொகை:
+Gross Profit (₹)	மொத்த லாபம் (₹)
+GROSS PROFIT:	மொத்த லாபம்:
+GST %	GST %
+GST Rate (%)	GST விகிதம் (%)
+GST Tax Rate (%):	GST வரி விகிதம் (%):
+GSTIN / Tax ID:	GSTIN / வரி எண்:
+GSTIN:	GSTIN:
+GSTR-1 DETAILED (ITEM-WISE)	GSTR-1 விரிவாக (பொருள் வாரியாக)
+GSTR-2 DETAILED (ITEM-WISE)	GSTR-2 விரிவாக (பொருள் வாரியாக)
+GSTR-3B SUMMARY	GSTR-3B சுருக்கம்
+GSTR-3B Tax Summary	GSTR-3B வரி சுருக்கம்
+How GST is calculated	GST எப்படி கணக்கிடப்படுகிறது
+Import Customers Excel	வாடிக்கையாளர்கள் Excel இறக்குமதி
+Import Failed	இறக்குமதி தோல்வி
+Import Products Excel	பொருட்கள் Excel இறக்குமதி
+Import Purchase	கொள்முதல் இறக்குமதி
+Import Success	இறக்குமதி வெற்றி
+Import Successful	இறக்குமதி வெற்றி
+Import Suppliers Excel	விநியோகஸ்தர்கள் Excel இறக்குமதி
+Imported %d customers successfully! (Failed: %d)	%d வாடிக்கையாளர்கள் இறக்குமதி ஆனது! (தோல்வி: %d)
+Imported %d products successfully! (Failed: %d)	%d பொருட்கள் இறக்குமதி ஆனது! (தோல்வி: %d)
+Imported %d suppliers successfully! (Failed: %d)	%d விநியோகஸ்தர்கள் இறக்குமதி ஆனது! (தோல்வி: %d)
+IN STOCK	இருப்பில் உள்ளது
+INVENTORY & STOCK	இருப்பு விவரம்
+INVOICE VIEW -	பில் பார்வை -
+INVOICE VIEW 🌙	பில் பார்வை 🌙
+Item Code	குறியீடு
+Item Code (Fast Bill No) *	குறியீடு (வேக பில் எண்) *
+ITEM DESCRIPTION	பொருள் விவரம்
+Last 7 Days	கடைசி 7 நாட்கள்
+Less: Cost of Goods Sold (COGS):	கழி: விற்ற பொருட்களின் அடக்க விலை (COGS):
+Loose Pcs:	உதிரி பீஸ்:
+LOW STOCK	குறைந்த இருப்பு
+Low Stock Alerts	குறைந்த இருப்பு எச்சரிக்கை
+MALLIKA AGENCY - TRADING AND PROFIT & LOSS STATEMENT	MALLIKA AGENCY - வியாபாரம் மற்றும் லாப நஷ்ட கணக்கு
+MENU	மெனு
+Mobile	மொபைல்
+Mobile Number	மொபைல் எண்
+Mobile Number:	மொபைல் எண்:
+NET OPERATING PROFIT:	நிகர லாபம்:
+Net Profit (₹)	நிகர லாபம் (₹)
+No customers imported. Errors:	வாடிக்கையாளர்கள் இறக்குமதி ஆகவில்லை. பிழைகள்:
+No Product Selected	பொருள் தேர்வு செய்யவில்லை
+No products imported. Errors:	பொருட்கள் இறக்குமதி ஆகவில்லை. பிழைகள்:
+No sales recorded yet today.	இன்று இன்னும் விற்பனை இல்லை.
+No suppliers imported. Errors:	விநியோகஸ்தர்கள் இறக்குமதி ஆகவில்லை. பிழைகள்:
+No suppliers were imported. Errors:	விநியோகஸ்தர்கள் இறக்குமதி ஆகவில்லை. பிழைகள்:
+Not Allowed	அனுமதி இல்லை
+Not Saved	சேமிக்கவில்லை
+Notes / Remarks:	குறிப்புகள்:
+OUT OF STOCK	இருப்பு இல்லை
+Pack Size	பெட்டியில் பீஸ்
+Pack Size (Pcs per Box)	பெட்டியில் பீஸ் (ஒரு பெட்டிக்கு)
+Pack Size:	பெட்டியில் பீஸ்:
+Paid (₹)	செலுத்தியது (₹)
+Particulars	விவரங்கள்
+Password	கடவுச்சொல்
+PAY NOW (F5)	பணம் செலுத்து (F5)
+PAYMENT METHOD:	பணம் செலுத்தும் முறை:
+PDF Export Failed	PDF ஏற்றுமதி தோல்வி
+PDF Saved	PDF சேமிக்கப்பட்டது
+PERIOD	காலம்
+Piece Buy Price (₹):	பீஸ் வாங்கும் விலை (₹):
+Piece Price (Rs.)	பீஸ் விலை (Rs.)
+Please select a product.	ஒரு பொருளை தேர்வு செய்யவும்.
+POS	பில்லிங்
+Product	பொருள்
+PRODUCT	பொருள்
+Product Code	பொருள் குறியீடு
+Product deleted successfully!	பொருள் நீக்கப்பட்டது!
+PRODUCT IMAGE	பொருள் படம்
+Product Name	பொருள் பெயர்
+Product Name:	பொருள் பெயர்:
+Product Required	பொருள் தேவை
+Product stock adjusted successfully!	பொருள் இருப்பு சரி செய்யப்பட்டது!
+Product Updated	பொருள் புதுப்பிக்கப்பட்டது
+Product:	பொருள்:
+Products exported to Excel successfully.	பொருட்கள் Excel-க்கு ஏற்றுமதி ஆனது.
+PRODUCTS MANAGEMENT	பொருட்கள் மேலாண்மை
+Products sample template saved to	பொருட்கள் மாதிரி கோப்பு சேமித்த இடம்:
+Products SKUs	பொருட்கள் எண்ணிக்கை
+Pur. Rate (₹)	வாங்கும் விலை (₹)
+PURCHASE ENTRY	கொள்முதல் பதிவு
+Purchase Price (Rs.)	வாங்கும் விலை (Rs.)
+Purchase Template	கொள்முதல் மாதிரி கோப்பு
+Purchases	கொள்முதல்
+Purchases (₹)	கொள்முதல் (₹)
+Qty	அளவு
+QTY	அளவு
+Qty Per Box:	பெட்டியில் பீஸ்:
+Qty:	அளவு:
+Quick Edit Product Prices & Master details	பொருள் விலை & விவரங்கள் விரைவு திருத்தம்
+QUICK POS ACTIONS:	விரைவு செயல்கள்:
+QUOTATIONS & ESTIMATES	கொட்டேஷன் & எஸ்டிமேட்
+Rate (Rs.)	விலை (Rs.)
+Rate (₹)	விலை (₹)
+RATE (₹)	விலை (₹)
+Rate:	விலை:
+Remove all items from this bill	இந்த பில்லில் உள்ள எல்லா பொருட்களையும் நீக்கு
+Remove Photo	படத்தை நீக்கு
+Reports	அறிக்கைகள்
+REPORTS & ANALYTICS	அறிக்கைகள் & பகுப்பாய்வு
+Required	தேவை
+Reset Failed	ரீசெட் தோல்வி
+Restore Failed	மீட்டமை தோல்வி
+Restore Successful	மீட்டமை வெற்றி
+RETAIL BILLING & INVENTORY MANAGEMENT	சில்லறை பில்லிங் & இருப்பு மேலாண்மை
+Retail Rate (₹):	சில்லறை விலை (₹):
+Role	பதவி
+Sales History	பில் வரலாறு
+SALES INVOICES HISTORY	பில் வரலாறு
+Sales Value (₹)	விற்பனை தொகை (₹)
+Sample Excel import template saved to	மாதிரி Excel கோப்பு சேமித்த இடம்:
+Save Case-wise Stock Overview Excel Report	பெட்டி வாரியான இருப்பு Excel அறிக்கை சேமி
+Save Customer	வாடிக்கையாளரை சேமி
+Save Customers Sample Template	வாடிக்கையாளர்கள் மாதிரி கோப்பு சேமி
+Save Error	சேமிப்பு பிழை
+Save Failed	சேமிக்க முடியவில்லை
+Save GST Excel Report	GST Excel அறிக்கை சேமி
+Save GST PDF Report	GST PDF அறிக்கை சேமி
+Save Product	பொருளை சேமி
+Save Products Sample Template	பொருட்கள் மாதிரி கோப்பு சேமி
+Save Sales Register Excel	விற்பனை பதிவேடு Excel சேமி
+Save Sample Suppliers Import Excel Template	விநியோகஸ்தர்கள் இறக்குமதி மாதிரி Excel சேமி
+Save Shop Details	கடை விவரங்கள் சேமி
+Save Suppliers Excel	விநியோகஸ்தர்கள் Excel சேமி
+Save Suppliers Sample Template	விநியோகஸ்தர்கள் மாதிரி கோப்பு சேமி
+Saved	சேமிக்கப்பட்டது
+Search by Bill No or Supplier Name...	பில் எண் அல்லது விநியோகஸ்தர் பெயரால் தேடு...
+Search by Estimate No or Customer Name...	எஸ்டிமேட் எண் அல்லது வாடிக்கையாளர் பெயரால் தேடு...
+SEARCH ITEM / SCAN BARCODE / TYPE CODE	பொருள் தேடு / பார்கோடு ஸ்கேன் / குறியீடு அடி
+SEARCH SUPPLIER / VENDOR...	விநியோகஸ்தர் தேடு...
+Search:	தேடு:
+Select Customer	வாடிக்கையாளர் தேர்வு
+Select Customer:	வாடிக்கையாளர் தேர்வு:
+Select Date:	தேதி தேர்வு:
+Select Product Image	பொருள் படம் தேர்வு
+Select Purchase CSV file to bulk import items.	பொருட்களை மொத்தமாக இறக்குமதி செய்ய கொள்முதல் CSV கோப்பை தேர்வு செய்யவும்.
+Select SQLite Backup File (.db)	காப்பு பிரதி கோப்பை தேர்வு செய்யவும் (.db)
+Select Suppliers Excel File (.xlsx)	விநியோகஸ்தர்கள் Excel கோப்பை தேர்வு செய்யவும் (.xlsx)
+Sell Rate (₹)	விற்கும் விலை (₹)
+Shop Details	கடை விவரங்கள்
+Shop details updated successfully!	கடை விவரங்கள் புதுப்பிக்கப்பட்டது!
+Shop GSTIN:	கடை GSTIN:
+Short Code (e.g. 101, 202)	சிறு குறியீடு (எ.கா. 101, 202)
+SIGN IN TO POS	உள்நுழை
+Sold Qty (Cases + Pcs)	விற்ற அளவு (பெட்டி + பீஸ்)
+SPLIT	பிரித்து செலுத்து
+Start Date:	தொடக்க தேதி:
+Status	நிலை
+Status:	நிலை:
+Stock (Cases + Pcs)	இருப்பு (பெட்டி + பீஸ்)
+Stock (Pcs)	இருப்பு (பீஸ்)
+Stock Adjusted	இருப்பு சரிசெய்யப்பட்டது
+Stock Left	உள்ள இருப்பு
+Stock Overview exported successfully to	இருப்பு விவரம் வெற்றிகரமாக ஏற்றுமதி ஆனது. இடம்:
+Stock Updated	இருப்பு புதுப்பிக்கப்பட்டது
+Stock Value (₹)	இருப்பு மதிப்பு (₹)
+Store / Shop Name:	கடை பெயர்:
+Subtotal:	கூட்டுத்தொகை:
+Subtotal: Rs. 0.00	கூட்டுத்தொகை: Rs. 0.00
+Subtotal: ₹ 0.00	கூட்டுத்தொகை: ₹ 0.00
+Success	வெற்றி
+SUMMARY CATEGORY	வகை வாரியான சுருக்கம்
+SUPERMARKET	சூப்பர் மார்க்கெட்
+SUPERMARKET POS	சூப்பர் மார்க்கெட் பில்லிங்
+Supplier	விநியோகஸ்தர்
+SUPPLIER / VENDOR:	விநியோகஸ்தர்:
+Supplier Bill No	விநியோகஸ்தர் பில் எண்
+Supplier Catalog:	விநியோகஸ்தர் பொருட்கள்:
+Supplier Name	விநியோகஸ்தர் பெயர்
+Supplier Name:	விநியோகஸ்தர் பெயர்:
+Supplier saved!	விநியோகஸ்தர் சேமிக்கப்பட்டது!
+Supplier:	விநியோகஸ்தர்:
+Suppliers	விநியோகஸ்தர்கள்
+SUPPLIERS DIRECTORY	விநியோகஸ்தர்கள் பட்டியல்
+Suppliers exported to Excel successfully.	விநியோகஸ்தர்கள் Excel-க்கு வெற்றிகரமாக ஏற்றுமதி ஆனது.
+Suppliers master exported to Excel successfully.	விநியோகஸ்தர் விவரங்கள் Excel-க்கு வெற்றிகரமாக ஏற்றுமதி ஆனது.
+Suppliers sample template saved to	விநியோகஸ்தர் மாதிரி படிவம் சேமிக்கப்பட்டது. இடம்:
+SYSTEM & STORE SETTINGS	கடை அமைப்புகள்
+Tamil Name (தமிழ் பெயர்)	தமிழ் பெயர்
+TAX %	வரி %
+TAX & GST COMPLIANCE	வரி & GST விவரம்
+Tax / GST:	வரி / GST:
+Tax / GST: Rs. 0.00	வரி / GST: Rs. 0.00
+TAX%	வரி%
+TAXABLE	வரிக்குரிய தொகை
+TAXABLE (₹)	வரிக்குரிய தொகை (₹)
+TAXABLE VALUE (₹)	வரிக்குரிய மதிப்பு (₹)
+Template Saved	மாதிரி படிவம் சேமிக்கப்பட்டது
+Today	இன்று
+Toggle Sidebar	பக்க மெனு காட்டு/மறை
+TOTAL	மொத்தம்
+Total (Rs.)	மொத்தம் (Rs.)
+Total (₹)	மொத்தம் (₹)
+TOTAL (₹)	மொத்தம் (₹)
+Total Pcs	மொத்த பீஸ்
+Total Products: 0	மொத்த பொருட்கள்: 0
+Total Stock Qty (Pcs)	மொத்த இருப்பு அளவு (பீஸ்)
+Total Stock: 0 Cases	மொத்த இருப்பு: 0 பெட்டி
+TOTAL TAX (₹)	மொத்த வரி (₹)
+UNIT	அலகு
+Update Stock:	இருப்பு புதுப்பி:
+Upload Error	பதிவேற்ற பிழை
+View All Sales →	எல்லா விற்பனையும் பார் →
+Voucher No	வவுச்சர் எண்
+Voucher Type	வவுச்சர் வகை
+Weekly Report exported successfully to	வார அறிக்கை வெற்றிகரமாக ஏற்றுமதி ஆனது. இடம்:
+Weekly Sales Overview	வார விற்பனை சுருக்கம்
+Wholesale Rate (₹):	மொத்த விற்பனை விலை (₹):
+Yesterday	நேற்று
+â¬‡ CREATE IMMEDIATE BACKUP	â¬‡ இப்போதே காப்பு பிரதி எடு
+⚖️ LIABILITIES & WORKING CAPITAL	⚖️ கடன்கள் & நடைமுறை மூலதனம்
+⚠️ Low Stock Alerts	⚠️ குறைந்த இருப்பு எச்சரிக்கை
+⚠️ STOCK ADJUSTMENT	⚠️ இருப்பு சரிசெய்தல்
+⚡ NEW BILL (F5)	⚡ புதிய பில் (F5)
+✏️ Edit	✏️ திருத்து
+✏️ EDIT (F3)	✏️ திருத்து (F3)
+✏️ EDIT PURCHASE INVOICE:	✏️ கொள்முதல் பில் திருத்து:
+✏️ Quick Edit Product Prices:	✏️ பொருள் விலை திருத்து:
+✓ All products are adequately stocked!	✓ எல்லா பொருட்களும் போதுமான இருப்பில் உள்ளன!
+❌ CANCEL (Esc)	❌ ரத்து (Esc)
+❌ Delete	❌ நீக்கு
+➕ ADD ITEM	➕ பொருள் சேர்
+➕ NEW ESTIMATE BILL	➕ புதிய எஸ்டிமேட் பில்
+➕ NEW SALE	➕ புதிய விற்பனை
+➕ NEW SUPPLIER	➕ புதிய விநியோகஸ்தர்
+🏢 CURRENT & LIQUID ASSETS	🏢 கையிருப்பு சொத்துகள்
+🏢 Suppliers Master Data	🏢 விநியோகஸ்தர் விவரங்கள்
+👁️ View	👁️ பார்
+👥 CUSTOMERS	👥 வாடிக்கையாளர்கள்
+👥 Customers Master Data	👥 வாடிக்கையாளர் விவரங்கள்
+💬 SHARE WHATSAPP	💬 WhatsApp-ல் அனுப்பு
+💰 7-DAY SALES TURNOVER	💰 7 நாள் விற்பனை
+💰 ANNUAL SALES REVENUE	💰 வருட விற்பனை
+💰 DAILY SALES	💰 தினசரி விற்பனை
+💰 TOTAL STOCK VALUATION	💰 மொத்த இருப்பு மதிப்பு
+💵 7-DAY COLLECTIONS	💵 7 நாள் வசூல்
+💵 CASH COLLECTIONS	💵 ரொக்க வசூல்
+💸 ANNUAL EXPENSES	💸 வருட செலவுகள்
+💸 DAILY EXPENSES	💸 தினசரி செலவுகள்
+💼 Profit & Loss (P&L)	💼 லாபம் & நஷ்டம்
+💾 BACKUP DATABASE NOW (.db)	💾 இப்போது காப்பு பிரதி எடு (.db)
+💾 CONFIRM STOCK ADJUSTMENT	💾 இருப்பு சரிசெய்தலை உறுதி செய்
+💾 SAVE & UPDATE PRODUCT MASTER	💾 பொருள் விவரம் சேமி
+💾 SAVE NEW STOCK	💾 புதிய இருப்பு சேமி
+💾 SAVE PURCHASE INVOICE (F6)	💾 கொள்முதல் பில் சேமி (F6)
+💾 SAVE SUPPLIER	💾 விநியோகஸ்தர் சேமி
+💾 System Database Backup & Restore (.db)	💾 காப்பு பிரதி & மீட்டமை (.db)
+💾 UPDATE PURCHASE INVOICE (F6)	💾 கொள்முதல் பில் புதுப்பி (F6)
+📁 Upload Photo	📁 போட்டோ ஏற்று
+📂 Category-wise Summary	📂 வகை வாரியான சுருக்கம்
+📄 EXPORT PDF	📄 PDF ஏற்றுமதி
+📄 INVOICES COUNT	📄 பில் எண்ணிக்கை
+📅 Due Date:	📅 செலுத்த வேண்டிய தேதி:
+📅 Purchase Date:	📅 கொள்முதல் தேதி:
+📈 7-DAY EST. PROFIT	📈 7 நாள் தோராய லாபம்
+📈 ANNUAL NET PROFIT	📈 வருட நிகர லாபம்
+📈 BUSINESS REPORTS & FINANCIAL ANALYTICS	📈 வியாபார அறிக்கைகள் & கணக்கு
+📈 EST. DAILY PROFIT	📈 தினசரி தோராய லாபம்
+📊 ALL PURCHASES	📊 எல்லா கொள்முதல்
+📊 CASE-WISE TOTAL STOCK	📊 பெட்டி வாரியான மொத்த இருப்பு
+📊 EXPORT EXCEL	📊 Excel ஏற்றுமதி
+📊 SALES REPORTS	📊 விற்பனை அறிக்கைகள்
+📊 STOCK OVERVIEW & CASE-WISE INVENTORY	📊 இருப்பு விவரம் (பெட்டி வாரியாக)
+📋 BILL HISTORY	📋 பில் வரலாறு
+📑 SAMPLE TEMPLATE	📑 மாதிரி படிவம்
+📤 EXPORT EXCEL	📤 Excel ஏற்றுமதி
+📤 IMPORT DATA	📤 தரவு இறக்குமதி
+📥 ADD STOCK INWARD	📥 வந்த இருப்பு சேர்
+📥 EXPORT DAILY REPORT	📥 தினசரி அறிக்கை ஏற்றுமதி
+📥 EXPORT MONTHLY REPORT	📥 மாத அறிக்கை ஏற்றுமதி
+📥 EXPORT STOCK REPORT	📥 இருப்பு அறிக்கை ஏற்றுமதி
+📥 EXPORT WEEKLY REPORT	📥 வார அறிக்கை ஏற்றுமதி
+📥 IMPORT EXCEL	📥 Excel இறக்குமதி
+📥 TEMPLATE	📥 மாதிரி படிவம்
+📦 + ADD PRODUCT	📦 + பொருள் சேர்
+📦 All Stock Overview (Case & Pcs)	📦 முழு இருப்பு விவரம் (பெட்டி & பீஸ்)
+📦 Products Master Data	📦 பொருள் விவரங்கள்
+📦 PURCHASE ENTRY	📦 கொள்முதல் பதிவு
+📦 PURCHASES ENTRY	📦 கொள்முதல் பதிவு
+📦 TOTAL PRODUCTS	📦 மொத்த பொருட்கள்
+🔄 REFRESH	🔄 புதுப்பி
+🔄 Refresh	🔄 புதுப்பி
+🔄 RESTORE DATABASE FROM FILE (.db)	🔄 கோப்பிலிருந்து மீட்டமை (.db)
+🔍 Search:	🔍 தேடு:
+🔍 VIEW DAILY REPORT	🔍 தினசரி அறிக்கை பார்
+🔍 VIEW MONTHLY WISE REPORT	🔍 மாத அறிக்கை பார்
+🔍 VIEW WEEKLY REPORT	🔍 வார அறிக்கை பார்
+🖨 Last Bill (F9)	🖨 கடைசி பில் (F9)
+🖨️ PRINT INVOICE	🖨️ பில் அச்சிடு
+🖨️ PRINT QUOTATION	🖨️ விலைப்பட்டியல் அச்சிடு
+🖨️ SAVE & PRINT (F7)	🖨️ சேமி & அச்சிடு (F7)
+🗑️ Delete	🗑️ நீக்கு
+🧹 CLEAR ALL DUMMY DATA (FRESH START)	🧹 மாதிரி தரவு அனைத்தையும் அழி (புதிதாக தொடங்கு)
+Billing	பில் போடு
+Inventory	இருப்பு
+Accounts	கணக்குகள்
+Quotations	மதிப்பீடுகள்
+Backup	காப்பு பிரதி
+Settings	அமைப்புகள்
+Sign Out	வெளியேறு
+MENU	மெனு
+ALL	அனைத்தும்
+Beverages & Drinks	பானங்கள்
+Dairy & Eggs	பால் & முட்டை
+Fruits & Vegetables	பழங்கள் & காய்கறிகள்
+Groceries & Staples	மளிகை
+Household & Cleaning	வீட்டு & சுத்தம்
+Personal Care	தனிநபர் பராமரிப்பு
+Snacks & Biscuits	ஸ்நாக்ஸ் & பிஸ்கட்
+Spices & Masalas	மசாலா
+General	பொது
+No items in cart. Type Code (e.g. 101) or scan barcode to add.	பொருட்கள் இல்லை. குறியீடு (எ.கா. 101) அடிக்கவும் அல்லது பார்கோடு ஸ்கேன் செய்யவும்.
+Type letters, enter 3-digit code (e.g. 101), or scan barcode	எழுத்துகள் அல்லது குறியீடு (எ.கா. 101) அடிக்கவும், அல்லது பார்கோடு ஸ்கேன் செய்யவும்
+F2: Search  |  Enter: Add  |  101b: Box  |  F5: Pay  |  F9: Last Bill	F2: தேடு | Enter: சேர் | 101b: பெட்டி | F5: பணம் | F9: கடைசி பில்
+Type name / Tamil / tag (e.g. 'arisi', 'paal'), code (101), 101b for box, or scan barcode	பெயர் / தமிழ் / சொல் (எ.கா. 'arisi', 'paal'), குறியீடு (101), பெட்டிக்கு 101b
+Subtotal: Rs. {n}	கூட்டுத்தொகை: Rs. {n}
+Tax / GST: Rs. {n}	வரி / GST: Rs. {n}
+Walk-in Customer	நேரடி வாடிக்கையாளர்
+SUPERMARKET	சூப்பர் மார்க்கெட்
+POS	POS
+Customer mobile number required for every bill (all customers earn loyalty points)	ஒவ்வொரு பில்லுக்கும் வாடிக்கையாளர் மொபைல் எண் கட்டாயம் (அனைவருக்கும் புள்ளிகள் கிடைக்கும்)
+📱 Enter customer's 10-digit mobile number to complete the bill	📱 பில்லை முடிக்க வாடிக்கையாளரின் 10 இலக்க மொபைல் எண்ணை உள்ளிடவும்
+Save Billing Settings	பில் அமைப்புகளை சேமி
+New customer	புதிய வாடிக்கையாளர்
+Customer name (optional)	வாடிக்கையாளர் பெயர் (விருப்பம்)
+Discard Purchase	கொள்முதலை நீக்கு
+Forgot password?	கடவுச்சொல் மறந்துவிட்டதா?
+Current password	தற்போதைய கடவுச்சொல்
+🔑 Change Password	🔑 கடவுச்சொல்லை மாற்று
+Change Password	கடவுச்சொல்லை மாற்று
+Save Password	கடவுச்சொல்லை சேமி
+First time? Sign in as admin and set a new password.	முதல் முறையா? admin ஆக உள்நுழைந்து புதிய கடவுச்சொல் அமைக்கவும்.
