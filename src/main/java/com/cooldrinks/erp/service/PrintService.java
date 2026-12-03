@@ -295,7 +295,7 @@ public class PrintService {
             """, pointsLine));
         }
 
-        String companyName = company.getCompanyName() != null ? company.getCompanyName().toUpperCase() : "MY SUPERMARKET";
+        String companyName = company.getCompanyName() != null ? company.getCompanyName().toUpperCase() : "ANNACHI SUPERMARKET";
         String companyAddress = company.getAddress() != null ? company.getAddress().toUpperCase() : "";
         if (company.getCity() != null && !company.getCity().isEmpty()) {
             if (!companyAddress.isEmpty()) companyAddress += ", ";
@@ -544,7 +544,7 @@ public class PrintService {
             customer = customerRepository.findById(sale.getCustomerId()).orElse(null);
         }
 
-        String companyName = company.getCompanyName() != null ? company.getCompanyName().toUpperCase() : "MY SUPERMARKET";
+        String companyName = company.getCompanyName() != null ? company.getCompanyName().toUpperCase() : "ANNACHI SUPERMARKET";
         String companyAddress = company.getAddress() != null ? company.getAddress().toUpperCase() : "";
         String companyPhone = company.getPhone() != null ? company.getPhone() : "";
         String companyGst = company.getGstin() != null ? company.getGstin() : "";
@@ -842,7 +842,7 @@ public class PrintService {
                  FormatUtils.formatCurrency(entry.getBalance())));
         }
 
-        String companyName = company.getCompanyName() != null ? company.getCompanyName().toUpperCase() : "MY SUPERMARKET";
+        String companyName = company.getCompanyName() != null ? company.getCompanyName().toUpperCase() : "ANNACHI SUPERMARKET";
 
         return String.format("""
             <!DOCTYPE html>
@@ -925,7 +925,7 @@ public class PrintService {
             customer = customerRepository.findById(sale.getCustomerId()).orElse(null);
         }
 
-        String compName = company.getCompanyName() != null ? company.getCompanyName() : "MY SUPERMARKET";
+        String compName = company.getCompanyName() != null ? company.getCompanyName() : "ANNACHI SUPERMARKET";
         String custName = sale.getCustomerName() != null ? sale.getCustomerName() : "Valuable Customer";
 
         StringBuilder sb = new StringBuilder();

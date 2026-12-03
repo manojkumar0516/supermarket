@@ -55,10 +55,16 @@ public class ProductMasterView {
         txtSearch.textProperty().addListener((obs, oldV, newV) -> filterProducts());
 
         comboCategoryFilter = new ComboBox<>();
-        comboCategoryFilter.getItems().add("All Categories");
-        categoryRepository.findAll().forEach(c -> comboCategoryFilter.getItems().add(c.getName()));
-        comboCategoryFilter.getSelectionModel().select(0);
+        reloadCategoryFilter();
         comboCategoryFilter.setOnAction(e -> filterProducts());
+
+        Button btnManageCategories = new Button("+ Categories");
+        btnManageCategories.getStyleClass().add("btn-subtle");
+        btnManageCategories.setTooltip(new Tooltip("Add, rename, or delete categories"));
+        btnManageCategories.setOnAction(e -> new CategoryManagerDialog(() -> {
+            reloadCategoryFilter();
+            refreshData();
+        }).show(root.getScene().getWindow()));
 
         lblCount = new Label();
         lblCount.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B; -fx-font-weight: 600;");
@@ -70,7 +76,7 @@ public class ProductMasterView {
         btnAddProduct.getStyleClass().add("btn-primary");
         btnAddProduct.setOnAction(e -> showProductForm(null));
 
-        toolbar.getChildren().addAll(txtSearch, comboCategoryFilter, lblCount, spacer, btnAddProduct);
+        toolbar.getChildren().addAll(txtSearch, comboCategoryFilter, btnManageCategories, lblCount, spacer, btnAddProduct);
 
         // 2. Clean Product Table (Columns: Item Code, Name + Image + Tamil, Barcode, Category, Piece Price, Box Price, Stock, Status, Actions)
         tableProducts = new TableView<>(productList);
@@ -153,13 +159,21 @@ public class ProductMasterView {
         colBar.setPrefWidth(120);
 
         TableColumn<Product, String> colCat = new TableColumn<>("Category");
-        colCat.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getCategoryName() != null ? cell.getValue().getCategoryName() : "Groceries"));
+        colCat.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getCategoryName() != null ? cell.getValue().getCategoryName() : "General"));
         colCat.setPrefWidth(140);
 
         TableColumn<Product, String> colSell = new TableColumn<>("Piece Price (Rs.)");
         colSell.setCellValueFactory(cell -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(cell.getValue().getSellingRate())));
         colSell.setPrefWidth(110);
         colSell.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 700;");
+
+        TableColumn<Product, String> colWholesale = new TableColumn<>("Wholesale (Rs.)");
+        colWholesale.setCellValueFactory(cell -> {
+            double ws = cell.getValue().getWholesaleRate();
+            return new SimpleStringProperty(ws > 0 ? FormatUtils.formatTwoDecimals(ws) : "-");
+        });
+        colWholesale.setPrefWidth(115);
+        colWholesale.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 700; -fx-text-fill: #B45309;");
 
         TableColumn<Product, String> colBox = new TableColumn<>("Box Price (Rs.)");
         colBox.setCellValueFactory(cell -> {
@@ -242,7 +256,7 @@ public class ProductMasterView {
             }
         });
 
-        tableProducts.getColumns().addAll(colCode, colName, colBar, colCat, colSell, colBox, colStock, colStatus, colAction);
+        tableProducts.getColumns().addAll(colCode, colName, colBar, colCat, colSell, colWholesale, colBox, colStock, colStatus, colAction);
 
         root.getChildren().addAll(toolbar, tableProducts);
 
@@ -250,10 +264,24 @@ public class ProductMasterView {
         return root;
     }
 
+    private void reloadCategoryFilter() {
+        if (comboCategoryFilter == null) return;
+        String prev = comboCategoryFilter.getValue();
+        javafx.event.EventHandler<javafx.event.ActionEvent> handler = comboCategoryFilter.getOnAction();
+        comboCategoryFilter.setOnAction(null);
+        comboCategoryFilter.getItems().clear();
+        comboCategoryFilter.getItems().add("All Categories");
+        comboCategoryFilter.getItems().addAll(categoryRepository.findAllNames());
+        if (prev != null && comboCategoryFilter.getItems().contains(prev)) {
+            comboCategoryFilter.setValue(prev);
+        } else {
+            comboCategoryFilter.getSelectionModel().select(0);
+        }
+        comboCategoryFilter.setOnAction(handler);
+    }
+
     private void refreshData() {
-        List<Product> all = productRepository.findAll();
-        productList.setAll(all);
-        lblCount.setText(all.size() + " Products in Supermarket");
+        filterProducts();
     }
 
     private void filterProducts() {
@@ -275,21 +303,77 @@ public class ProductMasterView {
                 .collect(Collectors.toList());
 
         productList.setAll(filtered);
-        lblCount.setText(filtered.size() + " Products");
+        boolean unfiltered = q.isEmpty() && (cat == null || "All Categories".equals(cat));
+        lblCount.setText(filtered.size() + (unfiltered ? " Products in Supermarket" : " Products"));
     }
 
     private VBox createFormField(String labelText, Node input) {
-        VBox box = new VBox(4);
+        VBox box = new VBox(3);
         Label lbl = new Label(labelText);
         lbl.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #334155;");
         if (input instanceof Region r) {
             r.setMaxWidth(Double.MAX_VALUE);
-            r.setMinHeight(34);
-            r.setPrefHeight(34);
+            r.setMinHeight(33);
+            r.setPrefHeight(33);
         }
         box.getChildren().addAll(lbl, input);
         HBox.setHgrow(box, Priority.ALWAYS);
         return box;
+    }
+
+    private VBox createFormSection(String title, Node... rows) {
+        VBox section = new VBox(8);
+        section.setPadding(new Insets(10, 12, 12, 12));
+        section.setStyle("-fx-background-color: #F8FAFC; -fx-background-radius: 8px; -fx-border-color: #E2E8F0; -fx-border-radius: 8px;");
+        Label lbl = new Label(title);
+        lbl.setStyle("-fx-font-size: 11px; -fx-font-weight: 800; -fx-text-fill: #2563EB;");
+        section.getChildren().add(lbl);
+        section.getChildren().addAll(rows);
+        return section;
+    }
+
+    private double parseCleanDouble(TextField field, String fieldLabel, double defaultIfEmpty) {
+        field.getStyleClass().remove("input-error");
+        String raw = field.getText() == null ? "" : field.getText().trim();
+        if (raw.isEmpty()) return defaultIfEmpty;
+        String cleaned = raw.replaceAll("(?i)(rs\\.?|inr|₹|%|/-|,|\\s+)", "");
+        if (cleaned.isEmpty()) return defaultIfEmpty;
+        try {
+            double val = Double.parseDouble(cleaned);
+            if (Double.isNaN(val) || Double.isInfinite(val) || val < 0) {
+                if (!field.getStyleClass().contains("input-error")) field.getStyleClass().add("input-error");
+                field.requestFocus();
+                throw new IllegalArgumentException(fieldLabel + " must be 0 or greater.");
+            }
+            return val;
+        } catch (NumberFormatException e) {
+            if (!field.getStyleClass().contains("input-error")) field.getStyleClass().add("input-error");
+            field.requestFocus();
+            field.selectAll();
+            throw new IllegalArgumentException("Invalid number in '" + fieldLabel + "': \"" + raw + "\".\nPlease enter numbers only (e.g. 50 or 12.5).");
+        }
+    }
+
+    private int parseCleanInt(TextField field, String fieldLabel, int defaultIfEmpty) {
+        field.getStyleClass().remove("input-error");
+        String raw = field.getText() == null ? "" : field.getText().trim();
+        if (raw.isEmpty()) return defaultIfEmpty;
+        String cleaned = raw.replaceAll("(?i)(pcs|pieces|box|boxes|,|\\s+)", "");
+        if (cleaned.isEmpty()) return defaultIfEmpty;
+        try {
+            int val = (int) Math.round(Double.parseDouble(cleaned));
+            if (val < 0) {
+                if (!field.getStyleClass().contains("input-error")) field.getStyleClass().add("input-error");
+                field.requestFocus();
+                throw new IllegalArgumentException(fieldLabel + " cannot be negative.");
+            }
+            return val;
+        } catch (NumberFormatException e) {
+            if (!field.getStyleClass().contains("input-error")) field.getStyleClass().add("input-error");
+            field.requestFocus();
+            field.selectAll();
+            throw new IllegalArgumentException("Invalid whole number in '" + fieldLabel + "': \"" + raw + "\".\nPlease enter numbers only (e.g. 10 or 50).");
+        }
     }
 
     private void showProductForm(Product existing) {
@@ -298,8 +382,8 @@ public class ProductMasterView {
         formStage.setTitle(existing == null ? "Add New Product" : "Edit Product");
         formStage.setResizable(false);
 
-        VBox root = new VBox(14);
-        root.setPadding(new Insets(20));
+        VBox root = new VBox(12);
+        root.setPadding(new Insets(16, 18, 16, 18));
         root.setStyle("-fx-background-color: #FFFFFF;");
 
         Label lblTitle = new Label(existing == null ? "ADD NEW PRODUCT" : "EDIT PRODUCT DETAILS");
@@ -307,52 +391,80 @@ public class ProductMasterView {
 
         // --- FORM FIELDS (LEFT SECTION) ---
         VBox formFieldsBox = new VBox(10);
-        formFieldsBox.setPadding(new Insets(2));
         HBox.setHgrow(formFieldsBox, Priority.ALWAYS);
 
         // Auto-generate short numeric code for new products (e.g. 101, 102...)
         String initialCode = existing != null ? existing.getCode() : productRepository.generateNextProductCode();
         TextField txtCode = new TextField(initialCode);
-        txtCode.setPromptText("Short Code (e.g. 101, 202)");
+        txtCode.setPromptText("e.g. 101");
 
         TextField txtBarcode = new TextField(existing != null && existing.getBarcode() != null ? existing.getBarcode() : "");
-        txtBarcode.setPromptText("Scan or enter barcode (optional)");
+        txtBarcode.setPromptText("Scan barcode (optional)");
 
         TextField txtName = new TextField(existing != null ? existing.getName() : "");
-        txtName.setPromptText("English Name (e.g. Ponni Boiled Rice 1kg)");
+        txtName.setPromptText("e.g. Ponni Boiled Rice 1kg");
 
         TextField txtNameTamil = new TextField(existing != null && existing.getNameTamil() != null ? existing.getNameTamil() : "");
-        txtNameTamil.setPromptText("தமிழ் பெயர் (e.g. பொன்னி புழுங்கல் அரிசி 1கிலோ)");
+        txtNameTamil.setPromptText("e.g. பொன்னி புழுங்கல் அரிசி 1கிலோ");
 
         TextField txtTags = new TextField(existing != null && existing.getTags() != null ? existing.getTags() : "");
-        txtTags.setPromptText("Words staff will type, e.g. arisi rice ponni");
+        txtTags.setPromptText("Short search words staff type, e.g. arisi rice ponni");
 
         ComboBox<String> comboCat = new ComboBox<>();
-        categoryRepository.findAll().forEach(c -> comboCat.getItems().add(c.getName()));
-        if (comboCat.getItems().isEmpty()) {
-            comboCat.getItems().addAll("Groceries & Staples", "Dairy & Eggs", "Snacks & Biscuits", "Beverages & Drinks", "Personal Care", "Household & Cleaning", "Spices & Masalas", "Fruits & Vegetables");
+        comboCat.setEditable(true);
+        comboCat.setPromptText("Select or type category");
+        comboCat.setStyle("-fx-padding: 0 2px 0 2px;");
+        comboCat.setMaxWidth(Double.MAX_VALUE);
+        comboCat.setMinHeight(33);
+        comboCat.setPrefHeight(33);
+        HBox.setHgrow(comboCat, Priority.ALWAYS);
+
+        List<String> dbCats = categoryRepository.findAllNames();
+        if (dbCats.isEmpty()) {
+            categoryRepository.getOrCreateCategory("General");
+            dbCats = categoryRepository.findAllNames();
         }
-        if (existing != null && existing.getCategoryName() != null) {
+        comboCat.getItems().setAll(dbCats);
+        if (existing != null && existing.getCategoryName() != null && !existing.getCategoryName().trim().isEmpty()) {
             comboCat.setValue(existing.getCategoryName());
-        } else {
+        } else if (!comboCat.getItems().isEmpty()) {
             comboCat.getSelectionModel().select(0);
         }
 
+        Button btnQuickAddCat = new Button("+");
+        btnQuickAddCat.getStyleClass().add("btn-subtle");
+        btnQuickAddCat.setMinSize(33, 33);
+        btnQuickAddCat.setPrefSize(33, 33);
+        btnQuickAddCat.setStyle("-fx-padding: 0; -fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: #2563EB;");
+        btnQuickAddCat.setTooltip(new Tooltip("Add New Category"));
+        btnQuickAddCat.setOnAction(e -> CategoryManagerDialog.promptQuickAdd(categoryRepository).ifPresent(newName -> {
+            comboCat.getItems().setAll(categoryRepository.findAllNames());
+            comboCat.setValue(newName);
+            reloadCategoryFilter();
+        }));
+
+        HBox catInputBox = new HBox(6, comboCat, btnQuickAddCat);
+        catInputBox.setAlignment(Pos.CENTER_LEFT);
+
         TextField txtPackSize = new TextField(existing != null && existing.getPackSize() > 0 ? String.valueOf(existing.getPackSize()) : "10");
-        txtPackSize.setPromptText("Pieces per Box / Bundle (e.g. 10, 24)");
+        txtPackSize.setPromptText("Pcs per Box (e.g. 10)");
 
         TextField txtPurPrice = new TextField(existing != null ? String.valueOf(existing.getPurchaseRate()) : "0.00");
         TextField txtSellPrice = new TextField(existing != null ? String.valueOf(existing.getSellingRate()) : "0.00");
-        
+
+        double initWholesale = existing != null ? existing.getWholesaleRate() : 0.0;
+        TextField txtWholesalePrice = new TextField(initWholesale > 0 ? String.valueOf(initWholesale) : "0.00");
+        txtWholesalePrice.setPromptText("Wholesale rate per piece");
+
         double initBoxPrice = existing != null ? existing.getBoxSellingPrice() : 0.0;
         TextField txtBoxSellPrice = new TextField(initBoxPrice > 0 ? String.valueOf(initBoxPrice) : "0.00");
-        txtBoxSellPrice.setPromptText("Full Box Rate (Wholesale / Bundle)");
+        txtBoxSellPrice.setPromptText("Full Box Rate (Bundle)");
 
         // Auto calculate box rate when piece rate or pack size changes
         Runnable autoCalcBox = () -> {
             try {
-                double piece = Double.parseDouble(txtSellPrice.getText().trim());
-                int pack = Integer.parseInt(txtPackSize.getText().trim());
+                double piece = parseCleanDouble(txtSellPrice, "Piece Selling Price", 0.0);
+                int pack = parseCleanInt(txtPackSize, "Pack Size", 1);
                 if (piece > 0 && pack > 0) {
                     double calculated = Math.round(piece * pack * 100.0) / 100.0;
                     txtBoxSellPrice.setText(String.valueOf(calculated));
@@ -372,19 +484,28 @@ public class ProductMasterView {
 
         TextField txtMrp = new TextField(existing != null ? String.valueOf(existing.getMrp()) : "0.00");
         TextField txtGst = new TextField(existing != null ? String.valueOf(existing.getGstPercent()) : "0.0");
-        TextField txtOpeningStock = new TextField(existing != null ? String.valueOf(existing.getOpeningStock()) : "50");
+        txtGst.setPromptText("e.g. 0, 5, 12, 18");
+        int initStock = existing != null ? existing.getCurrentStock() : 50;
+        TextField txtOpeningStock = new TextField(String.valueOf(initStock));
 
-        // Structured Rows with Stacked Labels (Label always clearly on top of TextField)
-        HBox row1 = new HBox(12, createFormField("Item Code (Fast Bill No) *", txtCode), createFormField("Barcode (Scanner)", txtBarcode));
-        VBox row2 = createFormField("Product Name (English) *", txtName);
-        VBox row3 = createFormField("Tamil Name (தமிழ் பெயர்)", txtNameTamil);
-        VBox row3b = createFormField("Search Tags (Tamil words in English letters, separated by space)", txtTags);
-        HBox row4 = new HBox(12, createFormField("Category", comboCat), createFormField("Pack Size (Pcs per Box)", txtPackSize));
-        HBox row5 = new HBox(12, createFormField("Purchase Price (Rs.)", txtPurPrice), createFormField("Piece Selling Price (Rs.) *", txtSellPrice));
-        HBox row6 = new HBox(12, createFormField("Box Selling Price (Rs.) *", txtBoxSellPrice), createFormField("MRP (Rs.)", txtMrp));
-        HBox row7 = new HBox(12, createFormField("GST Rate (%)", txtGst), createFormField("Opening Stock (Pieces)", txtOpeningStock));
+        // 3 Clean Grouped Sections (Fits completely on screen with no awkward scrolling)
+        VBox codeField = createFormField("Item Code *", txtCode);
+        codeField.setPrefWidth(115);
+        codeField.setMaxWidth(130);
+        HBox.setHgrow(codeField, Priority.NEVER);
+        HBox row1 = new HBox(10, codeField, createFormField("Barcode (Optional)", txtBarcode), createFormField("Category", catInputBox));
+        HBox row2 = new HBox(10, createFormField("Product Name (English) *", txtName), createFormField("Tamil Name (தமிழ் பெயர்)", txtNameTamil));
+        VBox row3 = createFormField("Search Tags (English letters for Tamil words, separated by space)", txtTags);
+        VBox secDetails = createFormSection("1. PRODUCT DETAILS", row1, row2, row3);
 
-        formFieldsBox.getChildren().addAll(row1, row2, row3, row3b, row4, row5, row6, row7);
+        HBox row4 = new HBox(10, createFormField("Purchase Price (Rs.)", txtPurPrice), createFormField("Piece Selling Price (Rs.) *", txtSellPrice), createFormField("Wholesale Price (Rs.)", txtWholesalePrice));
+        HBox row5 = new HBox(10, createFormField("Box / Bundle Price (Rs.)", txtBoxSellPrice), createFormField("MRP (Rs.)", txtMrp), createFormField("GST Rate (%)", txtGst));
+        VBox secPricing = createFormSection("2. PRICING & TAX", row4, row5);
+
+        HBox row6 = new HBox(10, createFormField("Pack Size (Pcs per Box)", txtPackSize), createFormField(existing == null ? "Opening Stock (Pieces)" : "Current Stock (Pieces)", txtOpeningStock));
+        VBox secStock = createFormSection("3. STOCK & PACKING", row6);
+
+        formFieldsBox.getChildren().addAll(secDetails, secPricing, secStock);
 
         // --- PRODUCT IMAGE SECTION (RIGHT SECTION) ---
         VBox imageCard = new VBox(10);
@@ -513,16 +634,23 @@ public class ProductMasterView {
             }
 
             try {
-                double sell = Double.parseDouble(txtSellPrice.getText().trim());
-                double pur = Double.parseDouble(txtPurPrice.getText().trim());
-                int pack = Integer.parseInt(txtPackSize.getText().trim());
-                double boxSell = Double.parseDouble(txtBoxSellPrice.getText().trim());
-                if (boxSell <= 0) {
-                    boxSell = Math.round(sell * (pack > 0 ? pack : 1) * 100.0) / 100.0;
+                double sell = parseCleanDouble(txtSellPrice, "Piece Selling Price (Rs.)", 0.0);
+                if (sell <= 0) {
+                    if (!txtSellPrice.getStyleClass().contains("input-error")) txtSellPrice.getStyleClass().add("input-error");
+                    txtSellPrice.requestFocus();
+                    AlertUtils.showWarning("Missing Price", "Please enter a Piece Selling Price greater than 0.");
+                    return;
                 }
-                double mrpVal = Double.parseDouble(txtMrp.getText().trim());
-                double gstVal = Double.parseDouble(txtGst.getText().trim());
-                int opStock = Integer.parseInt(txtOpeningStock.getText().trim());
+                double pur = parseCleanDouble(txtPurPrice, "Purchase Price (Rs.)", 0.0);
+                double wholesale = parseCleanDouble(txtWholesalePrice, "Wholesale Price (Rs.)", 0.0);
+                int pack = Math.max(1, parseCleanInt(txtPackSize, "Pack Size (Pcs per Box)", 1));
+                double boxSell = parseCleanDouble(txtBoxSellPrice, "Box / Bundle Price (Rs.)", 0.0);
+                if (boxSell <= 0) {
+                    boxSell = Math.round(sell * pack * 100.0) / 100.0;
+                }
+                double mrpVal = parseCleanDouble(txtMrp, "MRP (Rs.)", 0.0);
+                double gstVal = parseCleanDouble(txtGst, "GST Rate (%)", 0.0);
+                int opStock = parseCleanInt(txtOpeningStock, existing == null ? "Opening Stock (Pieces)" : "Current Stock (Pieces)", 0);
 
                 Product prod = existing != null ? existing : new Product();
                 prod.setCode(code);
@@ -530,30 +658,36 @@ public class ProductMasterView {
                 prod.setNameTamil(txtNameTamil.getText().trim());
                 prod.setTags(com.cooldrinks.erp.repository.ProductRepository.normalizeTags(txtTags.getText()));
                 prod.setBarcode(txtBarcode.getText().trim());
-                prod.setCategoryName(comboCat.getValue());
-                prod.setPackSize(pack > 0 ? pack : 1);
+                String catText = comboCat.isEditable() ? comboCat.getEditor().getText() : comboCat.getValue();
+                if (catText == null || catText.trim().isEmpty()) catText = comboCat.getValue();
+                String chosenCat = (catText != null && !catText.trim().isEmpty()) ? catText.trim() : "General";
+                prod.setCategoryId(null);
+                prod.setCategoryName(chosenCat);
+                prod.setPackSize(pack);
                 prod.setPurchaseRate(pur);
                 prod.setSellingRate(sell);
+                prod.setWholesaleRate(wholesale);
                 prod.setBoxSellingPrice(boxSell);
                 prod.setRetailRate(sell);
                 prod.setMrp(mrpVal > 0 ? mrpVal : sell);
                 prod.setGstPercent(gstVal);
-                prod.setOpeningStock(opStock);
-                prod.setImagePath(currentImagePath[0]);
                 if (existing == null) {
-                    prod.setCurrentStock(opStock);
+                    prod.setOpeningStock(opStock);
                 }
+                prod.setCurrentStock(opStock);
+                prod.setImagePath(currentImagePath[0]);
 
                 boolean ok = existing != null ? productRepository.update(prod) : productRepository.save(prod);
                 if (ok) {
                     AlertUtils.showSuccess("Success", "Product '" + name + "' saved with Code " + code + "!");
                     formStage.close();
+                    reloadCategoryFilter();
                     refreshData();
                 } else {
                     AlertUtils.showError("Save Error", "Unable to save product. Check if Code already exists.");
                 }
-            } catch (NumberFormatException ex) {
-                AlertUtils.showError("Invalid Input", "Please enter valid numbers for price and stock fields.");
+            } catch (IllegalArgumentException ex) {
+                AlertUtils.showError("Invalid Input", ex.getMessage());
             }
         });
 
@@ -561,7 +695,7 @@ public class ProductMasterView {
 
         root.getChildren().addAll(lblTitle, scroll, btnRow);
 
-        Scene scene = new Scene(root, 730, 680);
+        Scene scene = new Scene(root, 860, 650);
         try {
             scene.getStylesheets().add(getClass().getResource("/css/styles.css").toExternalForm());
         } catch (Exception ignored) {}

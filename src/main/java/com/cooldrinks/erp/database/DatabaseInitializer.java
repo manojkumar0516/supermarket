@@ -793,7 +793,7 @@ public class DatabaseInitializer {
                         company_name, address, city, district, state, pin_code, phone, email, gstin, pan, fssai,
                         bank_name, account_number, ifsc, upi_id, invoice_prefix, starting_invoice_no, financial_year
                     ) VALUES (
-                        'MY SUPERMARKET', '', '', '',
+                        'ANNACHI SUPERMARKET', '', '', '',
                         'Tamil Nadu', '', '', '', '',
                         'AAACD1234F', '12423001000555', '', '', '',
                         '', 'CD/', 1, '2026-27'
@@ -801,7 +801,7 @@ public class DatabaseInitializer {
                 """);
                 logger.info("Default company settings seeded.");
             } else {
-                stmt.execute("UPDATE company_settings SET company_name = 'MY SUPERMARKET' WHERE company_name LIKE '%COOLDRINKS%' OR company_name = 'COOLDRINKS ERP AGENCIES';");
+                stmt.execute("UPDATE company_settings SET company_name = 'ANNACHI SUPERMARKET' WHERE company_name LIKE '%COOLDRINKS%' OR company_name = 'COOLDRINKS ERP AGENCIES' OR company_name = 'MY SUPERMARKET';");
             }
 
             // 3. Units (Standard packaging units for dropdowns)

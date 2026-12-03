@@ -33,10 +33,10 @@ public class LoginView {
         Label brandIcon = new Label("🛒");
         brandIcon.setStyle("-fx-font-size: 38px;");
 
-        Label titleLabel = new Label("SUPERMARKET POS");
+        Label titleLabel = new Label("ANNACHI SUPERMARKET");
         titleLabel.setWrapText(true);
         titleLabel.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
-        titleLabel.setStyle("-fx-font-size: 22px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
+        titleLabel.setStyle("-fx-font-size: 21px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
 
         Label subTitle = new Label("RETAIL BILLING & INVENTORY MANAGEMENT");
         subTitle.setStyle("-fx-font-size: 10px; -fx-font-weight: 700; -fx-text-fill: #2563EB; -fx-letter-spacing: 0.5px;");
@@ -132,7 +132,7 @@ public class LoginView {
             scene.getStylesheets().add(getClass().getResource("/css/styles.css").toExternalForm());
         } catch (Exception ignored) {}
 
-        stage.setTitle("Supermarket POS - Sign In");
+        stage.setTitle("Annachi Supermarket - Sign In");
         stage.setScene(scene);
         stage.show();
     }

@@ -421,7 +421,7 @@ public class ProductRepository {
         pstmt.setString(2, p.getBarcode());
         pstmt.setString(3, p.getName());
         pstmt.setString(4, p.getNameTamil());
-        if (p.getCategoryId() == null && p.getCategoryName() != null && !p.getCategoryName().trim().isEmpty()) {
+        if (p.getCategoryName() != null && !p.getCategoryName().trim().isEmpty()) {
             p.setCategoryId(new CategoryRepository().getOrCreateCategory(p.getCategoryName().trim()));
         }
         if (p.getBrandId() != null) pstmt.setInt(5, p.getBrandId()); else pstmt.setNull(5, Types.INTEGER);

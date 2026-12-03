@@ -336,6 +336,8 @@ Success	வெற்றி
 SUMMARY CATEGORY	வகை வாரியான சுருக்கம்
 SUPERMARKET	சூப்பர் மார்க்கெட்
 SUPERMARKET POS	சூப்பர் மார்க்கெட் பில்லிங்
+ANNACHI SUPERMARKET	அண்ணாச்சி சூப்பர் மார்க்கெட்
+ANNACHI SUPERMARKET POS	அண்ணாச்சி சூப்பர் மார்க்கெட் பில்லிங்
 Supplier	விநியோகஸ்தர்
 SUPPLIER / VENDOR:	விநியோகஸ்தர்:
 Supplier Bill No	விநியோகஸ்தர் பில் எண்
@@ -504,3 +506,103 @@ Current password	தற்போதைய கடவுச்சொல்
 Change Password	கடவுச்சொல்லை மாற்று
 Save Password	கடவுச்சொல்லை சேமி
 First time? Sign in as admin and set a new password.	முதல் முறையா? admin ஆக உள்நுழைந்து புதிய கடவுச்சொல் அமைக்கவும்.
++ Categories	+ வகைகள்
+Manage Categories	வகைகளை நிர்வகி
+MANAGE CATEGORIES	வகைகள் மேலாண்மை
+Add, rename, or delete supermarket product categories.	சூப்பர் மார்க்கெட் பொருள் வகைகளை சேர்க்க, பெயர் மாற்ற அல்லது நீக்கலாம்.
+Enter new category name (e.g. Bakery, Frozen Foods)	புதிய வகை பெயரை உள்ளிடவும் (எ.கா. பேக்கரி, குளிர்பானம்)
++ Add Category	+ வகை சேர்
+No categories found. Add your first category above.	வகைகள் இல்லை. மேலே முதல் வகையை சேர்க்கவும்.
+Rename	பெயர் மாற்று
+Done	முடிந்தது
+{n} Categories	{n} வகைகள்
+Rename Category	வகை பெயர் மாற்று
+New Category	புதிய வகை
+Enter new category name:	புதிய வகை பெயரை உள்ளிடவும்:
+Select or type category	வகையை தேர்வு செய் அல்லது உள்ளிடவும்
+Add New Category	புதிய வகை சேர்
+Add, rename, or delete categories	வகைகளை சேர், பெயர் மாற்று அல்லது நீக்கு
+Delete Category	வகையை நீக்கு
+Wholesale Price (Rs.)	மொத்த விலை (Rs.)
+Wholesale (Rs.)	மொத்த விலை (Rs.)
+Wholesale rate per piece	ஒரு பீஸ் மொத்த விலை
+Retail	சில்லறை
+Wholesale	மொத்த விலை
+F2: Search  |  F4: Wholesale  |  101b: Box  |  F5: Pay	F2: தேடு | F4: மொத்த விலை | 101b: பெட்டி | F5: பணம்
+Standard Retail price (F4)	சாதாரண சில்லறை விலை (F4)
+Switch to Wholesale price (F4)	மொத்த விற்பனை விலைக்கு மாற்று (F4)
+Click to switch between Retail (Pc), Wholesale (WS), and Box	சில்லறை (Pc), மொத்த விலை (WS), பெட்டி (Box) மாற்ற கிளிக் செய்
+1. PRODUCT DETAILS	1. பொருள் விவரங்கள்
+2. PRICING & TAX	2. விலை & வரி
+3. STOCK & PACKING	3. இருப்பு & பேக்கிங்
+Item Code *	பொருள் குறியீடு *
+Barcode (Optional)	பார்கோடு (விருப்பம்)
+Piece Selling Price (Rs.) *	பீஸ் விற்பனை விலை (Rs.) *
+Box / Bundle Price (Rs.)	பெட்டி / பண்டல் விலை (Rs.)
+Current Stock (Pieces)	தற்போதைய இருப்பு (பீஸ்)
+F2: Search  |  F4: Wholesale  |  F5: Pay	F2: தேடு | F4: மொத்த விலை | F5: பணம்
+TOTAL CUSTOMERS	மொத்த வாடிக்கையாளர்கள்
+TOTAL OUTSTANDING DUE	மொத்த நிலுவைத் தொகை
+BILLED (ALL TIME)	பில் தொகை (மொத்தம்)
+BILLED (TODAY)	பில் தொகை (இன்று)
+BILLED (THIS WEEK)	பில் தொகை (இந்த வாரம்)
+BILLED (THIS MONTH)	பில் தொகை (இந்த மாதம்)
+PAID / COLLECTED (ALL TIME)	வசூலான தொகை (மொத்தம்)
+PAID / COLLECTED (TODAY)	வசூலான தொகை (இன்று)
+PAID / COLLECTED (THIS WEEK)	வசூலான தொகை (இந்த வாரம்)
+PAID / COLLECTED (THIS MONTH)	வசூலான தொகை (இந்த மாதம்)
+Day (Today)	நாள் (இன்று)
+Week	வாரம்
+Month	மாதம்
+Due Only	பாக்கி மட்டும்
+Finance	நிதி / கணக்கு
+Pay	பணம் பெறு
+Bills	பில்கள்
+Purchases (Rs.)	வாங்கியது (Rs.)
+Paid (Rs.)	செலுத்தியது (Rs.)
+Day-wise	நாள் வாரியாக
+Week-wise	வார வாரியாக
+Month-wise	மாத வாரியாக
++ Receive Payment	+ பணம் பெறு
++ Add Old Due	+ பழைய பாக்கி சேர்
+Export Ledger	கணக்கை ஏற்றுமதி செய்
+TOTAL BILLED	மொத்த பில்
+TOTAL PAID / COLLECTED	மொத்தம் வசூல்
+OUTSTANDING DUE	நிலுவை பாக்கி
+LOYALTY POINTS	லாயல்டி புள்ளிகள்
+📅 Day / Week / Month	📅 நாள் / வாரம் / மாதம்
+🧾 Bills History	🧾 பில் வரலாறு
+📒 Outstanding Ledger	📒 பாக்கி கணக்கு (லெட்ஜர்)
+💵 Payment Receipts	💵 பணம் பெற்ற ரசீதுகள்
+RECEIVE CUSTOMER PAYMENT	வாடிக்கையாளர் பணம் பெறுதல்
+Full Due	முழு பாக்கி
+Credit / Due (Rs. 0)	கடன் / பாக்கி (Rs. 0)
+Opening Due (Rs.):	தொடக்க பாக்கி (Rs.):
+Credit Limit (Rs.):	கடன் வரம்பு (Rs.):
+Customer Type:	வாடிக்கையாளர் வகை:
+TOTAL SUPPLIERS	மொத்த விநியோகஸ்தர்கள்
+TOTAL PAYABLE OUTSTANDING	மொத்த தர வேண்டிய பாக்கி
+PURCHASED (ALL TIME)	கொள்முதல் (மொத்தம்)
+PURCHASED (TODAY)	கொள்முதல் (இன்று)
+PURCHASED (THIS WEEK)	கொள்முதல் (இந்த வாரம்)
+PURCHASED (THIS MONTH)	கொள்முதல் (இந்த மாதம்)
+PAID TO SUPPLIERS (ALL TIME)	செலுத்தியது (மொத்தம்)
+PAID TO SUPPLIERS (TODAY)	செலுத்தியது (இன்று)
+PAID TO SUPPLIERS (THIS WEEK)	செலுத்தியது (இந்த வாரம்)
+PAID TO SUPPLIERS (THIS MONTH)	செலுத்தியது (இந்த மாதம்)
+Purchased (Rs.)	கொள்முதல் (Rs.)
+Payable Due (Rs.)	தர வேண்டிய பாக்கி (Rs.)
++ NEW SUPPLIER	+ புதிய விநியோகஸ்தர்
+TOTAL PURCHASED	மொத்த கொள்முதல்
+TOTAL PAID TO SUPPLIER	விநியோகஸ்தருக்கு செலுத்தியது
+PAYABLE OUTSTANDING	தர வேண்டிய பாக்கி
+PURCHASE BILLS	கொள்முதல் பில்கள்
++ Pay Supplier	+ பணம் செலுத்து
++ Add Old Payable	+ பழைய பாக்கி சேர்
+🧾 Purchase Bills	🧾 கொள்முதல் பில்கள்
+📒 Supplier Ledger	📒 விநியோகஸ்தர் கணக்கு
+💵 Payments Made	💵 செலுத்திய பணம்
+PAY SUPPLIER OUTSTANDING	விநியோகஸ்தர் பாக்கி செலுத்துதல்
+Opening Payable (Rs.):	தொடக்க பாக்கி (Rs.):
+Credit Days:	கடன் நாட்கள்:
+{n} Suppliers	{n} விநியோகஸ்தர்கள்

@@ -1,7 +1,7 @@
 @echo off
-title SUPERMARKET POS - Retail Billing System
+title ANNACHI SUPERMARKET POS - Retail Billing System
 echo ============================================================
-echo           SUPERMARKET POS - LAUNCHING SYSTEM...
+echo        ANNACHI SUPERMARKET POS - LAUNCHING SYSTEM...
 echo ============================================================
 echo.
 cd /d "%~dp0"

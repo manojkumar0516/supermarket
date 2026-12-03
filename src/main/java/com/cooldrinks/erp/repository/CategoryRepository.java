@@ -7,14 +7,16 @@ import org.slf4j.LoggerFactory;
 
 import java.sql.*;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class CategoryRepository {
     private static final Logger logger = LoggerFactory.getLogger(CategoryRepository.class);
 
     public List<Category> findAll() {
         List<Category> list = new ArrayList<>();
-        String sql = "SELECT * FROM categories ORDER BY name ASC;";
+        String sql = "SELECT * FROM categories ORDER BY LOWER(name) ASC;";
         try (Connection conn = DatabaseManager.getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
@@ -29,7 +31,7 @@ public class CategoryRepository {
 
     public List<String> findAllNames() {
         List<String> list = new ArrayList<>();
-        String sql = "SELECT name FROM categories ORDER BY name ASC;";
+        String sql = "SELECT name FROM categories ORDER BY LOWER(name) ASC;";
         try (Connection conn = DatabaseManager.getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
@@ -43,6 +45,53 @@ public class CategoryRepository {
             logger.error("Error fetching category names", e);
         }
         return list;
+    }
+
+    public Map<Integer, Integer> getProductCountsByCategory() {
+        Map<Integer, Integer> counts = new HashMap<>();
+        String sql = "SELECT category_id, COUNT(*) AS cnt FROM products WHERE category_id IS NOT NULL GROUP BY category_id;";
+        try (Connection conn = DatabaseManager.getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                counts.put(rs.getInt("category_id"), rs.getInt("cnt"));
+            }
+        } catch (SQLException e) {
+            logger.error("Error counting products per category", e);
+        }
+        return counts;
+    }
+
+    public int countProducts(int categoryId) {
+        String sql = "SELECT COUNT(*) FROM products WHERE category_id = ?;";
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, categoryId);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) return rs.getInt(1);
+            }
+        } catch (SQLException e) {
+            logger.error("Error counting products in category {}", categoryId, e);
+        }
+        return 0;
+    }
+
+    public boolean existsByName(String name, Integer excludeId) {
+        if (name == null || name.trim().isEmpty()) return false;
+        String sql = excludeId != null
+                ? "SELECT id FROM categories WHERE LOWER(name) = LOWER(?) AND id != ?;"
+                : "SELECT id FROM categories WHERE LOWER(name) = LOWER(?);";
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, name.trim());
+            if (excludeId != null) pstmt.setInt(2, excludeId);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            logger.error("Error checking duplicate category {}", name, e);
+            return false;
+        }
     }
 
     public int getOrCreateCategory(String categoryName) {
@@ -88,6 +137,22 @@ public class CategoryRepository {
         return id > 0;
     }
 
+    public boolean rename(int id, String newName) {
+        if (newName == null || newName.trim().isEmpty()) return false;
+        String clean = newName.trim();
+        if (existsByName(clean, id)) return false;
+        String sql = "UPDATE categories SET name = ? WHERE id = ?;";
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, clean);
+            pstmt.setInt(2, id);
+            return pstmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            logger.error("Error renaming category id: {}", id, e);
+            return false;
+        }
+    }
+
     public boolean delete(int id) {
         String sql = "DELETE FROM categories WHERE id = ?;";
         try (Connection conn = DatabaseManager.getConnection();
@@ -96,6 +161,55 @@ public class CategoryRepository {
             return pstmt.executeUpdate() > 0;
         } catch (SQLException e) {
             logger.error("Error deleting category id: {}", id, e);
+            return false;
+        }
+    }
+
+    /**
+     * Deletes a category safely by clearing or reassigning any linked products to "General".
+     */
+    public boolean deleteAndReassign(int id) {
+        try (Connection conn = DatabaseManager.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String currentName = null;
+                try (PreparedStatement psName = conn.prepareStatement("SELECT name FROM categories WHERE id = ?;")) {
+                    psName.setInt(1, id);
+                    try (ResultSet rs = psName.executeQuery()) {
+                        if (rs.next()) currentName = rs.getString("name");
+                    }
+                }
+
+                Integer fallbackId = null;
+                if (currentName == null || !"General".equalsIgnoreCase(currentName.trim())) {
+                    fallbackId = getOrCreateCategory("General");
+                    if (fallbackId == id) fallbackId = null;
+                }
+
+                try (PreparedStatement psUpdate = conn.prepareStatement("UPDATE products SET category_id = ? WHERE category_id = ?;")) {
+                    if (fallbackId != null) {
+                        psUpdate.setInt(1, fallbackId);
+                    } else {
+                        psUpdate.setNull(1, Types.INTEGER);
+                    }
+                    psUpdate.setInt(2, id);
+                    psUpdate.executeUpdate();
+                }
+
+                int deleted;
+                try (PreparedStatement psDel = conn.prepareStatement("DELETE FROM categories WHERE id = ?;")) {
+                    psDel.setInt(1, id);
+                    deleted = psDel.executeUpdate();
+                }
+
+                conn.commit();
+                return deleted > 0;
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            }
+        } catch (SQLException e) {
+            logger.error("Error deleting and reassigning category id: {}", id, e);
             return false;
         }
     }

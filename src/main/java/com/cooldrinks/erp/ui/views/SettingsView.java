@@ -73,7 +73,7 @@ public class SettingsView {
         grid.setVgap(12);
         grid.setPadding(new Insets(20));
 
-        TextField txtName = new TextField(company.getCompanyName() != null ? company.getCompanyName() : "SUPERMARKET POS");
+        TextField txtName = new TextField(company.getCompanyName() != null ? company.getCompanyName() : "ANNACHI SUPERMARKET");
         TextField txtPhone = new TextField(company.getPhone() != null ? company.getPhone() : "");
         TextField txtEmail = new TextField(company.getEmail() != null ? company.getEmail() : "");
         TextField txtAddress = new TextField(company.getAddress() != null ? company.getAddress() : "");

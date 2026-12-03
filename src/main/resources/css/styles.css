@@ -479,6 +479,16 @@
     -fx-font-size: 14px;
     -fx-text-fill: #059669;
 }
+.product-cell-ws-price {
+    -fx-font-weight: 800;
+    -fx-font-size: 14px;
+    -fx-text-fill: #B45309;
+}
+.product-cell-ws-tag {
+    -fx-font-weight: 700;
+    -fx-font-size: 11px;
+    -fx-text-fill: #B45309;
+}
 .product-cell-box-price {
     -fx-font-weight: 700;
     -fx-font-size: 12px;
@@ -492,6 +502,15 @@
     -fx-background-color: #ECFDF5;
     -fx-text-fill: #059669;
 }
+.btn-add-ws {
+    -fx-padding: 3px 10px;
+    -fx-min-width: 64px;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-background-color: #FEF3C7;
+    -fx-text-fill: #B45309;
+    -fx-border-color: #FCD34D;
+}
 .btn-add-box {
     -fx-padding: 3px 10px;
     -fx-min-width: 64px;
@@ -499,6 +518,24 @@
     -fx-font-weight: bold;
     -fx-background-color: #EFF6FF;
     -fx-text-fill: #2563EB;
+}
+.price-mode-btn {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: #475569;
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-padding: 4px 12px;
+    -fx-background-radius: 6px;
+    -fx-cursor: hand;
+}
+.price-mode-btn.price-mode-retail:selected {
+    -fx-background-color: #10B981;
+    -fx-text-fill: #FFFFFF;
+}
+.price-mode-btn.price-mode-ws:selected {
+    -fx-background-color: #D97706;
+    -fx-text-fill: #FFFFFF;
 }
 
 /* --------------------------------------------------------------------------
@@ -659,6 +696,11 @@
 /* Grey hint text inside boxes was too faint */
 .text-field, .text-area, .combo-box, .date-picker .text-field, .password-field {
     -fx-prompt-text-fill: #64748B;
+}
+.combo-box-base .text-field {
+    -fx-border-width: 0;
+    -fx-background-color: transparent;
+    -fx-padding: 4px 8px;
 }
 /* Clear blue ring on the box you are typing in */
 .text-field:focused, .password-field:focused, .combo-box:focused, .text-area:focused {

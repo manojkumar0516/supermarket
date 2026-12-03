@@ -28,7 +28,7 @@ public class ExcelExporter {
             if (company != null) {
                 Row compRow = sheet.createRow(startRowIndex++);
                 Cell compCell = compRow.createCell(0);
-                compCell.setCellValue(company.getCompanyName() != null ? company.getCompanyName() : "MY SUPERMARKET");
+                compCell.setCellValue(company.getCompanyName() != null ? company.getCompanyName() : "ANNACHI SUPERMARKET");
                 CellStyle compStyle = workbook.createCellStyle();
                 Font compFont = workbook.createFont();
                 compFont.setBold(true);

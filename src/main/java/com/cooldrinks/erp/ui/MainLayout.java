@@ -69,17 +69,21 @@ public class MainLayout {
         side.getStyleClass().add("sidebar");
 
         // Header branding
-        Label brandTitle = new Label("SUPERMARKET");
+        Label brandTitle = new Label("ANNACHI SUPERMARKET");
         brandTitle.getStyleClass().add("sidebar-brand-title");
+        brandTitle.setStyle("-fx-font-size: 12px;");
+        brandTitle.setMinWidth(Region.USE_PREF_SIZE);
 
         Label brandBadge = new Label("POS");
         brandBadge.getStyleClass().add("sidebar-brand-badge");
+        brandBadge.setMinWidth(Region.USE_PREF_SIZE);
 
-        HBox brandRow = new HBox(6, brandTitle, brandBadge);
+        HBox brandRow = new HBox(5, brandTitle, brandBadge);
         brandRow.setAlignment(Pos.CENTER_LEFT);
 
         HBox brandBox = new HBox(brandRow);
         brandBox.getStyleClass().add("sidebar-brand-box");
+        brandBox.setStyle("-fx-padding: 14px 10px;");
 
         // Navigation Menu (The 10 core modules per requirements)
         VBox menuBox = new VBox(2);

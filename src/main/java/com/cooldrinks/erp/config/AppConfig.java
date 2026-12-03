@@ -8,7 +8,7 @@ import java.io.File;
 public class AppConfig {
     private static final Logger logger = LoggerFactory.getLogger(AppConfig.class);
 
-    public static final String APP_NAME = "SUPERMARKET POS";
+    public static final String APP_NAME = "ANNACHI SUPERMARKET POS";
     public static final String APP_SUBTITLE = "RETAIL BILLING & INVENTORY MANAGEMENT";
     public static final String APP_VERSION = "2.0.0";
 

@@ -74,6 +74,9 @@ public class SalesBillingView {
     private String lastInvoiceNo;
 
     private String selectedCategory = "ALL";
+    private boolean isWholesaleMode = false;
+    private ToggleButton btnRetailMode;
+    private ToggleButton btnWholesaleMode;
 
     public SalesBillingView(MainLayout mainLayout) {
         this(mainLayout, null);
@@ -346,7 +349,7 @@ public class SalesBillingView {
                     setText(null);
                     setGraphic(null);
                 } else {
-                    HBox row = com.cooldrinks.erp.ui.components.ProductCell.build(item, true);
+                    HBox row = com.cooldrinks.erp.ui.components.ProductCell.build(item, true, isWholesaleMode);
                     // Fit the row to the list width so prices and buttons stay visible
                     row.prefWidthProperty().bind(listQuickProducts.widthProperty().subtract(32));
                     row.setMaxWidth(Region.USE_PREF_SIZE);
@@ -354,8 +357,9 @@ public class SalesBillingView {
                     VBox actions = new VBox(3);
                     actions.setAlignment(Pos.CENTER);
 
-                    Button btnAddPiece = new Button("+ Pc");
-                    btnAddPiece.getStyleClass().addAll("btn-subtle", "btn-add-piece");
+                    boolean showWsBtn = isWholesaleMode && item.getWholesaleRate() > 0;
+                    Button btnAddPiece = new Button(showWsBtn ? "+ WS" : "+ Pc");
+                    btnAddPiece.getStyleClass().addAll("btn-subtle", showWsBtn ? "btn-add-ws" : "btn-add-piece");
                     btnAddPiece.setOnAction(ev -> {
                         addProductToCart(item, 1, false);
                         txtBarcodeOrCode.clear();
@@ -407,9 +411,9 @@ public class SalesBillingView {
 
         List<String> categories = new ArrayList<>();
         categories.add("ALL");
-        categoryRepository.findAll().forEach(c -> categories.add(c.getName()));
-        if (categories.size() == 1) {
-            categories.addAll(List.of("Groceries & Staples", "Dairy & Eggs", "Snacks & Biscuits", "Beverages & Drinks", "Personal Care", "Household & Cleaning", "Spices & Masalas"));
+        categories.addAll(categoryRepository.findAllNames());
+        if (!"ALL".equals(selectedCategory) && categories.stream().noneMatch(c -> c.equalsIgnoreCase(selectedCategory))) {
+            selectedCategory = "ALL";
         }
 
         for (String cat : categories) {
@@ -438,17 +442,45 @@ public class SalesBillingView {
 
         Label lblCartTitle = new Label("BILLING CART");
         lblCartTitle.setStyle("-fx-font-size: 13px; -fx-font-weight: 700; -fx-text-fill: #0F172A;");
+        lblCartTitle.setMinWidth(Region.USE_PREF_SIZE);
 
         lblItemCount = new Label("(0 items)");
         lblItemCount.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B;");
+        lblItemCount.setMinWidth(Region.USE_PREF_SIZE);
+
+        ToggleGroup priceModeGroup = new ToggleGroup();
+        btnRetailMode = new ToggleButton("Retail");
+        btnWholesaleMode = new ToggleButton("Wholesale");
+        btnRetailMode.setToggleGroup(priceModeGroup);
+        btnWholesaleMode.setToggleGroup(priceModeGroup);
+        btnRetailMode.setSelected(true);
+        btnRetailMode.setMinWidth(Region.USE_PREF_SIZE);
+        btnWholesaleMode.setMinWidth(Region.USE_PREF_SIZE);
+        btnRetailMode.setTooltip(new Tooltip("Standard Retail price (F4)"));
+        btnWholesaleMode.setTooltip(new Tooltip("Switch to Wholesale price (F4)"));
+        btnRetailMode.getStyleClass().addAll("price-mode-btn", "price-mode-retail");
+        btnWholesaleMode.getStyleClass().addAll("price-mode-btn", "price-mode-ws");
+
+        priceModeGroup.selectedToggleProperty().addListener((obs, oldT, newT) -> {
+            if (newT == null) {
+                if (oldT != null) oldT.setSelected(true);
+                return;
+            }
+            applyPriceMode(newT == btnWholesaleMode);
+        });
+
+        HBox priceModeSwitch = new HBox(4, btnRetailMode, btnWholesaleMode);
+        priceModeSwitch.setAlignment(Pos.CENTER);
+        priceModeSwitch.setMinWidth(Region.USE_PREF_SIZE);
+        priceModeSwitch.setStyle("-fx-background-color: #F1F5F9; -fx-padding: 3px; -fx-background-radius: 8px; -fx-border-color: #E2E8F0; -fx-border-radius: 8px;");
 
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
 
-        Label lblHelp = new Label("F2: Search  |  Enter: Add  |  101b: Box  |  F5: Pay  |  F9: Last Bill");
+        Label lblHelp = new Label("F2: Search  |  F4: Wholesale  |  F5: Pay");
         lblHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: #94A3B8;");
 
-        tblHeader.getChildren().addAll(lblCartTitle, lblItemCount, sp, lblHelp);
+        tblHeader.getChildren().addAll(lblCartTitle, lblItemCount, priceModeSwitch, sp, lblHelp);
 
         // Cart TableView
         tableCart = new TableView<>(cartItems);
@@ -500,17 +532,32 @@ public class SalesBillingView {
                     Optional<Product> prodOpt = productRepository.findById(item.getProductId());
                     if (prodOpt.isPresent()) {
                         Product prod = prodOpt.get();
-                        boolean wasBox = "BOX".equalsIgnoreCase(item.getUnit());
-                        if (!wasBox && (prod.getPackSize() <= 1 || prod.getBoxSellingPrice() <= 0)) {
-                            setStatus("No box rate set for " + prod.getName() + ". Set pack size and box rate in Products.", false);
-                            return;
-                        }
-                        if (wasBox) {
+                        String curUnit = item.getUnit() != null ? item.getUnit().toUpperCase() : "PCS";
+                        boolean hasWs = prod.getWholesaleRate() > 0;
+                        boolean hasBox = prod.getPackSize() > 1 && prod.getBoxSellingPrice() > 0;
+
+                        if ("PCS".equals(curUnit)) {
+                            if (hasWs) {
+                                item.setUnit("WS");
+                                item.setRate(prod.getWholesaleRate());
+                            } else if (hasBox) {
+                                item.setUnit("BOX");
+                                item.setRate(prod.getBoxSellingPrice());
+                            } else {
+                                setStatus("No wholesale or box rate set for " + prod.getName() + ". Set them in Products.", false);
+                                return;
+                            }
+                        } else if ("WS".equals(curUnit)) {
+                            if (hasBox) {
+                                item.setUnit("BOX");
+                                item.setRate(prod.getBoxSellingPrice());
+                            } else {
+                                item.setUnit("PCS");
+                                item.setRate(prod.getSellingRate());
+                            }
+                        } else {
                             item.setUnit("PCS");
                             item.setRate(prod.getSellingRate());
-                        } else {
-                            item.setUnit("BOX");
-                            item.setRate(prod.getBoxSellingPrice());
                         }
                         calculateItemRow(item);
                         tableCart.refresh();
@@ -527,12 +574,16 @@ public class SalesBillingView {
                     setGraphic(null);
                 } else {
                     SaleItem itm = getTableView().getItems().get(getIndex());
-                    boolean isBox = "BOX".equalsIgnoreCase(itm.getUnit());
-                    btnToggle.setText(isBox ? "Box" : "Pc");
-                    btnToggle.setTooltip(new Tooltip("Click to switch between piece and box"));
-                    if (isBox) {
+                    String u = itm.getUnit() != null ? itm.getUnit().toUpperCase() : "PCS";
+                    btnToggle.setTooltip(new Tooltip("Click to switch between Retail (Pc), Wholesale (WS), and Box"));
+                    if ("BOX".equals(u)) {
+                        btnToggle.setText("Box");
                         btnToggle.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #2563EB; -fx-border-color: #BFDBFE; -fx-border-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700;");
+                    } else if ("WS".equals(u)) {
+                        btnToggle.setText("WS");
+                        btnToggle.setStyle("-fx-background-color: #FEF3C7; -fx-text-fill: #B45309; -fx-border-color: #FCD34D; -fx-border-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700;");
                     } else {
+                        btnToggle.setText("Pc");
                         btnToggle.setStyle("-fx-background-color: #F0FDF4; -fx-text-fill: #16A34A; -fx-border-color: #BBF7D0; -fx-border-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700;");
                     }
                     setGraphic(btnToggle);
@@ -695,6 +746,10 @@ public class SalesBillingView {
         reloadProductCache();
         filterQuickProducts("");
 
+        isWholesaleMode = false;
+        if (btnRetailMode != null) btnRetailMode.setSelected(true);
+        if (listQuickProducts != null) listQuickProducts.refresh();
+
         if (isEditMode && editingSale != null) {
             txtInvoiceNo.setText(editingSale.getInvoiceNo());
             if (editingSale.getCustomerName() != null && txtCustomerName != null) {
@@ -710,6 +765,13 @@ public class SalesBillingView {
             });
             if (editingSale.getItems() != null) {
                 cartItems.setAll(editingSale.getItems());
+                boolean hasWs = cartItems.stream().anyMatch(i -> "WS".equalsIgnoreCase(i.getUnit()));
+                boolean hasPcs = cartItems.stream().anyMatch(i -> "PCS".equalsIgnoreCase(i.getUnit()));
+                if (hasWs && !hasPcs && btnWholesaleMode != null) {
+                    isWholesaleMode = true;
+                    btnWholesaleMode.setSelected(true);
+                    if (listQuickProducts != null) listQuickProducts.refresh();
+                }
                 recalculateTotals();
             }
         }
@@ -775,10 +837,12 @@ public class SalesBillingView {
                 return;
             }
             addProductToCartInternal(p, 1, isBox);
-            double rate = isBox ? p.getBoxSellingPrice() : p.getSellingRate();
-            String unitLabel = isBox ? "Box" : "Piece";
+            boolean useWs = !isBox && isWholesaleMode && p.getWholesaleRate() > 0;
+            double rate = isBox ? p.getBoxSellingPrice() : (useWs ? p.getWholesaleRate() : p.getSellingRate());
+            String unitLabel = isBox ? "Box" : (useWs ? "Wholesale" : "Piece");
             if (!warnIfOverStock(p)) {
-                setStatus("Added " + unitLabel + ": " + p.getName() + "  |  " + FormatUtils.formatCurrency(rate) + "  |  Stock: " + p.getCurrentStock(), true);
+                String note = (!isBox && isWholesaleMode && p.getWholesaleRate() <= 0) ? " (No wholesale rate set - used retail)" : "";
+                setStatus("Added " + unitLabel + ": " + p.getName() + "  |  " + FormatUtils.formatCurrency(rate) + "  |  Stock: " + p.getCurrentStock() + note, true);
             }
             txtBarcodeOrCode.clear();
         } else {
@@ -826,8 +890,9 @@ public class SalesBillingView {
                 lblFeedbackStatus.setText("No box rate set for " + p.getName() + " - added as piece. Set pack size & box rate in Products.");
             }
         }
-        String targetUnit = isBox ? "BOX" : "PCS";
-        double targetRate = isBox ? p.getBoxSellingPrice() : p.getSellingRate();
+        boolean useWholesale = !isBox && isWholesaleMode && p.getWholesaleRate() > 0;
+        String targetUnit = isBox ? "BOX" : (useWholesale ? "WS" : "PCS");
+        double targetRate = isBox ? p.getBoxSellingPrice() : (useWholesale ? p.getWholesaleRate() : p.getSellingRate());
 
         // If same product AND same unit is already in cart, increment quantity
         for (SaleItem item : cartItems) {
@@ -1074,6 +1139,11 @@ public class SalesBillingView {
                 btnNote.setOnAction(e -> txtReceived.setText(String.format("%.2f", (double) note)));
                 quickNotesBox.getChildren().add(btnNote);
             }
+            Button btnCreditDue = new Button("Credit / Due (Rs. 0)");
+            btnCreditDue.getStyleClass().addAll("btn-subtle", "btn-note");
+            btnCreditDue.setStyle("-fx-background-color: #FEF2F2; -fx-text-fill: #DC2626; -fx-border-color: #FECACA;");
+            btnCreditDue.setOnAction(e -> txtReceived.setText("0.00"));
+            quickNotesBox.getChildren().add(btnCreditDue);
             if (pointsCustomer != null && rules.enabled) {
                 int earn = LoyaltyService.pointsEarnedFor(d, rules);
                 lblEarnPreview.setText("This bill will earn " + earn + " points"
@@ -1327,9 +1397,57 @@ public class SalesBillingView {
         lblFeedbackStatus.getStyleClass().add(good ? "status-good" : "status-bad");
     }
 
+    private void applyPriceMode(boolean wholesale) {
+        if (this.isWholesaleMode == wholesale) return;
+        this.isWholesaleMode = wholesale;
+        int updated = 0;
+        int missingWs = 0;
+        for (SaleItem item : cartItems) {
+            if ("BOX".equalsIgnoreCase(item.getUnit())) continue;
+            Optional<Product> prodOpt = productRepository.findById(item.getProductId());
+            if (prodOpt.isEmpty()) continue;
+            Product prod = prodOpt.get();
+            if (wholesale) {
+                if (prod.getWholesaleRate() > 0) {
+                    item.setUnit("WS");
+                    item.setRate(prod.getWholesaleRate());
+                    calculateItemRow(item);
+                    updated++;
+                } else {
+                    missingWs++;
+                }
+            } else {
+                if ("WS".equalsIgnoreCase(item.getUnit())) {
+                    item.setUnit("PCS");
+                    item.setRate(prod.getSellingRate());
+                    calculateItemRow(item);
+                    updated++;
+                }
+            }
+        }
+        if (listQuickProducts != null) listQuickProducts.refresh();
+        if (tableCart != null) tableCart.refresh();
+        recalculateTotals();
+        if (wholesale) {
+            String note = updated > 0 ? " (" + updated + " item(s) updated)" : "";
+            if (missingWs > 0) note += "  |  " + missingWs + " item(s) have no wholesale rate (kept retail)";
+            setStatus("🏷 WHOLESALE price mode ON" + note, true);
+        } else {
+            setStatus("🛒 RETAIL price mode ON", true);
+        }
+        if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
+    }
+
     private void handleKeyboardShortcuts(KeyEvent event) {
         if (event.getCode() == KeyCode.F5) {
             openPaymentDialog();
+            event.consume();
+        } else if (event.getCode() == KeyCode.F4) {
+            if (isWholesaleMode && btnRetailMode != null) {
+                btnRetailMode.setSelected(true);
+            } else if (!isWholesaleMode && btnWholesaleMode != null) {
+                btnWholesaleMode.setSelected(true);
+            }
             event.consume();
         } else if (event.getCode() == KeyCode.F9) {
             reprintLastBill();

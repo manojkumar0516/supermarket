@@ -38,6 +38,10 @@ public class ProductCell extends ListCell<Product> {
     }
 
     public static HBox build(Product item, boolean showImage) {
+        return build(item, showImage, false);
+    }
+
+    public static HBox build(Product item, boolean showImage, boolean wholesaleMode) {
         HBox row = new HBox(10);
         row.setAlignment(Pos.CENTER_LEFT);
         row.getStyleClass().add("product-cell");
@@ -75,9 +79,24 @@ public class ProductCell extends ListCell<Product> {
 
         VBox prices = new VBox(1);
         prices.setAlignment(Pos.CENTER_RIGHT);
-        Label pc = new Label("₹" + FormatUtils.formatTwoDecimals(item.getSellingRate()));
-        pc.getStyleClass().add("product-cell-price");
-        prices.getChildren().add(pc);
+        if (wholesaleMode && item.getWholesaleRate() > 0) {
+            Label ws = new Label("WS ₹" + FormatUtils.formatTwoDecimals(item.getWholesaleRate()));
+            ws.getStyleClass().add("product-cell-ws-price");
+            prices.getChildren().add(ws);
+
+            Label pc = new Label("Retail ₹" + FormatUtils.formatTwoDecimals(item.getSellingRate()));
+            pc.getStyleClass().add("product-cell-meta");
+            prices.getChildren().add(pc);
+        } else {
+            Label pc = new Label("₹" + FormatUtils.formatTwoDecimals(item.getSellingRate()));
+            pc.getStyleClass().add("product-cell-price");
+            prices.getChildren().add(pc);
+            if (item.getWholesaleRate() > 0) {
+                Label ws = new Label("WS ₹" + FormatUtils.formatTwoDecimals(item.getWholesaleRate()));
+                ws.getStyleClass().add("product-cell-ws-tag");
+                prices.getChildren().add(ws);
+            }
+        }
         if (item.getPackSize() > 1 && item.getBoxSellingPrice() > 0) {
             Label box = new Label("Box ₹" + String.format("%,.0f", item.getBoxSellingPrice()));
             box.setTooltip(new javafx.scene.control.Tooltip("Box of " + item.getPackSize() + " = " + FormatUtils.formatCurrency(item.getBoxSellingPrice())));

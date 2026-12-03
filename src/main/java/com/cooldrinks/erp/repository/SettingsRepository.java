@@ -180,7 +180,7 @@ public class SettingsRepository {
 
     private CompanySettings createDefaultSettings() {
         CompanySettings c = new CompanySettings();
-        c.setCompanyName("MY SUPERMARKET");
+        c.setCompanyName("ANNACHI SUPERMARKET");
         c.setAddress("");
         c.setCity("VIRUDHUNAGAR");
         c.setPinCode("626001");
