@@ -138,6 +138,9 @@ public class SalesBillingView {
         bar.setPadding(new Insets(8, 14, 8, 14));
         bar.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 8px; -fx-border-color: #E2E8F0; -fx-border-radius: 8px;");
 
+        javafx.scene.image.ImageView cornerLogo = com.cooldrinks.erp.config.AppConfig.createLogoView(
+                settingsRepository.getCompanySettings().getLogoPath(), 34, 34);
+
         Label lblInvTag = new Label("Bill No:");
         lblInvTag.setStyle("-fx-font-weight: 700; -fx-text-fill: #64748B; -fx-font-size: 11px;");
 
@@ -219,12 +222,18 @@ public class SalesBillingView {
         btnPrintLast.getStyleClass().add("btn-subtle");
         btnPrintLast.setOnAction(e -> reprintLastBill());
 
+        Button btnBillPdf = new Button("📄 Bill PDF");
+        btnBillPdf.setTooltip(new Tooltip("Generate & view the last bill as a PDF (no printer needed)"));
+        btnBillPdf.setStyle("-fx-background-color: #ECFDF5; -fx-text-fill: #059669; -fx-border-color: #A7F3D0; -fx-font-weight: 700;");
+        btnBillPdf.setOnAction(e -> openLastBillPdf());
+
         Button btnSalesHistory = new Button("History");
         btnSalesHistory.setTooltip(new Tooltip("Open all old bills"));
         btnSalesHistory.getStyleClass().add("btn-subtle");
         btnSalesHistory.setOnAction(e -> mainLayout.loadSalesListView());
 
-        bar.getChildren().addAll(lblInvTag, txtInvoiceNo, lblCustTag, txtCustomerName, lblMobTag, txtCustomerMobile, lblPointsBadge, spacer, btnClearCart, btnPrintLast, btnSalesHistory);
+        if (cornerLogo != null) bar.getChildren().add(cornerLogo);
+        bar.getChildren().addAll(lblInvTag, txtInvoiceNo, lblCustTag, txtCustomerName, lblMobTag, txtCustomerMobile, lblPointsBadge, spacer, btnClearCart, btnPrintLast, btnBillPdf, btnSalesHistory);
         // Labels and buttons keep their full text; only the text boxes shrink on small screens.
         for (javafx.scene.Node n : bar.getChildren()) {
             if (n instanceof Labeled l) l.setMinWidth(Region.USE_PREF_SIZE);
@@ -376,6 +385,7 @@ public class SalesBillingView {
                     if (item.getPackSize() > 1 && item.getBoxSellingPrice() > 0) {
                         Button btnAddBox = new Button("+ Box");
                         btnAddBox.getStyleClass().addAll("btn-subtle", "btn-add-box");
+                        btnAddBox.setTooltip(new Tooltip("Add 1 Box (" + item.getPackSize() + " pcs) @ " + FormatUtils.formatCurrency(item.getBoxSellingPrice())));
                         btnAddBox.setOnAction(ev -> {
                             addProductToCart(item, 1, true);
                             txtBarcodeOrCode.clear();
@@ -526,8 +536,8 @@ public class SalesBillingView {
         });
 
         TableColumn<SaleItem, Void> colUnit = new TableColumn<>("Unit");
-        colUnit.setPrefWidth(70);
-        colUnit.setMinWidth(62);
+        colUnit.setPrefWidth(82);
+        colUnit.setMinWidth(74);
         colUnit.setStyle("-fx-alignment: CENTER;");
         colUnit.setCellFactory(param -> new TableCell<>() {
             private final Button btnToggle = new Button();
@@ -582,9 +592,10 @@ public class SalesBillingView {
                 } else {
                     SaleItem itm = getTableView().getItems().get(getIndex());
                     String u = itm.getUnit() != null ? itm.getUnit().toUpperCase() : "PCS";
-                    btnToggle.setTooltip(new Tooltip("Click to switch between Retail (Pc), Wholesale (WS), and Box"));
+                    int pack = packSizeFor(itm.getProductId());
+                    btnToggle.setTooltip(new Tooltip("Click to switch between Retail (Pc), Wholesale (WS), and Box (" + pack + " pcs)"));
                     if ("BOX".equals(u)) {
-                        btnToggle.setText("Box");
+                        btnToggle.setText(pack > 1 ? "Box(" + pack + ")" : "Box");
                         btnToggle.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #2563EB; -fx-border-color: #BFDBFE; -fx-border-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700;");
                     } else if ("WS".equals(u)) {
                         btnToggle.setText("WS");
@@ -800,6 +811,17 @@ public class SalesBillingView {
     /** Reload products from the database (after a sale, stock and prices may have changed). */
     private void reloadProductCache() {
         productCache = productRepository.findAll();
+    }
+
+    private int packSizeFor(int productId) {
+        for (Product p : productCache) {
+            if (p.getId() == productId) {
+                return p.getPackSize() > 0 ? p.getPackSize() : 1;
+            }
+        }
+        return productRepository.findById(productId)
+                .map(p -> p.getPackSize() > 0 ? p.getPackSize() : 1)
+                .orElse(1);
     }
 
     private void filterQuickProducts(String query) {
@@ -1070,9 +1092,12 @@ public class SalesBillingView {
             pointsBox.getChildren().add(lblEarnPreview);
         } else if (rules.enabled && com.cooldrinks.erp.utils.MobileUtils.isValid(txtCustomerMobile.getText())) {
             // New customer: saved together with this bill, so points start from this bill.
-            int earnNew = LoyaltyService.previewPoints(new ArrayList<>(cartItems), grandTotal, grandTotal);
-            Label lblNew = new Label("⭐ New customer: " + com.cooldrinks.erp.utils.MobileUtils.clean(txtCustomerMobile.getText())
-                    + " will be added and will earn " + earnNew + " points on this bill.");
+            LoyaltyService.BillPointsBreakdown bd = LoyaltyService.previewBreakdown(new ArrayList<>(cartItems), grandTotal, grandTotal);
+            String note = bd.thresholdMet()
+                    ? "will be added to Customer Manager & earn +" + bd.awardedPoints() + " pts (" + bd.formatCategories() + ")."
+                    : "will be added to Customer Manager. Spend " + FormatUtils.formatCurrency(Math.max(0, bd.minBillAmount() - grandTotal))
+                        + " more (₹" + (int) bd.minBillAmount() + "+ bill) for category pts.";
+            Label lblNew = new Label("⭐ New customer: " + com.cooldrinks.erp.utils.MobileUtils.clean(txtCustomerMobile.getText()) + " " + note);
             lblNew.setWrapText(true);
             lblNew.getStyleClass().add("points-balance");
             pointsBox.getChildren().add(lblNew);
@@ -1131,7 +1156,7 @@ public class SalesBillingView {
                     lblChange.setText(FormatUtils.formatCurrency(Math.max(0, change)));
                     lblChange.getStyleClass().add("pay-change-ok");
                 } else {
-                    lblChange.setText("Due: " + FormatUtils.formatCurrency(Math.abs(change)));
+                    lblChange.setText("Balance -> Customer Outstanding: " + FormatUtils.formatCurrency(Math.abs(change)));
                     lblChange.getStyleClass().add("pay-change-due");
                 }
             } catch (Exception ex) {
@@ -1164,9 +1189,19 @@ public class SalesBillingView {
             btnCreditDue.setOnAction(e -> txtReceived.setText("0.00"));
             quickNotesBox.getChildren().add(btnCreditDue);
             if (pointsCustomer != null && rules.enabled) {
-                int earn = LoyaltyService.previewPoints(new ArrayList<>(cartItems), d, grandTotal);
-                lblEarnPreview.setText("This bill will earn " + earn + " points (points depend on item category"
-                        + (hasWholesaleLines() ? "; wholesale items earn no points)" : ")"));
+                LoyaltyService.BillPointsBreakdown bd = LoyaltyService.previewBreakdown(new ArrayList<>(cartItems), d, grandTotal);
+                String catStr = bd.formatCategories();
+                if (bd.thresholdMet()) {
+                    int newTotal = Math.max(0, availablePoints - pointsUsed[0] + bd.awardedPoints());
+                    lblEarnPreview.setText("This bill earns +" + bd.awardedPoints() + " pts (" + catStr
+                            + ")  |  New Total: " + newTotal + " pts");
+                } else if (bd.potentialPoints() > 0) {
+                    double rem = Math.max(0, bd.minBillAmount() - grandTotal);
+                    lblEarnPreview.setText("Add " + FormatUtils.formatCurrency(rem) + " more (₹" + (int) bd.minBillAmount()
+                            + "+ bill) to earn +" + bd.potentialPoints() + " pts (" + catStr + ")");
+                } else {
+                    lblEarnPreview.setText(hasWholesaleLines() ? "Wholesale items do not earn loyalty points." : "No category points for this bill.");
+                }
             }
             updateChange.run();
         };
@@ -1214,7 +1249,10 @@ public class SalesBillingView {
 
             // Paying less = the rest is credit (added to the customer's account). Confirm it, and warn over the credit limit.
             double credit = Math.round((d - paidMoney) * 100.0) / 100.0;
-            if (credit > 0.005 && !confirmCredit(credit, pointsCustomer)) {
+            Customer creditCustomer = pointsCustomer != null
+                    ? pointsCustomer
+                    : (currentCustomer != null && !"WALK-IN".equalsIgnoreCase(currentCustomer.getCode()) ? currentCustomer : null);
+            if (credit > 0.005 && !confirmCredit(credit, creditCustomer)) {
                 txtReceived.requestFocus();
                 return;
             }
@@ -1417,7 +1455,23 @@ public class SalesBillingView {
             return;
         }
         ReceiptPrinter.Result r = printReceipt(lastInvoiceNo, false);
-        setStatus((r.ok() ? "🖨 Receipt printed for " : "⚠ Could not print " ) + lastInvoiceNo + (r.ok() ? "" : ": " + r.message()), r.ok());
+        setStatus((r.ok() ? "🖨 Receipt: " : "⚠ Could not print ") + lastInvoiceNo + (r.ok() ? " (" + r.message() + ")" : ": " + r.message()), r.ok());
+    }
+
+    private void openLastBillPdf() {
+        if (lastInvoiceNo == null) {
+            setStatus("No bill completed yet on this screen. Old bills can be opened as PDF from History.", false);
+            return;
+        }
+        Optional<Sale> saved = salesRepository.getSaleByInvoiceNo(lastInvoiceNo);
+        if (saved.isEmpty()) {
+            setStatus("Bill " + lastInvoiceNo + " not found.", false);
+            return;
+        }
+        javafx.stage.Window owner = txtBarcodeOrCode != null && txtBarcodeOrCode.getScene() != null
+                ? txtBarcodeOrCode.getScene().getWindow() : null;
+        ReceiptPrinter.Result r = ReceiptPrinter.openPdf(saved.get(), owner);
+        setStatus((r.ok() ? "📄 " : "⚠ ") + r.message(), r.ok());
     }
 
     private void setStatus(String text, boolean good) {
@@ -1445,18 +1499,30 @@ public class SalesBillingView {
             return;
         }
         double total = calculateGrandTotalValue();
-        int earn = LoyaltyService.previewPoints(new ArrayList<>(cartItems), total, total);
-        String earnText = "This bill earns " + earn + " pts" + (hasWholesaleLines() ? " (wholesale items: no points)" : "");
+        LoyaltyService.BillPointsBreakdown bd = LoyaltyService.previewBreakdown(new ArrayList<>(cartItems), total, total);
+        String catInfo = bd.formatCategories();
+        String earnText;
+        if (bd.thresholdMet()) {
+            earnText = "Bill: +" + bd.awardedPoints() + " pts" + (catInfo.isEmpty() ? "" : " (" + catInfo + ")");
+        } else if (bd.potentialPoints() > 0) {
+            double rem = Math.max(0, bd.minBillAmount() - total);
+            earnText = "Add " + FormatUtils.formatCurrency(rem) + " for +" + bd.potentialPoints() + " pts"
+                    + (catInfo.isEmpty() ? "" : " (" + catInfo + ")");
+        } else {
+            earnText = "Bill: 0 pts" + (hasWholesaleLines() ? " (wholesale: no pts)" : "");
+        }
+
         boolean savedCustomer = currentCustomer != null && !"WALK-IN".equalsIgnoreCase(currentCustomer.getCode());
         String text;
         if (savedCustomer) {
             int bal = LoyaltyService.getBalance(currentCustomer.getId());
-            text = "⭐ " + currentCustomer.getName() + ": " + bal + " pts (worth " + FormatUtils.formatCurrency(bal * rules.pointValue) + ")"
-                    + (bal >= Math.max(1, rules.minRedeem) ? " - can use at Pay" : "") + "   |   " + earnText;
+            int nextBal = bal + bd.awardedPoints();
+            text = "⭐ " + currentCustomer.getName() + " Prev: " + bal + " pts"
+                    + (bd.awardedPoints() > 0 ? " + " + bd.awardedPoints() + " = " + nextBal + " pts (" + catInfo + ")" : "   |   " + earnText);
         } else if (txtCustomerMobile != null && com.cooldrinks.erp.utils.MobileUtils.isValid(txtCustomerMobile.getText())) {
             text = "⭐ New customer   |   " + earnText;
         } else {
-            text = "⭐ Enter mobile number for points   |   " + earnText;
+            text = "⭐ Enter 10-digit mobile for points   |   " + earnText;
         }
         lblPointsLine.setText(text);
         lblPointsLine.setVisible(true);
@@ -1468,10 +1534,12 @@ public class SalesBillingView {
      * the customer's credit limit. A new customer is created with the bill, so the mobile is needed.
      */
     private boolean confirmCredit(double credit, Customer customer) {
+        String cleanMob = txtCustomerMobile != null ? com.cooldrinks.erp.utils.MobileUtils.clean(txtCustomerMobile.getText()) : "";
+        boolean hasMobile = cleanMob.length() == 10 && !"9999999999".equals(cleanMob);
         String who = customer != null ? customer.getName()
-                : (com.cooldrinks.erp.utils.MobileUtils.isValid(txtCustomerMobile.getText()) ? "new customer " + txtCustomerMobile.getText().trim() : null);
+                : (hasMobile ? "new customer " + cleanMob : null);
         if (who == null) {
-            AlertUtils.showWarning("Credit Needs Mobile", "To give credit (pay later), enter the customer's mobile number so the balance can be tracked.");
+            AlertUtils.showWarning("Credit Needs Mobile", "To give credit (pay later), enter the customer's 10-digit mobile number or select a saved customer so the balance can be tracked in Customers > Outstanding.");
             return false;
         }
         StringBuilder msg = new StringBuilder("Customer pays " + FormatUtils.formatCurrency(credit) + " later.\n"

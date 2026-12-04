@@ -64,7 +64,8 @@ public class ProductCell extends ListCell<Product> {
             ta.getStyleClass().add("product-cell-tamil");
             info.getChildren().add(ta);
         }
-        String metaText = "Stock: " + item.getCurrentStock();
+        int pack = item.getPackSize() > 0 ? item.getPackSize() : 1;
+        String metaText = "Stock: " + item.getCurrentStock() + " pc" + (pack > 1 ? "   •   1 Box=" + pack + " pc" : "");
         if (item.getTags() != null && !item.getTags().isBlank()) metaText += "   #" + item.getTags().replace(" ", " #");
         Label meta = new Label(metaText);
         meta.getStyleClass().add(item.getCurrentStock() <= item.getMinStock() ? "product-cell-meta-low" : "product-cell-meta");
@@ -98,8 +99,8 @@ public class ProductCell extends ListCell<Product> {
             }
         }
         if (item.getPackSize() > 1 && item.getBoxSellingPrice() > 0) {
-            Label box = new Label("Box ₹" + String.format("%,.0f", item.getBoxSellingPrice()));
-            box.setTooltip(new javafx.scene.control.Tooltip("Box of " + item.getPackSize() + " = " + FormatUtils.formatCurrency(item.getBoxSellingPrice())));
+            Label box = new Label("Box(" + item.getPackSize() + ") ₹" + String.format("%,.0f", item.getBoxSellingPrice()));
+            box.setTooltip(new javafx.scene.control.Tooltip("1 Box = " + item.getPackSize() + " pcs = " + FormatUtils.formatCurrency(item.getBoxSellingPrice())));
             box.getStyleClass().add("product-cell-box-price");
             prices.getChildren().add(box);
         }

@@ -1,10 +1,12 @@
 package com.cooldrinks.erp.ui.views;
 
+import com.cooldrinks.erp.config.AppConfig;
 import com.cooldrinks.erp.model.CompanySettings;
 import com.cooldrinks.erp.model.User;
 import com.cooldrinks.erp.repository.SettingsRepository;
 import com.cooldrinks.erp.repository.UserRepository;
 import com.cooldrinks.erp.service.BackupService;
+import com.cooldrinks.erp.service.ReceiptPrinter;
 import com.cooldrinks.erp.utils.AlertUtils;
 import com.cooldrinks.erp.utils.FormatUtils;
 import javafx.beans.property.SimpleStringProperty;
@@ -12,7 +14,14 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
+import javafx.stage.FileChooser;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 
 public class SettingsView {
     private final SettingsRepository settingsRepository = new SettingsRepository();
@@ -87,6 +96,75 @@ public class SettingsView {
         grid.add(new Label("City:"), 0, 4);              grid.add(txtCity, 1, 4);
         grid.add(new Label("GSTIN / Tax ID:"), 0, 5);     grid.add(txtGstin, 1, 5);
 
+        // Shop Logo Card for Receipts
+        VBox logoCard = new VBox(10);
+        logoCard.setAlignment(Pos.TOP_CENTER);
+        logoCard.setPrefWidth(190);
+        logoCard.setStyle("-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 14;");
+
+        Label lblLogoTitle = new Label("RECEIPT LOGO");
+        lblLogoTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: 800; -fx-text-fill: #475569;");
+
+        ImageView imgLogo = new ImageView();
+        imgLogo.setFitWidth(120);
+        imgLogo.setFitHeight(120);
+        imgLogo.setPreserveRatio(true);
+
+        Label lblNoLogo = new Label("No Logo Set\n(Shown on Bills)");
+        lblNoLogo.setStyle("-fx-font-size: 11px; -fx-text-fill: #94A3B8; -fx-text-alignment: center;");
+
+        StackPane logoPreviewBox = new StackPane(lblNoLogo, imgLogo);
+        logoPreviewBox.setPrefSize(130, 130);
+        logoPreviewBox.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-radius: 8px; -fx-background-radius: 8px;");
+
+        final String[] currentLogoPath = new String[]{company.getLogoPath()};
+        Runnable refreshLogo = () -> {
+            javafx.scene.image.Image fallbackOrCustom = AppConfig.loadLogoImage(currentLogoPath[0]);
+            if (fallbackOrCustom != null) {
+                imgLogo.setImage(fallbackOrCustom);
+                lblNoLogo.setVisible(false);
+                return;
+            }
+            imgLogo.setImage(null);
+            lblNoLogo.setVisible(true);
+        };
+        refreshLogo.run();
+
+        Button btnUploadLogo = new Button("📁 Upload Logo");
+        btnUploadLogo.getStyleClass().add("btn-subtle");
+        btnUploadLogo.setMaxWidth(Double.MAX_VALUE);
+        btnUploadLogo.setOnAction(e -> {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Select Shop Logo Image");
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Images (*.png, *.jpg, *.jpeg)", "*.png", "*.jpg", "*.jpeg"));
+            File sel = fc.showOpenDialog(logoCard.getScene().getWindow());
+            if (sel != null) {
+                try {
+                    String ext = "";
+                    int dot = sel.getName().lastIndexOf('.');
+                    if (dot > 0) ext = sel.getName().substring(dot);
+                    File dest = new File(AppConfig.getImagesDirectory(), "shop_logo_" + System.currentTimeMillis() + ext);
+                    Files.copy(sel.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    currentLogoPath[0] = dest.getAbsolutePath();
+                    refreshLogo.run();
+                } catch (Exception ex) {
+                    AlertUtils.showError("Logo Error", "Failed to save logo: " + ex.getMessage());
+                }
+            }
+        });
+
+        Button btnRemoveLogo = new Button("Remove Logo");
+        btnRemoveLogo.setStyle("-fx-background-color: transparent; -fx-text-fill: #EF4444; -fx-font-size: 11px; -fx-cursor: hand;");
+        btnRemoveLogo.setOnAction(e -> {
+            currentLogoPath[0] = null;
+            refreshLogo.run();
+        });
+
+        logoCard.getChildren().addAll(lblLogoTitle, logoPreviewBox, btnUploadLogo, btnRemoveLogo);
+
+        HBox contentRow = new HBox(24, grid, logoCard);
+        contentRow.setAlignment(Pos.TOP_LEFT);
+
         Button btnSave = new Button("Save Shop Details");
         btnSave.getStyleClass().add("btn-primary");
         btnSave.setOnAction(e -> {
@@ -98,12 +176,13 @@ public class SettingsView {
             fresh.setAddress(txtAddress.getText().trim());
             fresh.setCity(txtCity.getText().trim());
             fresh.setGstin(txtGstin.getText().trim());
+            fresh.setLogoPath(currentLogoPath[0]);
             if (settingsRepository.saveOrUpdate(fresh)) {
-                AlertUtils.showSuccess("Saved", "Shop details updated successfully!");
+                AlertUtils.showSuccess("Saved", "Shop details & logo updated successfully!");
             }
         });
 
-        VBox box = new VBox(16, grid, btnSave);
+        VBox box = new VBox(16, contentRow, btnSave);
         box.setPadding(new Insets(10));
         return box;
     }
@@ -163,8 +242,8 @@ public class SettingsView {
                 double spend = Double.parseDouble(txtSpend.getText().trim());
                 double value = Double.parseDouble(txtValue.getText().trim());
                 int min = Integer.parseInt(txtMin.getText().trim());
-                int earned = (int) Math.floor(1000 / spend);
-                lblExample.setText("Example: a Rs.1000 bill earns " + earned + " points. "
+                lblExample.setText("Example: When a bill reaches " + FormatUtils.formatCurrency(spend)
+                        + "+, each category in the bill awards its configured points. "
                         + min + " points = " + FormatUtils.formatCurrency(min * value) + " off a later bill.");
             } catch (Exception ex) {
                 lblExample.setText("Enter numbers only.");
@@ -176,15 +255,15 @@ public class SettingsView {
         example.run();
 
         grid.add(chkEnabled, 0, 0, 2, 1);
-        grid.add(new Label("Rupees spent for 1 point (Rs.):"), 0, 1); grid.add(txtSpend, 1, 1);
+        grid.add(new Label("Minimum bill amount for category points (Rs.):"), 0, 1); grid.add(txtSpend, 1, 1);
         grid.add(new Label("Value of 1 point when used (Rs.):"), 0, 2); grid.add(txtValue, 1, 2);
         grid.add(new Label("Minimum points before customer can use them:"), 0, 3); grid.add(txtMin, 1, 3);
         grid.add(lblExample, 0, 4, 2, 1);
 
         // ---- Points by category (owner decides) ----
-        Label lblCatTitle = new Label("Points by category  (points for every Rs.100 spent)");
+        Label lblCatTitle = new Label("Points by category  (added once per category when bill >= Rs.100)");
         lblCatTitle.getStyleClass().add("section-title");
-        Label lblCatHint = new Label("Example: 2 = a Rs.100 purchase in that category earns 2 points. Leave empty to use the general rate above. Wholesale bills do not earn points.");
+        Label lblCatHint = new Label("Example: Plastic = 2, Groceries = 3. A Rs.100+ bill containing both earns 2 + 3 = 5 points. Leave empty for 1 default point.");
         lblCatHint.getStyleClass().add("points-hint");
         lblCatHint.setWrapText(true);
         GridPane catGrid = new GridPane();
@@ -266,15 +345,22 @@ public class SettingsView {
 
         final String DEFAULT = "Windows default printer";
         ComboBox<String> comboPrinter = new ComboBox<>();
-        comboPrinter.getItems().add(DEFAULT);
+        comboPrinter.getItems().addAll(ReceiptPrinter.PDF_PRINTER_OPTION, DEFAULT);
         comboPrinter.getItems().addAll(com.cooldrinks.erp.service.ReceiptPrinter.installedPrinters());
         String saved = company.getReceiptPrinter();
-        comboPrinter.setValue(saved != null && comboPrinter.getItems().contains(saved) ? saved : DEFAULT);
+        comboPrinter.setValue(saved != null && comboPrinter.getItems().contains(saved) ? saved : ReceiptPrinter.PDF_PRINTER_OPTION);
         comboPrinter.setPrefWidth(320);
 
         ComboBox<String> comboPaper = new ComboBox<>();
         comboPaper.getItems().addAll("80 mm (3 inch) roll", "58 mm (2 inch) roll");
         comboPaper.getSelectionModel().select(company.getReceiptWidthMm() == 58 ? 1 : 0);
+
+        ComboBox<String> comboBillLang = new ComboBox<>();
+        comboBillLang.getItems().addAll("Tamil (தமிழ்)", "Tamil + English", "English");
+        ReceiptPrinter.BillLanguage curLang = ReceiptPrinter.getBillLanguage();
+        comboBillLang.getSelectionModel().select(
+                curLang == ReceiptPrinter.BillLanguage.BILINGUAL ? 1
+                        : (curLang == ReceiptPrinter.BillLanguage.EN ? 2 : 0));
 
         CheckBox chkAuto = new CheckBox("Print receipt automatically after every bill");
         chkAuto.setSelected(company.isAutoPrint());
@@ -285,9 +371,13 @@ public class SettingsView {
 
         grid.add(new Label("Receipt printer:"), 0, 0); grid.add(comboPrinter, 1, 0);
         grid.add(new Label("Paper width:"), 0, 1);     grid.add(comboPaper, 1, 1);
-        grid.add(chkAuto, 0, 2, 2, 1);
+        grid.add(new Label("Bill language:"), 0, 2);   grid.add(comboBillLang, 1, 2);
+        grid.add(chkAuto, 0, 3, 2, 1);
 
         java.util.function.Supplier<CompanySettings> collect = () -> {
+            int langIdx = comboBillLang.getSelectionModel().getSelectedIndex();
+            ReceiptPrinter.setBillLanguage(langIdx == 1 ? ReceiptPrinter.BillLanguage.BILINGUAL
+                    : (langIdx == 2 ? ReceiptPrinter.BillLanguage.EN : ReceiptPrinter.BillLanguage.TA));
             CompanySettings fresh = settingsRepository.getCompanySettings();
             fresh.setReceiptPrinter(DEFAULT.equals(comboPrinter.getValue()) ? null : comboPrinter.getValue());
             fresh.setReceiptWidthMm(comboPaper.getSelectionModel().getSelectedIndex() == 1 ? 58 : 80);
@@ -312,6 +402,15 @@ public class SettingsView {
             com.cooldrinks.erp.service.ReceiptPrinter.preview(com.cooldrinks.erp.service.ReceiptPrinter.sampleSale(), box.getScene().getWindow());
         });
 
+        Button btnOpenSamplePdf = new Button("Open Sample PDF");
+        btnOpenSamplePdf.getStyleClass().add("btn-success");
+        btnOpenSamplePdf.setOnAction(e -> {
+            settingsRepository.saveOrUpdate(collect.get());
+            var r = com.cooldrinks.erp.service.ReceiptPrinter.openPdf(
+                    com.cooldrinks.erp.service.ReceiptPrinter.sampleSale(), box.getScene().getWindow(), ReceiptPrinter.getBillLanguage());
+            if (!r.ok()) AlertUtils.showError("PDF", r.message());
+        });
+
         Button btnTestPrint = new Button("Test Print");
         btnTestPrint.getStyleClass().add("btn-subtle");
         btnTestPrint.setOnAction(e -> {
@@ -321,7 +420,7 @@ public class SettingsView {
             else AlertUtils.showError("Test Print", r.message());
         });
 
-        HBox btnRow = new HBox(10, btnSave, btnPreview, btnTestPrint);
+        HBox btnRow = new HBox(10, btnSave, btnPreview, btnOpenSamplePdf, btnTestPrint);
         box.getChildren().addAll(grid, lblHelp, btnRow);
         return box;
     }

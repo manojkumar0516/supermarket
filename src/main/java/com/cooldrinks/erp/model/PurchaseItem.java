@@ -12,10 +12,14 @@ public class PurchaseItem {
     private int qty;
     private String unit;
     private double purchaseRate;
+    private double landedCost;
+    private double mrp;
     private double discount;
     private double taxableAmount;
     private double gstPercent;
     private double total;
+    private String categoryName;
+    private int packSize = 1;
 
     public PurchaseItem() {}
 
@@ -52,6 +56,14 @@ public class PurchaseItem {
     public double getPurchaseRate() { return purchaseRate; }
     public void setPurchaseRate(double purchaseRate) { this.purchaseRate = purchaseRate; }
 
+    public double getLandedCost() { return landedCost; }
+    public void setLandedCost(double landedCost) { this.landedCost = landedCost; }
+
+    public double getMrp() { return mrp; }
+    public void setMrp(double mrp) { this.mrp = mrp; }
+
+    public double getBasicAmount() { return Math.round((qty * purchaseRate) * 100.0) / 100.0; }
+
     public double getDiscount() { return discount; }
     public void setDiscount(double discount) { this.discount = discount; }
 
@@ -63,4 +75,10 @@ public class PurchaseItem {
 
     public double getTotal() { return total; }
     public void setTotal(double total) { this.total = total; }
+
+    public String getCategoryName() { return categoryName; }
+    public void setCategoryName(String categoryName) { this.categoryName = categoryName; }
+
+    public int getPackSize() { return packSize > 0 ? packSize : 1; }
+    public void setPackSize(int packSize) { this.packSize = packSize > 0 ? packSize : 1; }
 }

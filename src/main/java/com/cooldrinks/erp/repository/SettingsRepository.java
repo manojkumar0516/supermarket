@@ -181,13 +181,13 @@ public class SettingsRepository {
     private CompanySettings createDefaultSettings() {
         CompanySettings c = new CompanySettings();
         c.setCompanyName("ANNACHI SUPERMARKET");
-        c.setAddress("");
-        c.setCity("VIRUDHUNAGAR");
-        c.setPinCode("626001");
-        c.setPhone("");
-        c.setGstin("");
-        c.setInvoicePrefix("GST");
-        c.setStartingInvoiceNo(1001);
+        c.setAddress("2/89, South Street, Saluppapillayarnatham");
+        c.setCity("Madurai");
+        c.setPinCode("625706");
+        c.setPhone("+91 7871745188");
+        c.setGstin("33OCTPK5827E1Z2");
+        c.setInvoicePrefix("CD/");
+        c.setStartingInvoiceNo(1);
         c.setFinancialYear("2026-27");
         c.setDefaultGstType("INTRA_STATE");
         c.setDefaultPaymentMode("CASH");

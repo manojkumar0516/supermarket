@@ -393,6 +393,73 @@ public class ProductRepository {
         }
     }
 
+    /** Updates stock, per-piece purchase rate, and pack size (auto-scaling box selling price if previously unset / 1-pc). */
+    public void updateStockRateAndPackSize(Connection conn, int productId, int stockChange,
+                                           double newPurchaseRate, int newPackSize) throws SQLException {
+        updateStockRateAndPackSize(conn, productId, stockChange, newPurchaseRate, newPackSize, 0.0, null, -1.0);
+    }
+
+    /** Updates stock, purchase rate, pack size, and optional supplier-bill MRP/HSN/GST on products. */
+    public void updateStockRateAndPackSize(Connection conn, int productId, int stockChange,
+                                           double newPurchaseRate, int newPackSize,
+                                           double newMrp, String newHsn, double newGstPercent) throws SQLException {
+        int pack = Math.max(1, newPackSize);
+        int oldPack = 1;
+        double oldSell = 0.0;
+        double oldBoxSell = 0.0;
+        double curMrp = 0.0;
+        String curHsn = null;
+        double curGst = 0.0;
+        try (PreparedStatement q = conn.prepareStatement(
+                "SELECT pack_size, selling_rate, box_selling_price, mrp, hsn_code, gst_percent FROM products WHERE id = ?;")) {
+            q.setInt(1, productId);
+            try (ResultSet rs = q.executeQuery()) {
+                if (rs.next()) {
+                    oldPack = Math.max(1, rs.getInt("pack_size"));
+                    oldSell = rs.getDouble("selling_rate");
+                    oldBoxSell = rs.getDouble("box_selling_price");
+                    curMrp = rs.getDouble("mrp");
+                    curHsn = rs.getString("hsn_code");
+                    curGst = rs.getDouble("gst_percent");
+                }
+            }
+        }
+
+        double effMrp = newMrp > 0 ? newMrp : curMrp;
+        String effHsn = (newHsn != null && !newHsn.trim().isEmpty()) ? newHsn.trim() : curHsn;
+        double effGst = newGstPercent >= 0 ? newGstPercent : curGst;
+
+        boolean shouldScaleBoxSell = pack > 1 && oldSell > 0
+                && (oldBoxSell <= 0 || (oldPack <= 1 && Math.abs(oldBoxSell - oldSell) < 0.01));
+        if (shouldScaleBoxSell) {
+            double scaledBoxSell = Math.round(oldSell * pack * 100.0) / 100.0;
+            String sql = "UPDATE products SET current_stock = current_stock + ?, purchase_rate = ?, pack_size = ?, box_selling_price = ?, mrp = ?, hsn_code = ?, gst_percent = ? WHERE id = ?;";
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setInt(1, stockChange);
+                pstmt.setDouble(2, newPurchaseRate);
+                pstmt.setInt(3, pack);
+                pstmt.setDouble(4, scaledBoxSell);
+                pstmt.setDouble(5, effMrp);
+                pstmt.setString(6, effHsn);
+                pstmt.setDouble(7, effGst);
+                pstmt.setInt(8, productId);
+                pstmt.executeUpdate();
+            }
+        } else {
+            String sql = "UPDATE products SET current_stock = current_stock + ?, purchase_rate = ?, pack_size = ?, mrp = ?, hsn_code = ?, gst_percent = ? WHERE id = ?;";
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setInt(1, stockChange);
+                pstmt.setDouble(2, newPurchaseRate);
+                pstmt.setInt(3, pack);
+                pstmt.setDouble(4, effMrp);
+                pstmt.setString(5, effHsn);
+                pstmt.setDouble(6, effGst);
+                pstmt.setInt(7, productId);
+                pstmt.executeUpdate();
+            }
+        }
+    }
+
     public List<Product> getLowStockItems() {
         List<Product> list = new ArrayList<>();
         String sql = """

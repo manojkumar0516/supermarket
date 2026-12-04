@@ -180,14 +180,27 @@ public class SalesListView {
         Label lblTitle = new Label("INVOICE VIEW 🌙");
         lblTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 900; -fx-text-fill: #1e293b;");
 
-        ComboBox<String> comboFormat = new ComboBox<>(FXCollections.observableArrayList("A4 Tax Invoice", "Thermal Receipt"));
+        ComboBox<String> comboFormat = new ComboBox<>(FXCollections.observableArrayList("Thermal Receipt", "A4 Tax Invoice"));
         comboFormat.setValue("Thermal Receipt");
+
+        ComboBox<String> comboLang = new ComboBox<>(FXCollections.observableArrayList("Tamil (தமிழ்)", "Tamil + English", "English"));
+        com.cooldrinks.erp.service.ReceiptPrinter.BillLanguage curLang = com.cooldrinks.erp.service.ReceiptPrinter.getBillLanguage();
+        comboLang.getSelectionModel().select(
+                curLang == com.cooldrinks.erp.service.ReceiptPrinter.BillLanguage.BILINGUAL ? 1
+                        : (curLang == com.cooldrinks.erp.service.ReceiptPrinter.BillLanguage.EN ? 2 : 0));
+
+        java.util.function.Supplier<com.cooldrinks.erp.service.ReceiptPrinter.BillLanguage> selectedLang = () -> {
+            int idx = comboLang.getSelectionModel().getSelectedIndex();
+            return idx == 1 ? com.cooldrinks.erp.service.ReceiptPrinter.BillLanguage.BILINGUAL
+                    : (idx == 2 ? com.cooldrinks.erp.service.ReceiptPrinter.BillLanguage.EN
+                    : com.cooldrinks.erp.service.ReceiptPrinter.BillLanguage.TA);
+        };
 
         Button btnPrint = new Button("🖨️ PRINT INVOICE");
         btnPrint.setStyle("-fx-background-color: #2563eb; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnPrint.setOnAction(e -> {
             if ("Thermal Receipt".equals(comboFormat.getValue())) {
-                com.cooldrinks.erp.service.ReceiptPrinter.Result r = com.cooldrinks.erp.service.ReceiptPrinter.print(sale, dialog, true);
+                com.cooldrinks.erp.service.ReceiptPrinter.Result r = com.cooldrinks.erp.service.ReceiptPrinter.print(sale, dialog, true, selectedLang.get());
                 if (!r.ok() && !r.message().contains("cancelled")) {
                     com.cooldrinks.erp.utils.AlertUtils.showError("Print", r.message());
                 }
@@ -213,6 +226,14 @@ public class SalesListView {
         btnWhatsApp.setStyle("-fx-background-color: #25D366; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnWhatsApp.setOnAction(e -> printService.sendWhatsApp(sale, null));
 
+        Button btnOpenPdf = new Button("👁 OPEN PDF");
+        btnOpenPdf.setStyle("-fx-background-color: #0EA5E9; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
+        btnOpenPdf.setOnAction(e -> {
+            com.cooldrinks.erp.service.ReceiptPrinter.Result r =
+                    com.cooldrinks.erp.service.ReceiptPrinter.openPdf(sale, dialog, selectedLang.get());
+            if (!r.ok()) com.cooldrinks.erp.utils.AlertUtils.showError("PDF", r.message());
+        });
+
         Button btnExportPdf = new Button("📄 EXPORT PDF");
         btnExportPdf.setStyle("-fx-background-color: #059669; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnExportPdf.setOnAction(e -> {
@@ -225,7 +246,7 @@ public class SalesListView {
                 // Same format as shown: Thermal = the shop bill, A4 = full-page tax invoice
                 boolean pdfSuccess = "A4 Tax Invoice".equals(comboFormat.getValue())
                         ? printService.generateA4InvoicePdf(sale, file)
-                        : printService.generateInvoicePdf(sale, file);
+                        : com.cooldrinks.erp.service.ReceiptPrinter.savePdf(sale, file, selectedLang.get());
                 if (pdfSuccess) {
                     com.cooldrinks.erp.utils.AlertUtils.showSuccess("PDF Saved", "Invoice PDF saved successfully to " + file.getName());
                 } else {
@@ -241,20 +262,25 @@ public class SalesListView {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        HBox top = new HBox(12, lblTitle, comboFormat, spacer, btnWhatsApp, btnExportPdf, btnPrint, btnClose);
+        HBox top = new HBox(10, lblTitle, comboFormat, comboLang, spacer, btnWhatsApp, btnOpenPdf, btnExportPdf, btnPrint, btnClose);
         top.setPadding(new Insets(10, 15, 10, 15));
         top.setAlignment(Pos.CENTER_LEFT);
         top.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-width: 0 0 1 0;");
 
         BorderPane border = new BorderPane();
         border.setTop(top);
-        // Preview follows the chosen format: Thermal = the new shop bill, A4 = the tax invoice page.
-        javafx.scene.Node thermalPreview = com.cooldrinks.erp.service.ReceiptPrinter.previewNode(sale);
-        Runnable showPreview = () -> border.setCenter("Thermal Receipt".equals(comboFormat.getValue()) ? thermalPreview : webView);
+        Runnable showPreview = () -> {
+            if ("Thermal Receipt".equals(comboFormat.getValue())) {
+                border.setCenter(com.cooldrinks.erp.service.ReceiptPrinter.previewNode(sale, selectedLang.get()));
+            } else {
+                border.setCenter(webView);
+            }
+        };
         comboFormat.valueProperty().addListener((o, a, b) -> showPreview.run());
+        comboLang.valueProperty().addListener((o, a, b) -> showPreview.run());
         showPreview.run();
         // Buttons keep their full text; the title shortens first on small screens.
-        for (javafx.scene.Node n : List.of(comboFormat, btnWhatsApp, btnExportPdf, btnPrint, btnClose)) {
+        for (javafx.scene.Node n : List.of(comboFormat, comboLang, btnWhatsApp, btnOpenPdf, btnExportPdf, btnPrint, btnClose)) {
             if (n instanceof Region r) r.setMinWidth(Region.USE_PREF_SIZE);
         }
         lblTitle.setMinWidth(0);

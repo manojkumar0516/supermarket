@@ -924,10 +924,10 @@ public class PrintService {
         rows.toString());
     }
 
-    /** WhatsApp message: the same bill as text (in the app's language), with the bill PDF attached separately. */
+    /** WhatsApp message: the same bill as text (follows Bill Language), with the bill PDF attached separately. */
     public String generateWhatsAppMessage(Sale sale) {
         ensureSaleItemsLoaded(sale);
-        boolean tamil = com.cooldrinks.erp.i18n.I18n.isTamil();
+        boolean tamil = ReceiptPrinter.isBillTamil();
         return ReceiptPrinter.textBill(sale, settingsRepository.getCompanySettings(), tamil)
                 + "\n" + (tamil ? "📄 பில் PDF கீழே இணைக்கப்பட்டுள்ளது" : "📄 Bill PDF attached below");
     }

@@ -31,8 +31,8 @@ public class CustomerPointsDialog {
         LoyaltyService.Rules rules = LoyaltyService.loadRules();
         Label lblBalance = new Label();
         lblBalance.getStyleClass().add("points-balance");
-        Label lblRules = new Label("Earn 1 point per " + FormatUtils.formatCurrency(rules.spendPerPoint)
-                + " spent  |  1 point = " + FormatUtils.formatCurrency(rules.pointValue)
+        Label lblRules = new Label("Category-wise points awarded when bill reaches " + FormatUtils.formatCurrency(rules.spendPerPoint)
+                + "+  |  1 point = " + FormatUtils.formatCurrency(rules.pointValue)
                 + "  |  Minimum " + rules.minRedeem + " points to use"
                 + (rules.enabled ? "" : "  |  POINTS ARE SWITCHED OFF IN SETTINGS"));
         lblRules.getStyleClass().add("points-hint");

@@ -22,6 +22,9 @@ public class MainApp extends Application {
             com.cooldrinks.erp.i18n.I18n.install();
             com.cooldrinks.erp.ui.TextSize.install();
 
+            javafx.scene.image.Image appIcon = com.cooldrinks.erp.config.AppConfig.loadLogoImage(null);
+            if (appIcon != null) primaryStage.getIcons().add(appIcon);
+
             // Step 3: Open Login View
             LoginView loginView = new LoginView(primaryStage);
             loginView.show();

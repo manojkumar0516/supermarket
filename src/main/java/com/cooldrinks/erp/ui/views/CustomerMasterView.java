@@ -23,6 +23,7 @@ import javafx.stage.Stage;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,16 +35,26 @@ public class CustomerMasterView {
 
     private TableView<Customer> tableCustomers;
     private final ObservableList<Customer> customerList = FXCollections.observableArrayList();
+    private TableView<Customer> tableOutstanding;
+    private final ObservableList<Customer> outstandingList = FXCollections.observableArrayList();
     private Map<Integer, CustomerPeriodStats> periodStatsMap = new HashMap<>();
+    private List<Customer> allCustomersCache = new ArrayList<>();
+
+    private TabPane customerTabs;
+    private Tab tabAllCustomers;
+    private Tab tabOutstanding;
 
     private TextField txtSearch;
+    private TextField txtOutSearch;
     private Label lblCount;
+    private Label lblOutSummary;
     private String selectedPeriod = "ALL"; // ALL, DAY, WEEK, MONTH
     private boolean dueOnly = false;
 
     // Top KPI labels
     private Label lblKpiCustomers;
     private Label lblKpiOutstanding;
+    private Label lblKpiOutCount;
     private Label lblKpiBilledTitle;
     private Label lblKpiBilled;
     private Label lblKpiPaidTitle;
@@ -56,19 +67,50 @@ public class CustomerMasterView {
         // 1. Top Finance KPI Summary Bar
         lblKpiCustomers = new Label("0");
         lblKpiOutstanding = new Label("₹ 0.00");
+        lblKpiOutCount = new Label("OUTSTANDING DUE (0)");
         lblKpiBilledTitle = new Label("BILLED (ALL TIME)");
         lblKpiBilled = new Label("₹ 0.00");
         lblKpiPaidTitle = new Label("PAID / COLLECTED (ALL TIME)");
         lblKpiPaid = new Label("₹ 0.00");
 
+        VBox outKpiCard = createKpiCard(lblKpiOutCount, lblKpiOutstanding, "#FEF2F2", "#DC2626");
+        outKpiCard.setStyle(outKpiCard.getStyle() + " -fx-cursor: hand;");
+        outKpiCard.setOnMouseClicked(e -> {
+            if (customerTabs != null && tabOutstanding != null) {
+                customerTabs.getSelectionModel().select(tabOutstanding);
+            }
+        });
+
         HBox kpiBar = new HBox(12,
                 createKpiCard(new Label("TOTAL CUSTOMERS"), lblKpiCustomers, "#EFF6FF", "#2563EB"),
-                createKpiCard(new Label("TOTAL OUTSTANDING DUE"), lblKpiOutstanding, "#FEF2F2", "#DC2626"),
+                outKpiCard,
                 createKpiCard(lblKpiBilledTitle, lblKpiBilled, "#ECFDF5", "#059669"),
                 createKpiCard(lblKpiPaidTitle, lblKpiPaid, "#EEF2FF", "#4F46E5")
         );
 
-        // 2. Top Search, Period Filter (Day / Week / Month), Due Toggle & Action Toolbar
+        // 2. All Customers Tab Content
+        VBox allTabBox = buildAllCustomersTab();
+
+        // 3. Dedicated Outstanding Customers Tab Content
+        VBox outstandingTabBox = buildOutstandingTab();
+
+        tabAllCustomers = new Tab("👥 All Customers", allTabBox);
+        tabOutstanding = new Tab("🔴 Outstanding (0)", outstandingTabBox);
+
+        customerTabs = new TabPane(tabAllCustomers, tabOutstanding);
+        customerTabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        VBox.setVgrow(customerTabs, Priority.ALWAYS);
+
+        root.getChildren().addAll(kpiBar, customerTabs);
+
+        refreshData();
+        return root;
+    }
+
+    private VBox buildAllCustomersTab() {
+        VBox box = new VBox(10);
+        box.setPadding(new Insets(10, 0, 0, 0));
+
         HBox toolbar = new HBox(10);
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.setPadding(new Insets(10, 14, 10, 14));
@@ -77,7 +119,7 @@ public class CustomerMasterView {
         txtSearch = new TextField();
         txtSearch.setPromptText("Search by name, mobile, or code...");
         txtSearch.setPrefWidth(250);
-        txtSearch.textProperty().addListener((obs, oldV, newV) -> applyFilters());
+        txtSearch.textProperty().addListener((obs, oldV, newV) -> applyFilters(allCustomersCache));
 
         ToggleGroup periodGroup = new ToggleGroup();
         ToggleButton btnAll = new ToggleButton("All");
@@ -115,7 +157,7 @@ public class CustomerMasterView {
             btnDueOnly.setStyle(dueOnly
                     ? "-fx-background-color: #DC2626; -fx-text-fill: #FFFFFF; -fx-padding: 6px 12px; -fx-font-weight: 700; -fx-background-radius: 6px; -fx-cursor: hand;"
                     : "-fx-background-color: #F1F5F9; -fx-text-fill: #334155; -fx-padding: 6px 12px; -fx-font-weight: 700; -fx-background-radius: 6px; -fx-cursor: hand;");
-            applyFilters();
+            applyFilters(allCustomersCache);
         });
 
         lblCount = new Label();
@@ -132,12 +174,56 @@ public class CustomerMasterView {
 
         toolbar.getChildren().addAll(txtSearch, periodBar, btnDueOnly, lblCount, spacer, btnNewCustomer);
 
-        // 3. Customers Finance Table View
-        tableCustomers = new TableView<>(customerList);
-        tableCustomers.setPlaceholder(new Label("No customers found. Click '+ ADD CUSTOMER' to create one."));
+        tableCustomers = createCustomersTable(false);
         VBox.setVgrow(tableCustomers, Priority.ALWAYS);
 
-        tableCustomers.setRowFactory(tv -> {
+        box.getChildren().addAll(toolbar, tableCustomers);
+        return box;
+    }
+
+    private VBox buildOutstandingTab() {
+        VBox box = new VBox(10);
+        box.setPadding(new Insets(10, 0, 0, 0));
+
+        HBox toolbar = new HBox(12);
+        toolbar.setAlignment(Pos.CENTER_LEFT);
+        toolbar.setPadding(new Insets(10, 14, 10, 14));
+        toolbar.setStyle("-fx-background-color: #FEF2F2; -fx-background-radius: 8px; -fx-border-color: #FECACA; -fx-border-radius: 8px;");
+
+        txtOutSearch = new TextField();
+        txtOutSearch.setPromptText("Search outstanding customers by name, mobile, or code...");
+        txtOutSearch.setPrefWidth(280);
+        txtOutSearch.textProperty().addListener((obs, oldV, newV) -> applyFilters(allCustomersCache));
+
+        lblOutSummary = new Label("0 customers with balance due  |  Total: ₹ 0.00");
+        lblOutSummary.setStyle("-fx-font-size: 13px; -fx-font-weight: 800; -fx-text-fill: #DC2626;");
+        lblOutSummary.setMinWidth(Region.USE_PREF_SIZE);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button btnRefresh = new Button("Refresh");
+        btnRefresh.getStyleClass().add("btn-subtle");
+        btnRefresh.setMinWidth(Region.USE_PREF_SIZE);
+        btnRefresh.setOnAction(e -> refreshData());
+
+        toolbar.getChildren().addAll(txtOutSearch, lblOutSummary, spacer, btnRefresh);
+
+        tableOutstanding = createCustomersTable(true);
+        tableOutstanding.setPlaceholder(new Label("No customers have pending balance due.\nCustomers with Credit / Partial bill balances automatically appear here."));
+        VBox.setVgrow(tableOutstanding, Priority.ALWAYS);
+
+        box.getChildren().addAll(toolbar, tableOutstanding);
+        return box;
+    }
+
+    private TableView<Customer> createCustomersTable(boolean outstandingOnly) {
+        TableView<Customer> table = new TableView<>(outstandingOnly ? outstandingList : customerList);
+        if (!outstandingOnly) {
+            table.setPlaceholder(new Label("No customers found. Click '+ ADD CUSTOMER' to create one."));
+        }
+
+        table.setRowFactory(tv -> {
             TableRow<Customer> row = new TableRow<>();
             row.setOnMouseClicked(e -> {
                 if (e.getClickCount() == 2 && !row.isEmpty()) {
@@ -149,7 +235,7 @@ public class CustomerMasterView {
 
         TableColumn<Customer, String> colCode = new TableColumn<>("Code");
         colCode.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getCode()));
-        colCode.setPrefWidth(85);
+        colCode.setPrefWidth(95);
         colCode.setStyle("-fx-alignment: CENTER; -fx-font-weight: bold; -fx-text-fill: #2563EB;");
 
         TableColumn<Customer, String> colName = new TableColumn<>("Customer Name");
@@ -167,28 +253,28 @@ public class CustomerMasterView {
             CustomerPeriodStats s = periodStatsMap.get(cell.getValue().getId());
             return new SimpleIntegerProperty(s != null ? s.getBillCount() : 0).asObject();
         });
-        colBills.setPrefWidth(60);
+        colBills.setPrefWidth(55);
         colBills.setStyle("-fx-alignment: CENTER;");
 
-        TableColumn<Customer, String> colBilled = new TableColumn<>("Purchases (Rs.)");
+        TableColumn<Customer, String> colBilled = new TableColumn<>("Purchases (₹)");
         colBilled.setCellValueFactory(cell -> {
             CustomerPeriodStats s = periodStatsMap.get(cell.getValue().getId());
             return new SimpleStringProperty(FormatUtils.formatTwoDecimals(s != null ? s.getTotalBilled() : 0.0));
         });
-        colBilled.setPrefWidth(115);
+        colBilled.setPrefWidth(110);
         colBilled.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 600;");
 
-        TableColumn<Customer, String> colPaid = new TableColumn<>("Paid (Rs.)");
+        TableColumn<Customer, String> colPaid = new TableColumn<>("Paid (₹)");
         colPaid.setCellValueFactory(cell -> {
             CustomerPeriodStats s = periodStatsMap.get(cell.getValue().getId());
             return new SimpleStringProperty(FormatUtils.formatTwoDecimals(s != null ? s.getTotalPaid() : 0.0));
         });
-        colPaid.setPrefWidth(105);
+        colPaid.setPrefWidth(100);
         colPaid.setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #059669; -fx-font-weight: 600;");
 
-        TableColumn<Customer, Double> colOutstanding = new TableColumn<>("Outstanding (Rs.)");
+        TableColumn<Customer, Double> colOutstanding = new TableColumn<>(outstandingOnly ? "Balance Due (₹)" : "Outstanding (₹)");
         colOutstanding.setCellValueFactory(cell -> new SimpleDoubleProperty(cell.getValue().getOutstanding()).asObject());
-        colOutstanding.setPrefWidth(120);
+        colOutstanding.setPrefWidth(130);
         colOutstanding.setCellFactory(param -> new TableCell<>() {
             @Override
             protected void updateItem(Double item, boolean empty) {
@@ -210,19 +296,21 @@ public class CustomerMasterView {
         TableColumn<Customer, String> colPoints = new TableColumn<>("Points");
         colPoints.setCellValueFactory(cell -> new SimpleStringProperty(
                 "WALK-IN".equalsIgnoreCase(cell.getValue().getCode()) ? "-" : "⭐ " + cell.getValue().getLoyaltyPoints()));
-        colPoints.setPrefWidth(75);
+        colPoints.setPrefWidth(72);
         colPoints.setStyle("-fx-alignment: CENTER; -fx-font-weight: bold; -fx-text-fill: #92400E;");
 
         TableColumn<Customer, Void> colAction = new TableColumn<>("Actions");
-        colAction.setPrefWidth(275);
+        colAction.setPrefWidth(outstandingOnly ? 235 : 275);
         colAction.setStyle("-fx-alignment: CENTER;");
         colAction.setCellFactory(param -> new TableCell<>() {
             private final Button btnFinance = new Button("Finance");
-            private final Button btnPay = new Button("Pay");
+            private final Button btnPay = new Button(outstandingOnly ? "Pay Due" : "Pay");
             private final Button btnEdit = new Button("Edit");
             private final Button btnPoints = new Button("Points");
             private final Button btnDelete = new Button("Del");
-            private final HBox container = new HBox(4, btnFinance, btnPay, btnEdit, btnPoints, btnDelete);
+            private final HBox container = outstandingOnly
+                    ? new HBox(5, btnPay, btnFinance, btnPoints)
+                    : new HBox(4, btnFinance, btnPay, btnEdit, btnPoints, btnDelete);
             {
                 btnFinance.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #2563EB; -fx-border-color: #BFDBFE; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-padding: 3px 8px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-cursor: hand;");
                 btnFinance.setTooltip(new Tooltip("Day / Week / Month finance, bills, and ledger"));
@@ -239,16 +327,9 @@ public class CustomerMasterView {
                 btnDelete.setStyle("-fx-background-color: transparent; -fx-text-fill: #EF4444; -fx-font-size: 11px; -fx-cursor: hand; -fx-padding: 3px 6px;");
                 container.setAlignment(Pos.CENTER);
 
-                btnFinance.setOnAction(e -> {
-                    Customer c = getTableView().getItems().get(getIndex());
-                    openFinanceDialog(c);
-                });
-
-                btnPay.setOnAction(e -> {
-                    Customer c = getTableView().getItems().get(getIndex());
-                    CustomerFinanceDialog.showReceivePaymentDialog(tableCustomers.getScene().getWindow(), c, CustomerMasterView.this::refreshData);
-                });
-
+                btnFinance.setOnAction(e -> openFinanceDialog(getTableView().getItems().get(getIndex())));
+                btnPay.setOnAction(e -> CustomerFinanceDialog.showReceivePaymentDialog(
+                        table.getScene().getWindow(), getTableView().getItems().get(getIndex()), CustomerMasterView.this::refreshData));
                 btnPoints.setOnAction(e -> {
                     Customer c = getTableView().getItems().get(getIndex());
                     if ("WALK-IN".equalsIgnoreCase(c.getCode())) {
@@ -257,12 +338,7 @@ public class CustomerMasterView {
                     }
                     CustomerPointsDialog.show(c, CustomerMasterView.this::refreshData);
                 });
-
-                btnEdit.setOnAction(e -> {
-                    Customer c = getTableView().getItems().get(getIndex());
-                    showCustomerFormDialog(c);
-                });
-
+                btnEdit.setOnAction(e -> showCustomerFormDialog(getTableView().getItems().get(getIndex())));
                 btnDelete.setOnAction(e -> {
                     Customer c = getTableView().getItems().get(getIndex());
                     if ("Walk-in Customer".equalsIgnoreCase(c.getName()) || "WALK-IN".equalsIgnoreCase(c.getCode())) {
@@ -287,12 +363,8 @@ public class CustomerMasterView {
             }
         });
 
-        tableCustomers.getColumns().addAll(colCode, colName, colMobile, colBills, colBilled, colPaid, colOutstanding, colPoints, colAction);
-
-        root.getChildren().addAll(kpiBar, toolbar, tableCustomers);
-
-        refreshData();
-        return root;
+        table.getColumns().addAll(colCode, colName, colMobile, colBills, colBilled, colPaid, colOutstanding, colPoints, colAction);
+        return table;
     }
 
     private VBox createKpiCard(Label titleLbl, Label valueLbl, String bgHex, String accentHex) {
@@ -345,12 +417,16 @@ public class CustomerMasterView {
         LocalDate[] range = getSelectedDateRange();
         periodStatsMap = financeRepository.getDirectoryFinanceSummary(range[0], range[1]);
 
-        List<Customer> all = customerRepository.findAll();
+        allCustomersCache = customerRepository.findAll();
         double totalOut = 0.0;
+        int outCount = 0;
         double totalBilled = 0.0;
         double totalPaid = 0.0;
-        for (Customer c : all) {
-            totalOut += Math.max(0, c.getOutstanding());
+        for (Customer c : allCustomersCache) {
+            if (c.getOutstanding() > 0.01) {
+                totalOut += c.getOutstanding();
+                outCount++;
+            }
             CustomerPeriodStats s = periodStatsMap.get(c.getId());
             if (s != null) {
                 totalBilled += s.getTotalBilled();
@@ -358,36 +434,51 @@ public class CustomerMasterView {
             }
         }
 
-        lblKpiCustomers.setText(String.valueOf(all.size()));
+        lblKpiCustomers.setText(String.valueOf(allCustomersCache.size()));
+        lblKpiOutCount.setText("OUTSTANDING DUE (" + outCount + ")");
         lblKpiOutstanding.setText(FormatUtils.formatCurrency(totalOut));
+        if (tabOutstanding != null) {
+            tabOutstanding.setText("🔴 Outstanding (" + outCount + ")");
+        }
         String suffix = getPeriodSuffix();
         lblKpiBilledTitle.setText("BILLED " + suffix);
         lblKpiBilled.setText(FormatUtils.formatCurrency(totalBilled));
         lblKpiPaidTitle.setText("PAID / COLLECTED " + suffix);
         lblKpiPaid.setText(FormatUtils.formatCurrency(totalPaid));
 
-        applyFilters(all);
-    }
-
-    private void applyFilters() {
-        applyFilters(customerRepository.findAll());
+        applyFilters(allCustomersCache);
     }
 
     private void applyFilters(List<Customer> source) {
-        String q = txtSearch.getText().toLowerCase().trim();
+        String q = txtSearch != null ? txtSearch.getText().toLowerCase().trim() : "";
         List<Customer> filtered = source.stream()
                 .filter(c -> {
                     if (dueOnly && c.getOutstanding() <= 0.01) return false;
-                    if (q.isEmpty()) return true;
-                    String name = c.getName() != null ? c.getName().toLowerCase() : "";
-                    String mobile = c.getMobile() != null ? c.getMobile().toLowerCase() : "";
-                    String code = c.getCode() != null ? c.getCode().toLowerCase() : "";
-                    return name.contains(q) || mobile.contains(q) || code.contains(q);
+                    return matchesSearch(c, q);
                 })
                 .collect(Collectors.toList());
 
         customerList.setAll(filtered);
         lblCount.setText(filtered.size() + " Customers");
+
+        String oq = txtOutSearch != null ? txtOutSearch.getText().toLowerCase().trim() : "";
+        List<Customer> dueCustomers = source.stream()
+                .filter(c -> c.getOutstanding() > 0.01 && matchesSearch(c, oq))
+                .sorted((a, b) -> Double.compare(b.getOutstanding(), a.getOutstanding()))
+                .collect(Collectors.toList());
+        outstandingList.setAll(dueCustomers);
+        if (lblOutSummary != null) {
+            double dueSum = dueCustomers.stream().mapToDouble(Customer::getOutstanding).sum();
+            lblOutSummary.setText(dueCustomers.size() + " customer(s) with balance due  |  Total: " + FormatUtils.formatCurrency(dueSum));
+        }
+    }
+
+    private static boolean matchesSearch(Customer c, String q) {
+        if (q == null || q.isEmpty()) return true;
+        String name = c.getName() != null ? c.getName().toLowerCase() : "";
+        String mobile = c.getMobile() != null ? c.getMobile().toLowerCase() : "";
+        String code = c.getCode() != null ? c.getCode().toLowerCase() : "";
+        return name.contains(q) || mobile.contains(q) || code.contains(q);
     }
 
     private void showCustomerFormDialog(Customer editCust) {

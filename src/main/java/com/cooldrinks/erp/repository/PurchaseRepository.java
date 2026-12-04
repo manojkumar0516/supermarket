@@ -22,8 +22,9 @@ public class PurchaseRepository {
                 String sqlPur = """
                     INSERT INTO purchases (
                         invoice_no, invoice_date, due_date, supplier_id, subtotal, discount,
-                        cgst, sgst, igst, grand_total, paid_amount, balance_amount, status, created_by
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        cgst, sgst, igst, grand_total, paid_amount, balance_amount, status, created_by,
+                        po_no, po_date, vehicle_no, eway_bill_no, tcs_amount, round_off, notes
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                 """;
                 try (PreparedStatement pstmt = conn.prepareStatement(sqlPur, Statement.RETURN_GENERATED_KEYS)) {
                     pstmt.setString(1, purchase.getInvoiceNo());
@@ -40,6 +41,13 @@ public class PurchaseRepository {
                     pstmt.setDouble(12, purchase.getBalanceAmount());
                     pstmt.setString(13, purchase.getStatus());
                     pstmt.setString(14, purchase.getCreatedBy());
+                    pstmt.setString(15, purchase.getPoNo());
+                    pstmt.setString(16, purchase.getPoDate());
+                    pstmt.setString(17, purchase.getVehicleNo());
+                    pstmt.setString(18, purchase.getEwayBillNo());
+                    pstmt.setDouble(19, purchase.getTcsAmount());
+                    pstmt.setDouble(20, purchase.getRoundOff());
+                    pstmt.setString(21, purchase.getNotes());
                     pstmt.executeUpdate();
 
                     try (ResultSet keys = pstmt.getGeneratedKeys()) {
@@ -53,11 +61,15 @@ public class PurchaseRepository {
                 String sqlItem = """
                     INSERT INTO purchase_items (
                         purchase_id, product_id, hsn, batch_no, expiry_date, qty, unit,
-                        purchase_rate, discount, taxable_amount, gst_percent, total
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        purchase_rate, discount, taxable_amount, gst_percent, total,
+                        mrp, landed_cost, pack_size
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                 """;
                 try (PreparedStatement pstmtItem = conn.prepareStatement(sqlItem)) {
                     for (PurchaseItem item : purchase.getItems()) {
+                        int effectivePack = resolveEffectivePackSize(conn, item.getProductId(), item.getPackSize());
+                        double unitLanded = item.getLandedCost() > 0 ? item.getLandedCost()
+                                : Math.round(item.getPurchaseRate() * (1.0 + item.getGstPercent() / 100.0) * 100.0) / 100.0;
                         pstmtItem.setInt(1, purchase.getId());
                         pstmtItem.setInt(2, item.getProductId());
                         pstmtItem.setString(3, item.getHsn());
@@ -70,17 +82,23 @@ public class PurchaseRepository {
                         pstmtItem.setDouble(10, item.getTaxableAmount());
                         pstmtItem.setDouble(11, item.getGstPercent());
                         pstmtItem.setDouble(12, item.getTotal());
+                        pstmtItem.setDouble(13, item.getMrp());
+                        pstmtItem.setDouble(14, unitLanded);
+                        pstmtItem.setInt(15, effectivePack);
                         pstmtItem.executeUpdate();
 
-                        int pieceQty = calculateStockPieceQty(conn, item.getProductId(), item.getUnit(), item.getQty());
-                        double pieceRate = calculatePiecePurchaseRate(conn, item.getProductId(), item.getUnit(), item.getPurchaseRate());
+                        int pieceQty = calculateStockPieceQty(item.getUnit(), item.getQty(), effectivePack);
+                        double pieceLanded = calculatePiecePurchaseRate(item.getUnit(), unitLanded, effectivePack);
+                        double pieceMrp = calculatePiecePurchaseRate(item.getUnit(), item.getMrp(), effectivePack);
 
-                        // Increase Product Stock & Update Purchase Rate
-                        productRepository.updateStockAndRate(conn, item.getProductId(), pieceQty, pieceRate);
+                        // Increase Product Stock, Update Piece Cost, Pack Size, MRP, HSN & GST%
+                        productRepository.updateStockRateAndPackSize(
+                                conn, item.getProductId(), pieceQty, pieceLanded, effectivePack,
+                                pieceMrp, item.getHsn(), item.getGstPercent());
 
                         // Save or Update Batch
                         if (item.getBatchNo() != null && !item.getBatchNo().trim().isEmpty()) {
-                            saveBatch(conn, item.getProductId(), item.getBatchNo(), item.getExpiryDate(), pieceRate, pieceQty);
+                            saveBatch(conn, item.getProductId(), item.getBatchNo(), item.getExpiryDate(), pieceLanded, pieceQty);
                         }
                     }
                 }
@@ -145,7 +163,8 @@ public class PurchaseRepository {
                 String sqlPur = """
                     UPDATE purchases SET
                         invoice_no = ?, invoice_date = ?, due_date = ?, supplier_id = ?, subtotal = ?, discount = ?,
-                        cgst = ?, sgst = ?, igst = ?, grand_total = ?, paid_amount = ?, balance_amount = ?, status = ?, created_by = ?
+                        cgst = ?, sgst = ?, igst = ?, grand_total = ?, paid_amount = ?, balance_amount = ?, status = ?, created_by = ?,
+                        po_no = ?, po_date = ?, vehicle_no = ?, eway_bill_no = ?, tcs_amount = ?, round_off = ?, notes = ?
                     WHERE id = ?;
                 """;
                 try (PreparedStatement pstmt = conn.prepareStatement(sqlPur)) {
@@ -163,7 +182,14 @@ public class PurchaseRepository {
                     pstmt.setDouble(12, purchase.getBalanceAmount());
                     pstmt.setString(13, purchase.getStatus());
                     pstmt.setString(14, purchase.getCreatedBy());
-                    pstmt.setInt(15, purchase.getId());
+                    pstmt.setString(15, purchase.getPoNo());
+                    pstmt.setString(16, purchase.getPoDate());
+                    pstmt.setString(17, purchase.getVehicleNo());
+                    pstmt.setString(18, purchase.getEwayBillNo());
+                    pstmt.setDouble(19, purchase.getTcsAmount());
+                    pstmt.setDouble(20, purchase.getRoundOff());
+                    pstmt.setString(21, purchase.getNotes());
+                    pstmt.setInt(22, purchase.getId());
                     pstmt.executeUpdate();
                 }
 
@@ -171,11 +197,15 @@ public class PurchaseRepository {
                 String sqlItem = """
                     INSERT INTO purchase_items (
                         purchase_id, product_id, hsn, batch_no, expiry_date, qty, unit,
-                        purchase_rate, discount, taxable_amount, gst_percent, total
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        purchase_rate, discount, taxable_amount, gst_percent, total,
+                        mrp, landed_cost, pack_size
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                 """;
                 try (PreparedStatement pstmtItem = conn.prepareStatement(sqlItem)) {
                     for (PurchaseItem item : purchase.getItems()) {
+                        int effectivePack = resolveEffectivePackSize(conn, item.getProductId(), item.getPackSize());
+                        double unitLanded = item.getLandedCost() > 0 ? item.getLandedCost()
+                                : Math.round(item.getPurchaseRate() * (1.0 + item.getGstPercent() / 100.0) * 100.0) / 100.0;
                         pstmtItem.setInt(1, purchase.getId());
                         pstmtItem.setInt(2, item.getProductId());
                         pstmtItem.setString(3, item.getHsn());
@@ -188,17 +218,23 @@ public class PurchaseRepository {
                         pstmtItem.setDouble(10, item.getTaxableAmount());
                         pstmtItem.setDouble(11, item.getGstPercent());
                         pstmtItem.setDouble(12, item.getTotal());
+                        pstmtItem.setDouble(13, item.getMrp());
+                        pstmtItem.setDouble(14, unitLanded);
+                        pstmtItem.setInt(15, effectivePack);
                         pstmtItem.executeUpdate();
 
-                        int pieceQty = calculateStockPieceQty(conn, item.getProductId(), item.getUnit(), item.getQty());
-                        double pieceRate = calculatePiecePurchaseRate(conn, item.getProductId(), item.getUnit(), item.getPurchaseRate());
+                        int pieceQty = calculateStockPieceQty(item.getUnit(), item.getQty(), effectivePack);
+                        double pieceLanded = calculatePiecePurchaseRate(item.getUnit(), unitLanded, effectivePack);
+                        double pieceMrp = calculatePiecePurchaseRate(item.getUnit(), item.getMrp(), effectivePack);
 
-                        // Increase Product Stock & Update Purchase Rate
-                        productRepository.updateStockAndRate(conn, item.getProductId(), pieceQty, pieceRate);
+                        // Increase Product Stock, Update Piece Cost, Pack Size, MRP, HSN & GST%
+                        productRepository.updateStockRateAndPackSize(
+                                conn, item.getProductId(), pieceQty, pieceLanded, effectivePack,
+                                pieceMrp, item.getHsn(), item.getGstPercent());
 
                         // Save or Update Batch
                         if (item.getBatchNo() != null && !item.getBatchNo().trim().isEmpty()) {
-                            saveBatch(conn, item.getProductId(), item.getBatchNo(), item.getExpiryDate(), pieceRate, pieceQty);
+                            saveBatch(conn, item.getProductId(), item.getBatchNo(), item.getExpiryDate(), pieceLanded, pieceQty);
                         }
                     }
                 }
@@ -348,9 +384,13 @@ public class PurchaseRepository {
     private List<PurchaseItem> findPurchaseItemsInConn(Connection conn, int purchaseId) throws SQLException {
         List<PurchaseItem> list = new ArrayList<>();
         String sql = """
-            SELECT pi.*, p.name as product_name, p.code as product_code
+            SELECT pi.*, p.name as product_name, p.code as product_code,
+                   COALESCE(NULLIF(pi.pack_size, 0), p.pack_size, 1) as eff_pack_size,
+                   p.mrp as product_mrp,
+                   COALESCE(c.name, 'Uncategorized') as category_name
             FROM purchase_items pi
             LEFT JOIN products p ON pi.product_id = p.id
+            LEFT JOIN categories c ON p.category_id = c.id
             WHERE pi.purchase_id = ?
             ORDER BY pi.id ASC;
         """;
@@ -364,6 +404,8 @@ public class PurchaseRepository {
                     item.setProductId(rs.getInt("product_id"));
                     item.setProductName(rs.getString("product_name"));
                     item.setProductCode(rs.getString("product_code"));
+                    item.setPackSize(rs.getInt("eff_pack_size"));
+                    item.setCategoryName(rs.getString("category_name"));
                     item.setHsn(rs.getString("hsn"));
                     item.setBatchNo(rs.getString("batch_no"));
                     item.setExpiryDate(rs.getString("expiry_date"));
@@ -374,6 +416,14 @@ public class PurchaseRepository {
                     item.setTaxableAmount(rs.getDouble("taxable_amount"));
                     item.setGstPercent(rs.getDouble("gst_percent"));
                     item.setTotal(rs.getDouble("total"));
+                    try {
+                        double mrpVal = rs.getDouble("mrp");
+                        item.setMrp(mrpVal > 0 ? mrpVal : rs.getDouble("product_mrp"));
+                    } catch (SQLException ignored) {}
+                    try {
+                        double landed = rs.getDouble("landed_cost");
+                        item.setLandedCost(landed > 0 ? landed : Math.round(item.getPurchaseRate() * (1.0 + item.getGstPercent() / 100.0) * 100.0) / 100.0);
+                    } catch (SQLException ignored) {}
                     list.add(item);
                 }
             }
@@ -447,39 +497,138 @@ public class PurchaseRepository {
         p.setStatus(rs.getString("status"));
         p.setCreatedBy(rs.getString("created_by"));
         p.setCreatedAt(rs.getString("created_at"));
+        try {
+            p.setPoNo(rs.getString("po_no"));
+            p.setPoDate(rs.getString("po_date"));
+            p.setVehicleNo(rs.getString("vehicle_no"));
+            p.setEwayBillNo(rs.getString("eway_bill_no"));
+            p.setTcsAmount(rs.getDouble("tcs_amount"));
+            p.setRoundOff(rs.getDouble("round_off"));
+            p.setNotes(rs.getString("notes"));
+        } catch (SQLException ignored) {}
         return p;
     }
 
-    private int calculateStockPieceQty(Connection conn, int productId, String unit, int qty) throws SQLException {
-        if (unit != null && unit.toUpperCase().contains("BOX")) {
-            String sql = "SELECT pack_size FROM products WHERE id = ?;";
-            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-                pstmt.setInt(1, productId);
-                try (ResultSet rs = pstmt.executeQuery()) {
-                    if (rs.next()) {
-                        int pack = rs.getInt("pack_size");
-                        return qty * (pack > 0 ? pack : 1);
-                    }
+    private int resolveEffectivePackSize(Connection conn, int productId, int itemPackSize) throws SQLException {
+        if (itemPackSize > 0) return itemPackSize;
+        String sql = "SELECT pack_size FROM products WHERE id = ?;";
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, productId);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    int pack = rs.getInt("pack_size");
+                    return pack > 0 ? pack : 1;
                 }
             }
+        }
+        return 1;
+    }
+
+    private int calculateStockPieceQty(String unit, int qty, int packSize) {
+        if (unit != null && unit.toUpperCase().contains("BOX")) {
+            return qty * Math.max(1, packSize);
         }
         return qty;
     }
 
-    private double calculatePiecePurchaseRate(Connection conn, int productId, String unit, double purchaseRate) throws SQLException {
+    private double calculatePiecePurchaseRate(String unit, double purchaseRate, int packSize) {
         if (unit != null && unit.toUpperCase().contains("BOX")) {
-            String sql = "SELECT pack_size FROM products WHERE id = ?;";
-            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-                pstmt.setInt(1, productId);
-                try (ResultSet rs = pstmt.executeQuery()) {
-                    if (rs.next()) {
-                        int pack = rs.getInt("pack_size");
-                        return purchaseRate / (pack > 0 ? pack : 1);
-                    }
-                }
-            }
+            return purchaseRate / Math.max(1, packSize);
         }
         return purchaseRate;
+    }
+
+    private int calculateStockPieceQty(Connection conn, int productId, String unit, int qty) throws SQLException {
+        if (unit != null && unit.toUpperCase().contains("BOX")) {
+            int pack = resolveEffectivePackSize(conn, productId, 0);
+            return qty * pack;
+        }
+        return qty;
+    }
+
+    public static class CategoryPurchaseSummary {
+        private final String categoryName;
+        private final int invoiceCount;
+        private final int itemCount;
+        private final int boxQty;
+        private final int pieceQty;
+        private final int totalPieces;
+        private final double taxableAmount;
+        private final double totalAmount;
+
+        public CategoryPurchaseSummary(String categoryName, int invoiceCount, int itemCount,
+                                       int boxQty, int pieceQty, int totalPieces,
+                                       double taxableAmount, double totalAmount) {
+            this.categoryName = categoryName;
+            this.invoiceCount = invoiceCount;
+            this.itemCount = itemCount;
+            this.boxQty = boxQty;
+            this.pieceQty = pieceQty;
+            this.totalPieces = totalPieces;
+            this.taxableAmount = taxableAmount;
+            this.totalAmount = totalAmount;
+        }
+
+        public String getCategoryName() { return categoryName; }
+        public int getInvoiceCount() { return invoiceCount; }
+        public int getItemCount() { return itemCount; }
+        public int getBoxQty() { return boxQty; }
+        public int getPieceQty() { return pieceQty; }
+        public int getTotalPieces() { return totalPieces; }
+        public double getTaxableAmount() { return taxableAmount; }
+        public double getTotalAmount() { return totalAmount; }
+    }
+
+    public List<CategoryPurchaseSummary> findCategoryWisePurchaseSummary(String fromDate, String toDate) {
+        List<CategoryPurchaseSummary> list = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("""
+            SELECT COALESCE(c.name, 'Uncategorized') AS category_name,
+                   COUNT(DISTINCT pu.id) AS invoice_count,
+                   COUNT(pi.id) AS item_count,
+                   SUM(CASE WHEN UPPER(COALESCE(pi.unit, '')) LIKE '%BOX%' THEN pi.qty ELSE 0 END) AS box_qty,
+                   SUM(CASE WHEN UPPER(COALESCE(pi.unit, '')) LIKE '%BOX%' THEN 0 ELSE pi.qty END) AS piece_qty,
+                   SUM(CASE WHEN UPPER(COALESCE(pi.unit, '')) LIKE '%BOX%'
+                            THEN pi.qty * (CASE WHEN COALESCE(p.pack_size, 1) > 0 THEN COALESCE(p.pack_size, 1) ELSE 1 END)
+                            ELSE pi.qty END) AS total_pieces,
+                   COALESCE(SUM(pi.taxable_amount), 0) AS taxable_sum,
+                   COALESCE(SUM(CASE WHEN pi.total > pi.taxable_amount THEN pi.total
+                                     ELSE pi.taxable_amount * (1.0 + COALESCE(pi.gst_percent, 0) / 100.0) END), 0) AS total_sum
+            FROM purchase_items pi
+            JOIN purchases pu ON pi.purchase_id = pu.id
+            LEFT JOIN products p ON pi.product_id = p.id
+            LEFT JOIN categories c ON p.category_id = c.id
+            WHERE (pu.status IS NULL OR pu.status != 'CANCELLED')
+        """);
+        boolean hasRange = fromDate != null && !fromDate.isBlank() && toDate != null && !toDate.isBlank();
+        if (hasRange) {
+            sql.append(" AND pu.invoice_date BETWEEN ? AND ?");
+        }
+        sql.append(" GROUP BY COALESCE(c.name, 'Uncategorized') ORDER BY total_sum DESC, category_name ASC;");
+
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql.toString())) {
+            if (hasRange) {
+                pstmt.setString(1, fromDate);
+                pstmt.setString(2, toDate);
+            }
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new CategoryPurchaseSummary(
+                            rs.getString("category_name"),
+                            rs.getInt("invoice_count"),
+                            rs.getInt("item_count"),
+                            rs.getInt("box_qty"),
+                            rs.getInt("piece_qty"),
+                            rs.getInt("total_pieces"),
+                            rs.getDouble("taxable_sum"),
+                            rs.getDouble("total_sum")
+                    ));
+                }
+            }
+        } catch (SQLException e) {
+            logger.error("Error computing category-wise purchase summary", e);
+        }
+        return list;
     }
 }
 

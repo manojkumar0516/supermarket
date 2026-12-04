@@ -2,27 +2,27 @@ package com.cooldrinks.erp.service;
 
 import com.cooldrinks.erp.database.DatabaseManager;
 import com.cooldrinks.erp.model.Sale;
+import com.cooldrinks.erp.model.SaleItem;
+import com.cooldrinks.erp.utils.MobileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.sql.*;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 /**
- * Customer loyalty points.
+ * Customer loyalty points (Category-wise points on Rs.100+ bills).
  *
- * Rules (configurable in Settings, stored in company_settings):
- *  - Earn 1 point for every {@code spendPerPoint} rupees actually paid (default Rs.100).
- *  - Each point is worth {@code pointValue} rupees when redeemed (default Rs.1).
- *  - A customer needs at least {@code minRedeem} points before redeeming (default 100).
- *  - Walk-in customers (no mobile number) never earn or redeem.
- *
- * Redeemed points act like a payment (a voucher) against the bill, so GST on the
- * bill is unchanged. Every change is written to loyalty_transactions, and the
- * customer's balance is kept in customers.loyalty_points. All bill-related calls
- * take the caller's Connection so they commit or roll back together with the bill.
+ * Rules (configurable in Manage Categories & Settings):
+ *  - Each category has configured points (default 1 point if unset).
+ *  - When a customer's bill reaches at least {@code spendPerPoint} (default Rs.100),
+ *    each distinct non-wholesale category in the bill awards its configured points once,
+ *    summed across all categories on the bill.
+ *  - Bills below Rs.100 earn 0 points.
+ *  - Only customers with a valid 10-digit mobile number earn, accumulate, and redeem points.
+ *  - Every earn/redeem/reversal is recorded in {@code loyalty_transactions} and added to
+ *    {@code customers.loyalty_points}.
  */
 public class LoyaltyService {
     private static final Logger logger = LoggerFactory.getLogger(LoyaltyService.class);
@@ -34,12 +34,35 @@ public class LoyaltyService {
 
     public static class Rules {
         public boolean enabled = true;
-        public double spendPerPoint = 100.0;
+        public double spendPerPoint = 100.0; // Minimum bill amount (default Rs.100) to earn category points
         public double pointValue = 1.0;
         public int minRedeem = 100;
     }
 
     public record Txn(String date, String type, int points, int balanceAfter, String invoiceNo, String remarks, String createdBy) {}
+
+    public record CategoryPoint(int categoryId, String categoryName, int points) {}
+
+    public record BillPointsBreakdown(
+            List<CategoryPoint> categories,
+            int potentialPoints,
+            int awardedPoints,
+            boolean thresholdMet,
+            double minBillAmount
+    ) {
+        public String formatCategories() {
+            if (categories == null || categories.isEmpty()) return "";
+            StringBuilder sb = new StringBuilder();
+            for (CategoryPoint cp : categories) {
+                if (cp.points() <= 0) continue;
+                if (sb.length() > 0) sb.append(", ");
+                sb.append(cp.categoryName()).append(" +").append(cp.points());
+            }
+            return sb.toString();
+        }
+    }
+
+    private record ProductCategoryInfo(int categoryId, String categoryName, Integer configuredPoints) {}
 
     // ------------------------------------------------------------------ rules
 
@@ -66,61 +89,114 @@ public class LoyaltyService {
         return r;
     }
 
-    /** Points earned for an amount actually paid (whole points only), at the general rate. */
     public static int pointsEarnedFor(double amountPaid, Rules r) {
-        if (!r.enabled || amountPaid <= 0) return 0;
-        return (int) Math.floor((amountPaid + 0.0001) / r.spendPerPoint);
+        if (!r.enabled || amountPaid + 0.001 < r.spendPerPoint) return 0;
+        return 1;
     }
 
-    /** General rate as "points per Rs.100" (used for items whose category has no rate of its own). */
     public static double defaultPer100(Rules r) {
-        return 100.0 / r.spendPerPoint;
+        return 1.0;
     }
 
-    /** Points per Rs.100 for every product: its category's rate, or the general rate. */
-    public static java.util.Map<Integer, Double> productRates(Connection conn, Rules r) throws SQLException {
-        java.util.Map<Integer, Double> map = new java.util.HashMap<>();
-        double def = defaultPer100(r);
+    /** Points configured per product (from its category, or 1 if unset). */
+    public static Map<Integer, Double> productRates(Connection conn, Rules r) throws SQLException {
+        Map<Integer, Double> map = new HashMap<>();
         String sql = "SELECT p.id, c.points_per_100 FROM products p LEFT JOIN categories c ON p.category_id = c.id;";
         try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
             while (rs.next()) {
                 double rate = rs.getDouble(2);
-                boolean noRate = rs.wasNull(); // must be read straight after getDouble
-                map.put(rs.getInt(1), noRate ? def : Math.max(0, rate));
+                boolean noRate = rs.wasNull();
+                map.put(rs.getInt(1), noRate ? 1.0 : Math.max(0, rate));
+            }
+        }
+        return map;
+    }
+
+    private static Map<Integer, ProductCategoryInfo> loadProductCategories(Connection conn) throws SQLException {
+        Map<Integer, ProductCategoryInfo> map = new HashMap<>();
+        String sql = """
+            SELECT p.id, COALESCE(p.category_id, 0) AS cid, COALESCE(c.name, 'General') AS cname, c.points_per_100
+            FROM products p
+            LEFT JOIN categories c ON p.category_id = c.id;
+        """;
+        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            while (rs.next()) {
+                double raw = rs.getDouble(4);
+                Integer pts = rs.wasNull() ? null : (int) Math.round(Math.max(0.0, raw));
+                map.put(rs.getInt(1), new ProductCategoryInfo(rs.getInt(2), rs.getString(3), pts));
             }
         }
         return map;
     }
 
     /**
-     * Points for a bill, category by category: each line earns (line amount x its category rate / 100).
-     * When part of the bill is paid with points, only the part paid with money earns
-     * (every line is reduced in the same proportion).
+     * Computes category-wise loyalty points for a bill:
+     * Each distinct non-wholesale category present in the bill contributes its configured points once;
+     * points are awarded only when the bill total reaches at least {@code r.spendPerPoint} (default Rs.100)
+     * and some cash/UPI/card amount (> 0) is part of the bill.
      */
-    public static int pointsForItems(List<com.cooldrinks.erp.model.SaleItem> items, double moneyPaid, double grandTotal,
-                                     java.util.Map<Integer, Double> rates, Rules r) {
-        if (!r.enabled || items == null || items.isEmpty() || moneyPaid <= 0 || grandTotal <= 0) return 0;
-        double def = defaultPer100(r);
-        double raw = 0;
-        for (com.cooldrinks.erp.model.SaleItem it : items) {
-            if ("WS".equalsIgnoreCase(it.getUnit())) continue; // wholesale-price lines do not earn points
-            double rate = rates.getOrDefault(it.getProductId(), def);
-            raw += it.getTotal() * rate / 100.0;
+    public static BillPointsBreakdown breakdownForItems(Connection conn, List<SaleItem> items,
+                                                        double moneyPaid, double grandTotal, Rules r) throws SQLException {
+        double minBill = r.spendPerPoint > 0 ? r.spendPerPoint : 100.0;
+        if (!r.enabled || items == null || items.isEmpty()) {
+            return new BillPointsBreakdown(List.of(), 0, 0, false, minBill);
         }
-        double share = Math.min(1.0, moneyPaid / grandTotal);
-        return (int) Math.floor(raw * share + 0.0001);
+
+        Map<Integer, ProductCategoryInfo> prodCats = loadProductCategories(conn);
+        Map<String, CategoryPoint> distinctCategories = new LinkedHashMap<>();
+
+        for (SaleItem it : items) {
+            if ("WS".equalsIgnoreCase(it.getUnit()) || it.getTotal() <= 0) continue;
+            ProductCategoryInfo info = prodCats.get(it.getProductId());
+            int cid = info != null ? info.categoryId() : 0;
+            String cname = info != null && info.categoryName() != null && !info.categoryName().isBlank()
+                    ? info.categoryName().trim() : "General";
+            int pts = (info != null && info.configuredPoints() != null) ? info.configuredPoints() : 1;
+
+            String key = cid > 0 ? "id:" + cid : "name:" + cname.toLowerCase();
+            distinctCategories.putIfAbsent(key, new CategoryPoint(cid, cname, pts));
+        }
+
+        List<CategoryPoint> list = new ArrayList<>(distinctCategories.values());
+        int potential = list.stream().mapToInt(CategoryPoint::points).sum();
+        boolean thresholdMet = (grandTotal + 0.001 >= minBill) && (moneyPaid > 0.001) && potential > 0;
+        int awarded = thresholdMet ? potential : 0;
+        return new BillPointsBreakdown(list, potential, awarded, thresholdMet, minBill);
     }
 
-    /** Same as {@link #pointsForItems} but opens its own connection (for screens showing a preview). */
-    public static int previewPoints(List<com.cooldrinks.erp.model.SaleItem> items, double moneyPaid, double grandTotal) {
-        Rules r = loadRules();
-        if (!r.enabled) return 0;
+    public static int pointsForItems(List<SaleItem> items, double moneyPaid, double grandTotal,
+                                     Map<Integer, Double> rates, Rules r) {
+        if (!r.enabled || items == null || items.isEmpty()) return 0;
         try (Connection conn = DatabaseManager.getConnection()) {
-            return pointsForItems(items, moneyPaid, grandTotal, productRates(conn, r), r);
+            return breakdownForItems(conn, items, moneyPaid, grandTotal, r).awardedPoints();
         } catch (SQLException e) {
-            logger.error("Error working out points preview", e);
-            return pointsEarnedFor(moneyPaid, r);
+            logger.error("Error computing category points", e);
+            return 0;
         }
+    }
+
+    public static BillPointsBreakdown previewBreakdown(List<SaleItem> items, double moneyPaid, double grandTotal) {
+        Rules r = loadRules();
+        if (!r.enabled) {
+            return new BillPointsBreakdown(List.of(), 0, 0, false, r.spendPerPoint);
+        }
+        try (Connection conn = DatabaseManager.getConnection()) {
+            return breakdownForItems(conn, items, moneyPaid, grandTotal, r);
+        } catch (SQLException e) {
+            logger.error("Error previewing category points breakdown", e);
+            return new BillPointsBreakdown(List.of(), 0, 0, false, r.spendPerPoint);
+        }
+    }
+
+    public static BillPointsBreakdown breakdownForSale(Sale sale) {
+        if (sale == null) return new BillPointsBreakdown(List.of(), 0, 0, false, 100.0);
+        double moneyPaid = Math.max(0.0, sale.getGrandTotal() - sale.getPointsValue());
+        return previewBreakdown(sale.getItems(), moneyPaid, sale.getGrandTotal());
+    }
+
+    /** Same as {@link #breakdownForItems} for quick callers needing just the total awarded integer. */
+    public static int previewPoints(List<SaleItem> items, double moneyPaid, double grandTotal) {
+        return previewBreakdown(items, moneyPaid, grandTotal).awardedPoints();
     }
 
     /** Most points that can be used on a bill: limited by balance and by the bill total. 0 if below the minimum. */
@@ -132,7 +208,7 @@ public class LoyaltyService {
 
     // --------------------------------------------------------------- balances
 
-    /** Walk-in / counter customer never earns points. */
+    /** Walk-in / counter customers without a 10-digit mobile never earn or carry points. */
     public static boolean isEligible(Connection conn, int customerId) throws SQLException {
         String sql = "SELECT code, name, mobile FROM customers WHERE id = ?;";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -141,8 +217,8 @@ public class LoyaltyService {
                 if (!rs.next()) return false;
                 String code = rs.getString(1), name = rs.getString(2), mobile = rs.getString(3);
                 if ("WALK-IN".equalsIgnoreCase(code) || "Walk-in Customer".equalsIgnoreCase(name)) return false;
-                // 9999999999 was used by older versions as a placeholder for "no mobile"
-                return mobile != null && !mobile.isBlank() && !"9999999999".equals(mobile.trim());
+                String clean = MobileUtils.clean(mobile);
+                return clean.length() == 10 && !"9999999999".equals(clean);
             }
         }
     }
@@ -165,10 +241,36 @@ public class LoyaltyService {
         }
     }
 
+    /** Previous points balance right before the given sale's redeem/earn transactions were applied. */
+    public static int previousBalanceForSale(int customerId, int saleId, int pointsEarned, int pointsRedeemed) {
+        if (customerId <= 0) return 0;
+        if (saleId > 0) {
+            String sql = """
+                SELECT points, balance_after FROM loyalty_transactions
+                WHERE customer_id = ? AND sale_id = ? AND txn_type != 'REVERSAL'
+                ORDER BY id ASC LIMIT 1;
+            """;
+            try (Connection conn = DatabaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, customerId);
+                ps.setInt(2, saleId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        return Math.max(0, rs.getInt("balance_after") - rs.getInt("points"));
+                    }
+                }
+            } catch (SQLException e) {
+                logger.debug("Fallback calculating previous balance for sale {}", saleId, e);
+            }
+        }
+        int current = getBalance(customerId);
+        return Math.max(0, current - pointsEarned + pointsRedeemed);
+    }
+
     // ------------------------------------------------------------ bill hooks
 
     /**
-     * Applies a saved bill: redeems the requested points (validated) and adds earned points.
+     * Applies a saved bill: redeems the requested points (validated) and adds earned category points.
      * Fills sale.pointsEarned / pointsBalance and stores the points columns on the sales row.
      */
     public static void applySale(Connection conn, Sale sale) throws SQLException {
@@ -179,7 +281,7 @@ public class LoyaltyService {
 
         if (redeem > 0) {
             if (!r.enabled) throw new SQLException("Loyalty points are switched off in Settings.");
-            if (!eligible) throw new SQLException("Points can only be used by a customer with a mobile number.");
+            if (!eligible) throw new SQLException("Points can only be used by a customer with a 10-digit mobile number.");
             int balance = getBalance(conn, sale.getCustomerId());
             if (redeem > balance) throw new SQLException("Customer has only " + balance + " points (tried to use " + redeem + ").");
             if (redeem < r.minRedeem) throw new SQLException("Minimum " + r.minRedeem + " points needed to redeem.");
@@ -189,13 +291,13 @@ public class LoyaltyService {
                     "Used on bill (Rs." + String.format("%.2f", redeemValue) + " off)", sale.getCreatedBy());
         }
 
-        // Lines sold at the wholesale (B2B) price already have a lower price, so they do not earn points.
-        int earned = eligible
-                ? pointsForItems(sale.getItems(), sale.getGrandTotal() - redeemValue, sale.getGrandTotal(), productRates(conn, r), r)
-                : 0;
+        BillPointsBreakdown bd = breakdownForItems(conn, sale.getItems(), sale.getGrandTotal() - redeemValue, sale.getGrandTotal(), r);
+        int earned = eligible ? bd.awardedPoints() : 0;
         if (earned > 0) {
+            String catDetail = bd.formatCategories();
+            String remark = catDetail.isEmpty() ? "Earned on bill" : "Earned (" + catDetail + ")";
             addTxn(conn, sale.getCustomerId(), sale.getId(), sale.getInvoiceNo(), EARN, earned,
-                    "Earned on bill", sale.getCreatedBy());
+                    remark, sale.getCreatedBy());
         }
 
         try (PreparedStatement ps = conn.prepareStatement(

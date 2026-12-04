@@ -30,8 +30,16 @@ public class LoginView {
             -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.15), 15, 0, 0, 5);
         """);
 
-        Label brandIcon = new Label("🛒");
-        brandIcon.setStyle("-fx-font-size: 38px;");
+        javafx.scene.Node brandIcon;
+        javafx.scene.image.ImageView logoView = com.cooldrinks.erp.config.AppConfig.createLogoView(
+                new com.cooldrinks.erp.repository.SettingsRepository().getCompanySettings().getLogoPath(), 150, 125);
+        if (logoView != null) {
+            brandIcon = logoView;
+        } else {
+            Label fallbackIcon = new Label("🛒");
+            fallbackIcon.setStyle("-fx-font-size: 38px;");
+            brandIcon = fallbackIcon;
+        }
 
         Label titleLabel = new Label("ANNACHI SUPERMARKET");
         titleLabel.setWrapText(true);

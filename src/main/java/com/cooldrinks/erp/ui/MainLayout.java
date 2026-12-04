@@ -69,16 +69,20 @@ public class MainLayout {
         side.getStyleClass().add("sidebar");
 
         // Header branding
+        javafx.scene.image.ImageView sideLogo = com.cooldrinks.erp.config.AppConfig.createLogoView(null, 28, 28);
+
         Label brandTitle = new Label("ANNACHI SUPERMARKET");
         brandTitle.getStyleClass().add("sidebar-brand-title");
-        brandTitle.setStyle("-fx-font-size: 12px;");
+        brandTitle.setStyle("-fx-font-size: 11px;");
         brandTitle.setMinWidth(Region.USE_PREF_SIZE);
 
         Label brandBadge = new Label("POS");
         brandBadge.getStyleClass().add("sidebar-brand-badge");
         brandBadge.setMinWidth(Region.USE_PREF_SIZE);
 
-        HBox brandRow = new HBox(5, brandTitle, brandBadge);
+        HBox brandRow = new HBox(5);
+        if (sideLogo != null) brandRow.getChildren().add(sideLogo);
+        brandRow.getChildren().addAll(brandTitle, brandBadge);
         brandRow.setAlignment(Pos.CENTER_LEFT);
 
         HBox brandBox = new HBox(brandRow);

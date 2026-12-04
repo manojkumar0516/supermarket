@@ -123,6 +123,10 @@ public class CategoryRepository {
     }
 
     public int getOrCreateCategory(String categoryName) {
+        return getOrCreateCategory(categoryName, null);
+    }
+
+    public int getOrCreateCategory(String categoryName, Double pointsPer100) {
         if (categoryName == null || categoryName.trim().isEmpty()) {
             categoryName = "General";
         }
@@ -140,11 +144,12 @@ public class CategoryRepository {
             logger.error("Error querying category by name: {}", name, e);
         }
 
-        // Insert new category
-        String insertSql = "INSERT INTO categories (name, active) VALUES (?, 1);";
+        // Insert new category with optional category points
+        String insertSql = "INSERT INTO categories (name, points_per_100, active) VALUES (?, ?, 1);";
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
             pstmt.setString(1, name);
+            if (pointsPer100 == null) pstmt.setNull(2, Types.REAL); else pstmt.setDouble(2, pointsPer100);
             int rows = pstmt.executeUpdate();
             if (rows > 0) {
                 try (ResultSet keys = pstmt.getGeneratedKeys()) {
@@ -160,8 +165,12 @@ public class CategoryRepository {
     }
 
     public boolean save(String categoryName) {
+        return save(categoryName, null);
+    }
+
+    public boolean save(String categoryName, Double pointsPer100) {
         if (categoryName == null || categoryName.trim().isEmpty()) return false;
-        int id = getOrCreateCategory(categoryName);
+        int id = getOrCreateCategory(categoryName, pointsPer100);
         return id > 0;
     }
 

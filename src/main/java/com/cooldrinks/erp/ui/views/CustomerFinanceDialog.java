@@ -10,6 +10,7 @@ import com.cooldrinks.erp.repository.CustomerFinanceRepository.PeriodBreakdownRo
 import com.cooldrinks.erp.repository.CustomerFinanceRepository.PeriodType;
 import com.cooldrinks.erp.repository.CustomerRepository;
 import com.cooldrinks.erp.service.AuthenticationService;
+import com.cooldrinks.erp.service.LoyaltyService;
 import com.cooldrinks.erp.utils.AlertUtils;
 import com.cooldrinks.erp.utils.ExcelExporter;
 import com.cooldrinks.erp.utils.FormatUtils;
@@ -56,6 +57,7 @@ public class CustomerFinanceDialog {
     private final ObservableList<Sale> salesRows = FXCollections.observableArrayList();
     private final ObservableList<LedgerEntry> ledgerRows = FXCollections.observableArrayList();
     private final ObservableList<Receipt> receiptRows = FXCollections.observableArrayList();
+    private final ObservableList<LoyaltyService.Txn> pointsRows = FXCollections.observableArrayList();
 
     private PeriodType selectedPeriodType = PeriodType.DAY;
     private String selectedBillsFilter = "ALL";
@@ -107,11 +109,24 @@ public class CustomerFinanceDialog {
         btnAddDue.setStyle("-fx-background-color: #FEF3C7; -fx-text-fill: #92400E; -fx-border-color: #FCD34D; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-weight: 700; -fx-cursor: hand;");
         btnAddDue.setOnAction(e -> showAdjustmentDialog(stage));
 
+        Button btnManagePts = new Button("⭐ Points");
+        btnManagePts.setStyle("-fx-background-color: #FFFBEB; -fx-text-fill: #92400E; -fx-border-color: #FDE68A; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-weight: 700; -fx-cursor: hand;");
+        btnManagePts.setOnAction(e -> {
+            if ("WALK-IN".equalsIgnoreCase(customer.getCode())) {
+                AlertUtils.showWarning("No Points", "Walk-in customers do not collect points.");
+                return;
+            }
+            CustomerPointsDialog.show(customer, () -> {
+                reloadAll();
+                if (onChanged != null) onChanged.run();
+            });
+        });
+
         Button btnExport = new Button("Export Ledger");
         btnExport.getStyleClass().add("btn-subtle");
         btnExport.setOnAction(e -> exportCustomerLedger(stage));
 
-        headerCard.getChildren().addAll(titleBox, spacer, btnReceivePay, btnAddDue, btnExport);
+        headerCard.getChildren().addAll(titleBox, spacer, btnReceivePay, btnAddDue, btnManagePts, btnExport);
 
         // 2. KPI Summary Cards
         lblBilledVal = new Label("₹ 0.00");
@@ -135,8 +150,9 @@ public class CustomerFinanceDialog {
         Tab tabBills = new Tab("🧾 Bills History", buildBillsHistoryTab());
         Tab tabLedger = new Tab("📒 Outstanding Ledger", buildLedgerTab());
         Tab tabReceipts = new Tab("💵 Payment Receipts", buildReceiptsTab());
+        Tab tabPoints = new Tab("⭐ Loyalty Points", buildPointsTab());
 
-        tabs.getTabs().addAll(tabBreakdown, tabBills, tabLedger, tabReceipts);
+        tabs.getTabs().addAll(tabBreakdown, tabBills, tabLedger, tabReceipts, tabPoints);
 
         // Footer
         HBox footer = new HBox();
@@ -457,6 +473,83 @@ public class CustomerFinanceDialog {
         reloadSales();
         ledgerRows.setAll(accountsRepository.getCustomerLedger(customer.getId()));
         receiptRows.setAll(financeRepo.getCustomerReceipts(customer.getId()));
+        pointsRows.setAll(LoyaltyService.history(customer.getId()));
+    }
+
+    private VBox buildPointsTab() {
+        VBox box = new VBox(10);
+        box.setPadding(new Insets(12));
+        box.setStyle("-fx-background-color: #FFFFFF;");
+
+        TableView<LoyaltyService.Txn> table = new TableView<>(pointsRows);
+        table.setPlaceholder(new Label("No loyalty points earned or redeemed yet."));
+        VBox.setVgrow(table, Priority.ALWAYS);
+
+        TableColumn<LoyaltyService.Txn, String> cDate = new TableColumn<>("Date");
+        cDate.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatDate(c.getValue().date())));
+        cDate.setPrefWidth(100);
+
+        TableColumn<LoyaltyService.Txn, String> cType = new TableColumn<>("Type");
+        cType.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().type()));
+        cType.setPrefWidth(85);
+
+        TableColumn<LoyaltyService.Txn, String> cPts = new TableColumn<>("Points");
+        cPts.setCellValueFactory(c -> new SimpleStringProperty((c.getValue().points() > 0 ? "+" : "") + c.getValue().points()));
+        cPts.setPrefWidth(80);
+        cPts.setStyle("-fx-alignment: CENTER; -fx-font-weight: 700;");
+
+        TableColumn<LoyaltyService.Txn, String> cBal = new TableColumn<>("Total Balance");
+        cBal.setCellValueFactory(c -> new SimpleStringProperty(String.valueOf(c.getValue().balanceAfter())));
+        cBal.setPrefWidth(100);
+        cBal.setStyle("-fx-alignment: CENTER; -fx-font-weight: 800; -fx-text-fill: #92400E;");
+
+        TableColumn<LoyaltyService.Txn, String> cBill = new TableColumn<>("Bill No");
+        cBill.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().invoiceNo() != null ? c.getValue().invoiceNo() : "-"));
+        cBill.setPrefWidth(140);
+
+        TableColumn<LoyaltyService.Txn, String> cDet = new TableColumn<>("Category Breakdown / Details");
+        cDet.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().remarks() != null ? c.getValue().remarks() : ""));
+        cDet.setPrefWidth(340);
+
+        table.getColumns().addAll(cDate, cType, cPts, cBal, cBill, cDet);
+        box.getChildren().add(table);
+
+        if (AuthenticationService.isAdmin() && !"WALK-IN".equalsIgnoreCase(customer.getCode())) {
+            TextField txtPts = new TextField();
+            txtPts.setPromptText("Points (e.g. 5 or -5)");
+            txtPts.setPrefWidth(145);
+
+            TextField txtReason = new TextField();
+            txtReason.setPromptText("Reason (e.g. Bonus, correction)");
+            HBox.setHgrow(txtReason, Priority.ALWAYS);
+
+            Button btnApply = new Button("Add / Adjust Points");
+            btnApply.getStyleClass().add("btn-primary");
+            btnApply.setOnAction(e -> {
+                int pts;
+                try {
+                    pts = Integer.parseInt(txtPts.getText().trim());
+                } catch (Exception ex) {
+                    AlertUtils.showWarning("Invalid Points", "Enter a whole number, e.g. 10 to add or -5 to remove.");
+                    return;
+                }
+                String reason = txtReason.getText().trim().isEmpty() ? "Manual adjustment" : txtReason.getText().trim();
+                String user = AuthenticationService.getCurrentUser() != null ? AuthenticationService.getCurrentUser().getUsername() : "admin";
+                if (LoyaltyService.adjust(customer.getId(), pts, reason, user)) {
+                    txtPts.clear();
+                    txtReason.clear();
+                    reloadAll();
+                    if (onChanged != null) onChanged.run();
+                } else {
+                    AlertUtils.showError("Not Saved", "Could not update points (balance cannot go below zero).");
+                }
+            });
+
+            HBox adjRow = new HBox(8, new Label("Adjust:"), txtPts, txtReason, btnApply);
+            adjRow.setAlignment(Pos.CENTER_LEFT);
+            box.getChildren().add(adjRow);
+        }
+        return box;
     }
 
     private void reloadBreakdown() {

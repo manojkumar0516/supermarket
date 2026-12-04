@@ -22,6 +22,13 @@ public class Purchase {
     private String status; // COMPLETED, CREDIT, PARTIAL, CANCELLED
     private String createdBy;
     private String createdAt;
+    private String poNo;
+    private String poDate;
+    private String vehicleNo;
+    private String ewayBillNo;
+    private double tcsAmount;
+    private double roundOff;
+    private String notes;
 
     private List<PurchaseItem> items = new ArrayList<>();
 
@@ -83,4 +90,25 @@ public class Purchase {
 
     public List<PurchaseItem> getItems() { return items; }
     public void setItems(List<PurchaseItem> items) { this.items = items; }
+
+    public String getPoNo() { return poNo; }
+    public void setPoNo(String poNo) { this.poNo = poNo; }
+
+    public String getPoDate() { return poDate; }
+    public void setPoDate(String poDate) { this.poDate = poDate; }
+
+    public String getVehicleNo() { return vehicleNo; }
+    public void setVehicleNo(String vehicleNo) { this.vehicleNo = vehicleNo; }
+
+    public String getEwayBillNo() { return ewayBillNo; }
+    public void setEwayBillNo(String ewayBillNo) { this.ewayBillNo = ewayBillNo; }
+
+    public double getTcsAmount() { return tcsAmount; }
+    public void setTcsAmount(double tcsAmount) { this.tcsAmount = tcsAmount; }
+
+    public double getRoundOff() { return roundOff; }
+    public void setRoundOff(double roundOff) { this.roundOff = roundOff; }
+
+    public String getNotes() { return notes; }
+    public void setNotes(String notes) { this.notes = notes; }
 }
