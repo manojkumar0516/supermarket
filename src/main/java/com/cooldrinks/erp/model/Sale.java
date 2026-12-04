@@ -141,4 +141,15 @@ public class Sale {
     public void setPointsEarned(int pointsEarned) { this.pointsEarned = pointsEarned; }
     public int getPointsBalance() { return pointsBalance; }
     public void setPointsBalance(int pointsBalance) { this.pointsBalance = pointsBalance; }
+
+    /** RETAIL (normal) or WHOLESALE (B2B price) bill. */
+    private String priceType = "RETAIL";
+    public String getPriceType() { return priceType == null ? "RETAIL" : priceType; }
+    public void setPriceType(String priceType) { this.priceType = priceType; }
+    public boolean isWholesale() { return "WHOLESALE".equalsIgnoreCase(priceType); }
+
+    /** Money the customer handed over (can be more than the bill; the rest was given back as change). */
+    private double cashReceived;
+    public double getCashReceived() { return cashReceived; }
+    public void setCashReceived(double cashReceived) { this.cashReceived = cashReceived; }
 }

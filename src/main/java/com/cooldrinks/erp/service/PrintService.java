@@ -536,7 +536,14 @@ public class PrintService {
         return html;
     }
 
+    /** Bill PDF in the shop's bill format (same as the printed bill). Used by Export PDF and WhatsApp. */
     public boolean generateInvoicePdf(Sale sale, File destinationFile) {
+        ensureSaleItemsLoaded(sale);
+        return ReceiptPrinter.savePdf(sale, destinationFile);
+    }
+
+    /** Full-page A4 GST tax invoice PDF (when "A4 Tax Invoice" is chosen). */
+    public boolean generateA4InvoicePdf(Sale sale, File destinationFile) {
         ensureSaleItemsLoaded(sale);
         CompanySettings company = settingsRepository.getCompanySettings();
         Customer customer = null;
@@ -917,54 +924,12 @@ public class PrintService {
         rows.toString());
     }
 
+    /** WhatsApp message: the same bill as text (in the app's language), with the bill PDF attached separately. */
     public String generateWhatsAppMessage(Sale sale) {
         ensureSaleItemsLoaded(sale);
-        CompanySettings company = settingsRepository.getCompanySettings();
-        Customer customer = null;
-        if (sale.getCustomerId() > 0) {
-            customer = customerRepository.findById(sale.getCustomerId()).orElse(null);
-        }
-
-        String compName = company.getCompanyName() != null ? company.getCompanyName() : "ANNACHI SUPERMARKET";
-        String custName = sale.getCustomerName() != null ? sale.getCustomerName() : "Valuable Customer";
-
-        StringBuilder sb = new StringBuilder();
-        sb.append("🧾 *").append(compName.toUpperCase()).append(" - TAX INVOICE*\n");
-        sb.append("-------------------------------------------\n");
-        sb.append("நன்றி! தங்கள் விற்பனை இன்வாய்ஸ் விவரங்கள்:\n");
-        sb.append("📄 *Bill No / பில் எண்:* ").append(sale.getInvoiceNo()).append("\n");
-        sb.append("📅 *Date / தேதி:* ").append(FormatUtils.formatDate(sale.getInvoiceDate())).append("\n");
-        sb.append("👤 *Customer / வாடிக்கையாளர்:* ").append(custName).append("\n\n");
-
-        sb.append("🛒 *Items List / பொருட்கள்:* \n");
-        int i = 1;
-        if (sale.getItems() != null) {
-            for (SaleItem item : sale.getItems()) {
-                sb.append(String.format("%d. %s x %d = ₹%.2f\n",
-                        i++, item.getProductName() != null ? item.getProductName() : "Item",
-                        item.getQty(), item.getTotal()));
-            }
-        }
-        sb.append("-------------------------------------------\n");
-        sb.append(String.format("💵 *Grand Total / மொத்த தொகை:* ₹%.2f\n", sale.getGrandTotal()));
-        sb.append(String.format("✅ *Paid Amount / செலுத்தியது:* ₹%.2f\n", sale.getPaidAmount()));
-        sb.append(String.format("📌 *Balance / நிலுவை தொகை:* ₹%.2f\n", sale.getBalanceAmount()));
-        String waPoints = loyaltyLine(sale);
-        if (waPoints != null) {
-            sb.append("⭐ ").append(waPoints).append("\n");
-        }
-
-        if (sale.getBottlesIssued() > 0 || sale.getBottlesReturned() > 0 || sale.getCratesIssued() > 0 || sale.getCratesReturned() > 0) {
-            sb.append(String.format("🔄 *Empty Bottles/Crates Status:*\nIssued: %d Btl, %d Crate | Returned: %d Btl, %d Crate\n",
-                    sale.getBottlesIssued(), sale.getCratesIssued(), sale.getBottlesReturned(), sale.getCratesReturned()));
-        }
-
-        sb.append("-------------------------------------------\n");
-        sb.append("📄 *PDF Invoice attached below!*\n");
-        sb.append("மிக்க நன்றி! மீண்டும் வருக! 🙏\n");
-        sb.append("Ph: ").append(company.getPhone() != null ? company.getPhone() : "");
-
-        return sb.toString();
+        boolean tamil = com.cooldrinks.erp.i18n.I18n.isTamil();
+        return ReceiptPrinter.textBill(sale, settingsRepository.getCompanySettings(), tamil)
+                + "\n" + (tamil ? "📄 பில் PDF கீழே இணைக்கப்பட்டுள்ளது" : "📄 Bill PDF attached below");
     }
 
     public void sendWhatsApp(Sale sale, String overrideMobile) {

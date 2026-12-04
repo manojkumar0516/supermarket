@@ -66,10 +66,61 @@ public class LoyaltyService {
         return r;
     }
 
-    /** Points earned for an amount actually paid (whole points only). */
+    /** Points earned for an amount actually paid (whole points only), at the general rate. */
     public static int pointsEarnedFor(double amountPaid, Rules r) {
         if (!r.enabled || amountPaid <= 0) return 0;
         return (int) Math.floor((amountPaid + 0.0001) / r.spendPerPoint);
+    }
+
+    /** General rate as "points per Rs.100" (used for items whose category has no rate of its own). */
+    public static double defaultPer100(Rules r) {
+        return 100.0 / r.spendPerPoint;
+    }
+
+    /** Points per Rs.100 for every product: its category's rate, or the general rate. */
+    public static java.util.Map<Integer, Double> productRates(Connection conn, Rules r) throws SQLException {
+        java.util.Map<Integer, Double> map = new java.util.HashMap<>();
+        double def = defaultPer100(r);
+        String sql = "SELECT p.id, c.points_per_100 FROM products p LEFT JOIN categories c ON p.category_id = c.id;";
+        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            while (rs.next()) {
+                double rate = rs.getDouble(2);
+                boolean noRate = rs.wasNull(); // must be read straight after getDouble
+                map.put(rs.getInt(1), noRate ? def : Math.max(0, rate));
+            }
+        }
+        return map;
+    }
+
+    /**
+     * Points for a bill, category by category: each line earns (line amount x its category rate / 100).
+     * When part of the bill is paid with points, only the part paid with money earns
+     * (every line is reduced in the same proportion).
+     */
+    public static int pointsForItems(List<com.cooldrinks.erp.model.SaleItem> items, double moneyPaid, double grandTotal,
+                                     java.util.Map<Integer, Double> rates, Rules r) {
+        if (!r.enabled || items == null || items.isEmpty() || moneyPaid <= 0 || grandTotal <= 0) return 0;
+        double def = defaultPer100(r);
+        double raw = 0;
+        for (com.cooldrinks.erp.model.SaleItem it : items) {
+            if ("WS".equalsIgnoreCase(it.getUnit())) continue; // wholesale-price lines do not earn points
+            double rate = rates.getOrDefault(it.getProductId(), def);
+            raw += it.getTotal() * rate / 100.0;
+        }
+        double share = Math.min(1.0, moneyPaid / grandTotal);
+        return (int) Math.floor(raw * share + 0.0001);
+    }
+
+    /** Same as {@link #pointsForItems} but opens its own connection (for screens showing a preview). */
+    public static int previewPoints(List<com.cooldrinks.erp.model.SaleItem> items, double moneyPaid, double grandTotal) {
+        Rules r = loadRules();
+        if (!r.enabled) return 0;
+        try (Connection conn = DatabaseManager.getConnection()) {
+            return pointsForItems(items, moneyPaid, grandTotal, productRates(conn, r), r);
+        } catch (SQLException e) {
+            logger.error("Error working out points preview", e);
+            return pointsEarnedFor(moneyPaid, r);
+        }
     }
 
     /** Most points that can be used on a bill: limited by balance and by the bill total. 0 if below the minimum. */
@@ -138,7 +189,10 @@ public class LoyaltyService {
                     "Used on bill (Rs." + String.format("%.2f", redeemValue) + " off)", sale.getCreatedBy());
         }
 
-        int earned = eligible ? pointsEarnedFor(sale.getGrandTotal() - redeemValue, r) : 0;
+        // Lines sold at the wholesale (B2B) price already have a lower price, so they do not earn points.
+        int earned = eligible
+                ? pointsForItems(sale.getItems(), sale.getGrandTotal() - redeemValue, sale.getGrandTotal(), productRates(conn, r), r)
+                : 0;
         if (earned > 0) {
             addTxn(conn, sale.getCustomerId(), sale.getId(), sale.getInvoiceNo(), EARN, earned,
                     "Earned on bill", sale.getCreatedBy());

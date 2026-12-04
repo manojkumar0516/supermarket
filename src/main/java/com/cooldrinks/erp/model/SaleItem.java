@@ -75,4 +75,9 @@ public class SaleItem {
     private String productNameTamil;
     public String getProductNameTamil() { return productNameTamil; }
     public void setProductNameTamil(String productNameTamil) { this.productNameTamil = productNameTamil; }
+
+    /** MRP for one unit of this line (a box = MRP x pack size). 0 = not known. */
+    private double mrp;
+    public double getMrp() { return mrp; }
+    public void setMrp(double mrp) { this.mrp = mrp; }
 }

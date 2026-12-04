@@ -63,25 +63,20 @@ pts	புள்ளிகள்
 2. Select Product:	2. பொருளை தேர்வு செய்:
 ACT	செயல்
 Add New Customer	புதிய வாடிக்கையாளர் சேர்
-ADD NEW CUSTOMER	புதிய வாடிக்கையாளர் சேர்
 Add New Product	புதிய பொருள் சேர்
-ADD NEW PRODUCT	புதிய பொருள் சேர்
 Address	முகவரி
 Address:	முகவரி:
 AMOUNT TO PAY	செலுத்த வேண்டிய தொகை
 Backup & Restore	காப்பு பிரதி & மீட்டமை
-BACKUP & RESTORE	காப்பு பிரதி & மீட்டமை
 Backup Completed	காப்பு பிரதி முடிந்தது
 Backup Created	காப்பு பிரதி எடுக்கப்பட்டது
 Backup Error	காப்பு பிரதி பிழை
 Backup failed:	காப்பு பிரதி தோல்வி:
 Barcode	பார்கோடு
 BATCH NO	பேட்ச் எண்
-Batch No	பேட்ச் எண்
 Batch Qty (Pcs)	பேட்ச் அளவு (பீஸ்)
 Batch:	பேட்ச்:
 Bill #	பில் #
-BILL NO	பில் எண்
 BILLING CART	பில் பட்டியல்
 BILLING COUNTER	பில் கவுண்டர்
 Box Buy Price (₹):	பெட்டி வாங்கும் விலை (₹):
@@ -124,7 +119,6 @@ DASHBOARD OVERVIEW	முகப்பு சுருக்கம்
 DATA MANAGEMENT CENTER (IMPORT / EXPORT / BACKUP)	தரவு மேலாண்மை (இறக்குமதி / ஏற்றுமதி / காப்பு பிரதி)
 DATABASE BACKUP & DATA SAFETY	தரவு காப்பு பிரதி & பாதுகாப்பு
 Database Reset	தரவை மீட்டமை
-DATE	தேதி
 Date:	தேதி:
 Day of Week	கிழமை
 Days to Expiry	காலாவதிக்கு மீதி நாட்கள்
@@ -153,7 +147,6 @@ Est Net Profit (₹)	தோராய நிகர லாபம் (₹)
 Estimate No	மதிப்பீடு எண்
 Estimate Total	மதிப்பீடு மொத்தம்
 Expiry Date	காலாவதி தேதி
-EXPIRY DATE	காலாவதி தேதி
 Expiry:	காலாவதி:
 Export Customer Ledger	வாடிக்கையாளர் கணக்கு புத்தகம் ஏற்றுமதி
 Export Customers Excel	வாடிக்கையாளர்கள் Excel ஏற்றுமதி
@@ -237,7 +230,6 @@ Piece Price (Rs.)	பீஸ் விலை (Rs.)
 Please select a product.	ஒரு பொருளை தேர்வு செய்யவும்.
 POS	பில்லிங்
 Product	பொருள்
-PRODUCT	பொருள்
 Product Code	பொருள் குறியீடு
 Product deleted successfully!	பொருள் நீக்கப்பட்டது!
 PRODUCT IMAGE	பொருள் படம்
@@ -258,7 +250,6 @@ Purchase Template	கொள்முதல் மாதிரி கோப்ப
 Purchases	கொள்முதல்
 Purchases (₹)	கொள்முதல் (₹)
 Qty	அளவு
-QTY	அளவு
 Qty Per Box:	பெட்டியில் பீஸ்:
 Qty:	அளவு:
 Quick Edit Product Prices & Master details	பொருள் விலை & விவரங்கள் விரைவு திருத்தம்
@@ -266,7 +257,6 @@ QUICK POS ACTIONS:	விரைவு செயல்கள்:
 QUOTATIONS & ESTIMATES	கொட்டேஷன் & எஸ்டிமேட்
 Rate (Rs.)	விலை (Rs.)
 Rate (₹)	விலை (₹)
-RATE (₹)	விலை (₹)
 Rate:	விலை:
 Remove all items from this bill	இந்த பில்லில் உள்ள எல்லா பொருட்களையும் நீக்கு
 Remove Photo	படத்தை நீக்கு
@@ -367,7 +357,6 @@ Toggle Sidebar	பக்க மெனு காட்டு/மறை
 TOTAL	மொத்தம்
 Total (Rs.)	மொத்தம் (Rs.)
 Total (₹)	மொத்தம் (₹)
-TOTAL (₹)	மொத்தம் (₹)
 Total Pcs	மொத்த பீஸ்
 Total Products: 0	மொத்த பொருட்கள்: 0
 Total Stock Qty (Pcs)	மொத்த இருப்பு அளவு (பீஸ்)
@@ -455,7 +444,6 @@ Yesterday	நேற்று
 📦 PURCHASES ENTRY	📦 கொள்முதல் பதிவு
 📦 TOTAL PRODUCTS	📦 மொத்த பொருட்கள்
 🔄 REFRESH	🔄 புதுப்பி
-🔄 Refresh	🔄 புதுப்பி
 🔄 RESTORE DATABASE FROM FILE (.db)	🔄 கோப்பிலிருந்து மீட்டமை (.db)
 🔍 Search:	🔍 தேடு:
 🔍 VIEW DAILY REPORT	🔍 தினசரி அறிக்கை பார்
@@ -474,7 +462,6 @@ Quotations	மதிப்பீடுகள்
 Backup	காப்பு பிரதி
 Settings	அமைப்புகள்
 Sign Out	வெளியேறு
-MENU	மெனு
 ALL	அனைத்தும்
 Beverages & Drinks	பானங்கள்
 Dairy & Eggs	பால் & முட்டை
@@ -492,8 +479,6 @@ Type name / Tamil / tag (e.g. 'arisi', 'paal'), code (101), 101b for box, or sca
 Subtotal: Rs. {n}	கூட்டுத்தொகை: Rs. {n}
 Tax / GST: Rs. {n}	வரி / GST: Rs. {n}
 Walk-in Customer	நேரடி வாடிக்கையாளர்
-SUPERMARKET	சூப்பர் மார்க்கெட்
-POS	POS
 Customer mobile number required for every bill (all customers earn loyalty points)	ஒவ்வொரு பில்லுக்கும் வாடிக்கையாளர் மொபைல் எண் கட்டாயம் (அனைவருக்கும் புள்ளிகள் கிடைக்கும்)
 📱 Enter customer's 10-digit mobile number to complete the bill	📱 பில்லை முடிக்க வாடிக்கையாளரின் 10 இலக்க மொபைல் எண்ணை உள்ளிடவும்
 Save Billing Settings	பில் அமைப்புகளை சேமி
@@ -508,7 +493,6 @@ Save Password	கடவுச்சொல்லை சேமி
 First time? Sign in as admin and set a new password.	முதல் முறையா? admin ஆக உள்நுழைந்து புதிய கடவுச்சொல் அமைக்கவும்.
 + Categories	+ வகைகள்
 Manage Categories	வகைகளை நிர்வகி
-MANAGE CATEGORIES	வகைகள் மேலாண்மை
 Add, rename, or delete supermarket product categories.	சூப்பர் மார்க்கெட் பொருள் வகைகளை சேர்க்க, பெயர் மாற்ற அல்லது நீக்கலாம்.
 Enter new category name (e.g. Bakery, Frozen Foods)	புதிய வகை பெயரை உள்ளிடவும் (எ.கா. பேக்கரி, குளிர்பானம்)
 + Add Category	+ வகை சேர்
@@ -557,7 +541,6 @@ Month	மாதம்
 Due Only	பாக்கி மட்டும்
 Finance	நிதி / கணக்கு
 Pay	பணம் பெறு
-Bills	பில்கள்
 Purchases (Rs.)	வாங்கியது (Rs.)
 Paid (Rs.)	செலுத்தியது (Rs.)
 Day-wise	நாள் வாரியாக
@@ -569,7 +552,6 @@ Export Ledger	கணக்கை ஏற்றுமதி செய்
 TOTAL BILLED	மொத்த பில்
 TOTAL PAID / COLLECTED	மொத்தம் வசூல்
 OUTSTANDING DUE	நிலுவை பாக்கி
-LOYALTY POINTS	லாயல்டி புள்ளிகள்
 📅 Day / Week / Month	📅 நாள் / வாரம் / மாதம்
 🧾 Bills History	🧾 பில் வரலாறு
 📒 Outstanding Ledger	📒 பாக்கி கணக்கு (லெட்ஜர்)
@@ -605,4 +587,56 @@ PURCHASE BILLS	கொள்முதல் பில்கள்
 PAY SUPPLIER OUTSTANDING	விநியோகஸ்தர் பாக்கி செலுத்துதல்
 Opening Payable (Rs.):	தொடக்க பாக்கி (Rs.):
 Credit Days:	கடன் நாட்கள்:
-{n} Suppliers	{n} விநியோகஸ்தர்கள்
+Expenses	செலவுகள்
+SHOP EXPENSES	கடை செலவுகள்
++ ADD EXPENSE	+ செலவு சேர்
+Expense head	செலவு வகை
+Head	வகை
+Amount	தொகை
+Paid by	செலுத்திய முறை
+Entered by	பதிவு செய்தவர்
+Month:	மாதம்:
+Today: {n}	இன்று: {n}
+No expenses this month. Add one above.	இந்த மாதம் செலவுகள் இல்லை. மேலே சேர்க்கவும்.
+Expenses are taken off the profit in Reports (Profit & Loss, monthly report).	செலவுகள் அறிக்கைகளில் லாபத்திலிருந்து கழிக்கப்படும்.
+Account	கணக்கு
+Account / Pay	கணக்கு / பணம் செலுத்து
+Total bought	மொத்த வாங்கியது
+Balance due	நிலுவைத் தொகை
+🧾 Bills	🧾 பில்கள்
+📒 Statement	📒 கணக்கு அறிக்கை
+💰 Receive Payment	💰 பணம் பெறு
+💸 Pay Supplier	💸 விநியோகஸ்தருக்கு செலுத்து
+📦 Purchases	📦 கொள்முதல்கள்
+Total paid	மொத்தம் செலுத்தியது
+We still owe	இன்னும் தர வேண்டியது
+We owe	தர வேண்டியது
+Save Payment Received	பெற்ற பணத்தை சேமி
+Save Payment to Supplier	செலுத்திய பணத்தை சேமி
+Payment mode:	பணம் செலுத்தும் முறை:
+Reference:	குறிப்பு எண்:
+Remarks:	குறிப்புகள்:
+Amount (Rs.) *:	தொகை (ரூ.) *:
+Wholesale (B2B)	மொத்த விற்பனை (B2B)
+Due	நிலுவை
+Paid	செலுத்தியது
+Business Name:	வணிகப் பெயர்:
+Other Mobile:	மற்ற மொபைல்:
+Opening Balance (Rs.):	தொடக்க நிலுவை (ரூ.):
+Opening Balance (₹):	தொடக்க நிலுவை (₹):
+Balance Due (Rs.)	நிலுவைத் தொகை (ரூ.)
+We Owe (₹)	தர வேண்டியது (₹)
+With balance due	நிலுவை உள்ளவர்கள் மட்டும்
+Only we owe	தர வேண்டியவர்கள் மட்டும்
+To collect: {n}	வசூலிக்க வேண்டியது: {n}
+Total we owe: {n}	மொத்தம் தர வேண்டியது: {n}
+🏷 Wholesale	🏷 மொத்த விலை
+🏷 WHOLESALE ON	🏷 மொத்த விலை இயக்கத்தில்
+WHOLESALE TOTAL	மொத்த விற்பனை மொத்தம்
+Wholesale / B2B Price per Piece (Rs.)	மொத்த / B2B விலை ஒரு பொருளுக்கு (ரூ.)
+Used when billing in Wholesale (B2B) mode, or for wholesale customers.	மொத்த விற்பனை பில் அல்லது மொத்த வாடிக்கையாளர்களுக்கு பயன்படும்.
+Points by category  (points for every Rs.100 spent)	வகை வாரியான புள்ளிகள் (ஒவ்வொரு ரூ.100 க்கும்)
+Credit Bill	கடன் பில்
+📤 Export	📤 ஏற்றுமதி
+📥 Import	📥 இறக்குமதி
+📑 Template	📑 மாதிரி கோப்பு

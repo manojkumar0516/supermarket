@@ -75,6 +75,10 @@ public class SalesBillingView {
 
     private String selectedCategory = "ALL";
     private boolean isWholesaleMode = false;
+    /** Points line under the cart: available points and what this bill earns. */
+    private Label lblPointsLine;
+    /** Money handed over in the payment window (-1 = not given). */
+    private double pendingCashReceived = -1;
     private ToggleButton btnRetailMode;
     private ToggleButton btnWholesaleMode;
 
@@ -288,6 +292,7 @@ public class SalesBillingView {
         }
         lblPointsBadge.setVisible(show);
         lblPointsBadge.setManaged(show);
+        updatePointsLine();
     }
 
     /** Shows "New customer" next to a valid mobile number that is not saved yet. */
@@ -298,6 +303,7 @@ public class SalesBillingView {
         if (!lblPointsBadge.getStyleClass().contains("points-badge-new")) lblPointsBadge.getStyleClass().add("points-badge-new");
         lblPointsBadge.setVisible(true);
         lblPointsBadge.setManaged(true);
+        updatePointsLine();
     }
 
     private VBox createLeftScanSection() {
@@ -559,6 +565,7 @@ public class SalesBillingView {
                             item.setUnit("PCS");
                             item.setRate(prod.getSellingRate());
                         }
+                        item.setMrp(mrpFor(prod, "BOX".equalsIgnoreCase(item.getUnit())));
                         calculateItemRow(item);
                         tableCart.refresh();
                         recalculateTotals();
@@ -703,7 +710,11 @@ public class SalesBillingView {
         lblGstTotal = new Label("Tax / GST: Rs. 0.00");
         lblGstTotal.setStyle("-fx-font-size: 11px; -fx-text-fill: #94A3B8;");
 
-        summaryBox.getChildren().addAll(lblSubtotal, lblGstTotal);
+        lblPointsLine = new Label();
+        lblPointsLine.getStyleClass().add("bill-points-line");
+        lblPointsLine.setWrapText(true);
+        lblPointsLine.setMinWidth(0);
+        summaryBox.getChildren().addAll(lblSubtotal, lblGstTotal, lblPointsLine);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -724,6 +735,13 @@ public class SalesBillingView {
         btnPay.setOnAction(e -> openPaymentDialog());
 
         payHeroBox.getChildren().addAll(summaryBox, spacer, totalDisplay, btnPay);
+        // Total and Pay button always fully visible; the small summary text wraps instead.
+        btnPay.setMinWidth(Region.USE_PREF_SIZE);
+        totalDisplay.setMinWidth(Region.USE_PREF_SIZE);
+        lblGrandTotal.setMinWidth(Region.USE_PREF_SIZE);
+        lblTotalTag.setMinWidth(Region.USE_PREF_SIZE);
+        summaryBox.setMinWidth(0);
+        HBox.setHgrow(summaryBox, Priority.SOMETIMES);
 
         box.getChildren().addAll(tblHeader, tableCart, payHeroBox);
         return box;
@@ -919,6 +937,7 @@ public class SalesBillingView {
         item.setQty(qty);
         item.setUnit(targetUnit);
         item.setRate(targetRate);
+        item.setMrp(mrpFor(p, isBox));
         item.setDiscount(0.0);
         item.setGstPercent(p.getGstPercent());
 
@@ -970,6 +989,7 @@ public class SalesBillingView {
         lblSubtotal.setText("Subtotal: " + FormatUtils.formatCurrency(taxable));
         lblGstTotal.setText("Tax / GST: " + FormatUtils.formatCurrency(tax));
         lblGrandTotal.setText(FormatUtils.formatCurrency(grandTotal));
+        updatePointsLine();
     }
 
     private double calculateGrandTotalValue() {
@@ -1050,10 +1070,9 @@ public class SalesBillingView {
             pointsBox.getChildren().add(lblEarnPreview);
         } else if (rules.enabled && com.cooldrinks.erp.utils.MobileUtils.isValid(txtCustomerMobile.getText())) {
             // New customer: saved together with this bill, so points start from this bill.
-            int earnNew = LoyaltyService.pointsEarnedFor(grandTotal, rules);
+            int earnNew = LoyaltyService.previewPoints(new ArrayList<>(cartItems), grandTotal, grandTotal);
             Label lblNew = new Label("⭐ New customer: " + com.cooldrinks.erp.utils.MobileUtils.clean(txtCustomerMobile.getText())
-                    + " will be added and will earn " + earnNew + " points on this bill"
-                    + (earnNew == 0 ? " (1 point for every " + FormatUtils.formatCurrency(rules.spendPerPoint) + ")." : "."));
+                    + " will be added and will earn " + earnNew + " points on this bill.");
             lblNew.setWrapText(true);
             lblNew.getStyleClass().add("points-balance");
             pointsBox.getChildren().add(lblNew);
@@ -1145,9 +1164,9 @@ public class SalesBillingView {
             btnCreditDue.setOnAction(e -> txtReceived.setText("0.00"));
             quickNotesBox.getChildren().add(btnCreditDue);
             if (pointsCustomer != null && rules.enabled) {
-                int earn = LoyaltyService.pointsEarnedFor(d, rules);
-                lblEarnPreview.setText("This bill will earn " + earn + " points"
-                        + (earn == 0 ? " (1 point for every " + FormatUtils.formatCurrency(rules.spendPerPoint) + ")" : ""));
+                int earn = LoyaltyService.previewPoints(new ArrayList<>(cartItems), d, grandTotal);
+                lblEarnPreview.setText("This bill will earn " + earn + " points (points depend on item category"
+                        + (hasWholesaleLines() ? "; wholesale items earn no points)" : ")"));
             }
             updateChange.run();
         };
@@ -1193,6 +1212,14 @@ public class SalesBillingView {
             // Only the amount kept counts as paid; extra cash is change returned to the customer.
             double paidMoney = Math.min(Math.max(0, received), d);
 
+            // Paying less = the rest is credit (added to the customer's account). Confirm it, and warn over the credit limit.
+            double credit = Math.round((d - paidMoney) * 100.0) / 100.0;
+            if (credit > 0.005 && !confirmCredit(credit, pointsCustomer)) {
+                txtReceived.requestFocus();
+                return;
+            }
+
+            pendingCashReceived = Math.max(0, received);
             boolean success = executeFinalizeBill(selectedMethod, paidMoney, grandTotal, pointsUsed[0]);
             if (success) {
                 payStage.close();
@@ -1293,6 +1320,9 @@ public class SalesBillingView {
             sale.setCustomerId(resolvedCustomer != null ? resolvedCustomer.getId() : 1);
             sale.setCustomerName(cName);
             sale.setPaymentType(paymentType);
+            sale.setPriceType(hasWholesaleLines() ? "WHOLESALE" : "RETAIL");
+            sale.setCashReceived(pendingCashReceived >= 0 ? pendingCashReceived : paidAmount);
+            pendingCashReceived = -1;
 
             double taxable = cartItems.stream().mapToDouble(SaleItem::getTaxableAmount).sum();
             double cgst = cartItems.stream().mapToDouble(SaleItem::getCgst).sum();
@@ -1395,6 +1425,70 @@ public class SalesBillingView {
         lblFeedbackStatus.setText(text);
         lblFeedbackStatus.getStyleClass().removeAll("status-good", "status-bad");
         lblFeedbackStatus.getStyleClass().add(good ? "status-good" : "status-bad");
+    }
+
+    private boolean hasWholesaleLines() {
+        return cartItems.stream().anyMatch(i -> "WS".equalsIgnoreCase(i.getUnit()));
+    }
+
+    private static double mrpFor(Product p, boolean isBox) {
+        return isBox ? p.getMrp() * Math.max(1, p.getPackSize()) : p.getMrp();
+    }
+
+    /** "⭐ Name: 120 pts (worth Rs.120) | This bill earns 8 pts" under the bill total. */
+    private void updatePointsLine() {
+        if (lblPointsLine == null) return;
+        LoyaltyService.Rules rules = LoyaltyService.loadRules();
+        if (!rules.enabled) {
+            lblPointsLine.setVisible(false);
+            lblPointsLine.setManaged(false);
+            return;
+        }
+        double total = calculateGrandTotalValue();
+        int earn = LoyaltyService.previewPoints(new ArrayList<>(cartItems), total, total);
+        String earnText = "This bill earns " + earn + " pts" + (hasWholesaleLines() ? " (wholesale items: no points)" : "");
+        boolean savedCustomer = currentCustomer != null && !"WALK-IN".equalsIgnoreCase(currentCustomer.getCode());
+        String text;
+        if (savedCustomer) {
+            int bal = LoyaltyService.getBalance(currentCustomer.getId());
+            text = "⭐ " + currentCustomer.getName() + ": " + bal + " pts (worth " + FormatUtils.formatCurrency(bal * rules.pointValue) + ")"
+                    + (bal >= Math.max(1, rules.minRedeem) ? " - can use at Pay" : "") + "   |   " + earnText;
+        } else if (txtCustomerMobile != null && com.cooldrinks.erp.utils.MobileUtils.isValid(txtCustomerMobile.getText())) {
+            text = "⭐ New customer   |   " + earnText;
+        } else {
+            text = "⭐ Enter mobile number for points   |   " + earnText;
+        }
+        lblPointsLine.setText(text);
+        lblPointsLine.setVisible(true);
+        lblPointsLine.setManaged(true);
+    }
+
+    /**
+     * Credit (customer pays later): confirm, show the new balance due, and warn when it goes over
+     * the customer's credit limit. A new customer is created with the bill, so the mobile is needed.
+     */
+    private boolean confirmCredit(double credit, Customer customer) {
+        String who = customer != null ? customer.getName()
+                : (com.cooldrinks.erp.utils.MobileUtils.isValid(txtCustomerMobile.getText()) ? "new customer " + txtCustomerMobile.getText().trim() : null);
+        if (who == null) {
+            AlertUtils.showWarning("Credit Needs Mobile", "To give credit (pay later), enter the customer's mobile number so the balance can be tracked.");
+            return false;
+        }
+        StringBuilder msg = new StringBuilder("Customer pays " + FormatUtils.formatCurrency(credit) + " later.\n"
+                + "This amount will be added to " + who + "'s balance due.");
+        if (customer != null) {
+            double before = new com.cooldrinks.erp.repository.AccountsRepository().getCustomerOutstanding(customer.getId());
+            if (isEditMode && editingSale != null && editingSale.getCustomerId() == customer.getId()) {
+                before -= editingSale.getBalanceAmount(); // the old bill's due is replaced by this one
+            }
+            double after = Math.max(0, before) + credit;
+            msg.append("\nBalance due after this bill: ").append(FormatUtils.formatCurrency(after));
+            if (customer.getCreditLimit() > 0 && after > customer.getCreditLimit() + 0.005) {
+                msg.append("\n\n⚠ This is MORE than the credit limit of ").append(FormatUtils.formatCurrency(customer.getCreditLimit())).append(".");
+            }
+        }
+        msg.append("\n\nContinue?");
+        return AlertUtils.showConfirmation("Credit Bill", msg.toString());
     }
 
     private void applyPriceMode(boolean wholesale) {

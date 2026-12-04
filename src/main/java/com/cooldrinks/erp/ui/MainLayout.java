@@ -96,6 +96,8 @@ public class MainLayout {
         Button btnPurchases = createNavItem("Purchases", "purchases", e -> loadPurchaseEntryView());
         Button btnCustomers = createNavItem("Customers", "customers", e -> loadCustomersView());
         Button btnSuppliers = createNavItem("Suppliers", "suppliers", e -> loadSuppliersView());
+        Button btnExpenses = createNavItem("Expenses", "receipt", e -> loadExpensesView());
+        navButtons.put("Expenses", btnExpenses);
         Button btnSalesHistory = createNavItem("Sales History", "history", e -> loadSalesListView());
         Button btnReports = createNavItem("Reports", "reports", e -> loadReportsView());
         Button btnSettings = createNavItem("Settings", "settings", e -> loadSettingsView());
@@ -119,6 +121,7 @@ public class MainLayout {
                 btnPurchases,
                 btnCustomers,
                 btnSuppliers,
+                btnExpenses,
                 btnSalesHistory,
                 btnReports,
                 btnSettings
@@ -308,6 +311,11 @@ public class MainLayout {
     public void loadSuppliersView() {
         setActiveByName("Suppliers");
         setView("SUPPLIERS DIRECTORY", new SupplierMasterView().getView());
+    }
+
+    public void loadExpensesView() {
+        setActiveByName("Expenses");
+        setView("SHOP EXPENSES", new com.cooldrinks.erp.ui.views.ExpensesView().getView());
     }
 
     public void loadSalesListView() {

@@ -88,11 +88,12 @@ public class SalesRepository {
                 String sqlItem = """
                     INSERT INTO sale_items (
                         sale_id, product_id, hsn, batch_no, qty, unit, rate, discount,
-                        taxable_amount, gst_percent, cgst, sgst, igst, total
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        taxable_amount, gst_percent, cgst, sgst, igst, total, mrp
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                 """;
                 try (PreparedStatement pstmtItem = conn.prepareStatement(sqlItem)) {
                     for (SaleItem item : sale.getItems()) {
+                        pstmtItem.setDouble(15, item.getMrp());
                         pstmtItem.setInt(1, sale.getId());
                         pstmtItem.setInt(2, item.getProductId());
                         pstmtItem.setString(3, item.getHsn());
@@ -135,7 +136,8 @@ public class SalesRepository {
                     }
                 }
 
-                // 3b. Loyalty points (earn / redeem) - same transaction as the bill
+                // 3b. Retail / wholesale bill type, then loyalty points (earn / redeem) - same transaction as the bill
+                savePriceType(conn, sale);
                 com.cooldrinks.erp.service.LoyaltyService.applySale(conn, sale);
 
                 // 4. Update Empty Bottle/Crate Balance for Customer
@@ -344,11 +346,12 @@ public class SalesRepository {
                 String sqlItem = """
                     INSERT INTO sale_items (
                         sale_id, product_id, hsn, batch_no, qty, unit, rate, discount,
-                        taxable_amount, gst_percent, cgst, sgst, igst, total
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        taxable_amount, gst_percent, cgst, sgst, igst, total, mrp
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                 """;
                 try (PreparedStatement pstmtItem = conn.prepareStatement(sqlItem)) {
                     for (SaleItem item : updatedSale.getItems()) {
+                        pstmtItem.setDouble(15, item.getMrp());
                         pstmtItem.setInt(1, saleId);
                         pstmtItem.setInt(2, item.getProductId());
                         pstmtItem.setString(3, item.getHsn());
@@ -415,7 +418,8 @@ public class SalesRepository {
                         }
                     }
                 }
-                // Re-apply loyalty points for the edited bill
+                // Re-apply bill type and loyalty points for the edited bill
+                savePriceType(conn, updatedSale);
                 com.cooldrinks.erp.service.LoyaltyService.applySale(conn, updatedSale);
             });
             return true;
@@ -588,7 +592,8 @@ public class SalesRepository {
     public List<SaleItem> getSaleItems(Connection conn, int saleId) throws SQLException {
         List<SaleItem> items = new ArrayList<>();
         String sql = """
-            SELECT si.*, p.name as product_name, p.name_tamil as product_name_tamil, p.code as product_code
+            SELECT si.*, p.name as product_name, p.name_tamil as product_name_tamil, p.code as product_code,
+                   p.mrp as product_mrp, p.pack_size as product_pack
             FROM sale_items si
             LEFT JOIN products p ON si.product_id = p.id
             WHERE si.sale_id = ?;
@@ -616,11 +621,54 @@ public class SalesRepository {
                     item.setSgst(rs.getDouble("sgst"));
                     item.setIgst(rs.getDouble("igst"));
                     item.setTotal(rs.getDouble("total"));
+                    // MRP saved with the bill; older bills fall back to the product's MRP today.
+                    double mrp = 0;
+                    try { mrp = rs.getDouble("mrp"); } catch (SQLException ignored) {}
+                    if (mrp <= 0) {
+                        double pm = rs.getDouble("product_mrp");
+                        int pack = Math.max(1, rs.getInt("product_pack"));
+                        mrp = "BOX".equalsIgnoreCase(item.getUnit()) ? pm * pack : pm;
+                    }
+                    item.setMrp(mrp);
                     items.add(item);
                 }
             }
         }
         return items;
+    }
+
+    private static void savePriceType(Connection conn, Sale sale) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("UPDATE sales SET price_type = ?, cash_received = ? WHERE id = ?;")) {
+            ps.setString(1, sale.isWholesale() ? "WHOLESALE" : "RETAIL");
+            ps.setDouble(2, Math.max(0, sale.getCashReceived()));
+            ps.setInt(3, sale.getId());
+            ps.executeUpdate();
+        }
+    }
+
+    /** All bills of one customer, newest first (for the customer account screen). */
+    public List<Sale> findByCustomer(int customerId) {
+        List<Sale> list = new ArrayList<>();
+        String sql = """
+            SELECT s.*, c.name as customer_name, c.gstin as customer_gstin,
+                   sm.name as salesman_name, r.name as route_name
+            FROM sales s
+            LEFT JOIN customers c ON s.customer_id = c.id
+            LEFT JOIN salesmen sm ON s.salesman_id = sm.id
+            LEFT JOIN routes r ON s.route_id = r.id
+            WHERE s.customer_id = ? AND s.status != 'DUMMY_ESTIMATE' AND s.invoice_no NOT LIKE 'EST/%'
+            ORDER BY s.id DESC;
+        """;
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, customerId);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) list.add(mapResultSetToSale(rs));
+            }
+        } catch (SQLException e) {
+            logger.error("Error listing bills of customer {}", customerId, e);
+        }
+        return list;
     }
 
     public List<SaleItem> findSaleItemsBySaleId(int saleId) {
@@ -650,6 +698,10 @@ public class SalesRepository {
             s.setPointsRedeemed(rs.getInt("points_redeemed"));
             s.setPointsValue(rs.getDouble("points_value"));
             s.setPointsEarned(rs.getInt("points_earned"));
+        } catch (SQLException ignored) {}
+        try {
+            s.setPriceType(rs.getString("price_type"));
+            s.setCashReceived(rs.getDouble("cash_received"));
         } catch (SQLException ignored) {}
         s.setReferenceNo(rs.getString("reference_no"));
         s.setSubtotal(rs.getDouble("subtotal"));

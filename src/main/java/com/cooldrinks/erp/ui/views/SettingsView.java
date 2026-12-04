@@ -181,6 +181,31 @@ public class SettingsView {
         grid.add(new Label("Minimum points before customer can use them:"), 0, 3); grid.add(txtMin, 1, 3);
         grid.add(lblExample, 0, 4, 2, 1);
 
+        // ---- Points by category (owner decides) ----
+        Label lblCatTitle = new Label("Points by category  (points for every Rs.100 spent)");
+        lblCatTitle.getStyleClass().add("section-title");
+        Label lblCatHint = new Label("Example: 2 = a Rs.100 purchase in that category earns 2 points. Leave empty to use the general rate above. Wholesale bills do not earn points.");
+        lblCatHint.getStyleClass().add("points-hint");
+        lblCatHint.setWrapText(true);
+        GridPane catGrid = new GridPane();
+        catGrid.setHgap(16);
+        catGrid.setVgap(8);
+        java.util.Map<com.cooldrinks.erp.model.Category, TextField> rateFields = new java.util.LinkedHashMap<>();
+        com.cooldrinks.erp.repository.CategoryRepository catRepo = new com.cooldrinks.erp.repository.CategoryRepository();
+        int r = 0;
+        for (com.cooldrinks.erp.model.Category c : catRepo.findAll()) {
+            TextField tf = new TextField(c.getPointsPer100() == null ? "" : trimNumber(c.getPointsPer100()));
+            tf.setPromptText("general");
+            tf.setPrefWidth(90);
+            tf.setId("rate-" + c.getId());
+            rateFields.put(c, tf);
+            catGrid.add(new Label(c.getName()), r % 2 == 0 ? 0 : 2, r / 2);
+            catGrid.add(tf, r % 2 == 0 ? 1 : 3, r / 2);
+            r++;
+        }
+        VBox catBox = new VBox(8, lblCatTitle, lblCatHint, catGrid);
+        catBox.setPadding(new Insets(0, 20, 0, 20));
+
         Button btnSave = new Button("Save Loyalty Settings");
         btnSave.getStyleClass().add("btn-primary");
         btnSave.setOnAction(e -> {
@@ -189,6 +214,21 @@ public class SettingsView {
                 double value = Double.parseDouble(txtValue.getText().trim());
                 int min = Integer.parseInt(txtMin.getText().trim());
                 if (spend <= 0 || value <= 0 || min < 0) throw new NumberFormatException();
+                // Check category rates first so nothing is half-saved
+                java.util.Map<com.cooldrinks.erp.model.Category, Double> rates = new java.util.LinkedHashMap<>();
+                for (var en : rateFields.entrySet()) {
+                    String t = en.getValue().getText().trim();
+                    if (t.isEmpty()) { rates.put(en.getKey(), null); continue; }
+                    double v;
+                    try { v = Double.parseDouble(t); } catch (NumberFormatException bad) { v = -1; }
+                    if (v < 0 || v > 100) {
+                        AlertUtils.showWarning("Invalid Value", "Points for '" + en.getKey().getName() + "' must be a number from 0 to 100 (or empty).");
+                        en.getValue().requestFocus();
+                        return;
+                    }
+                    rates.put(en.getKey(), v);
+                }
+                for (var en : rates.entrySet()) catRepo.savePointsRate(en.getKey().getId(), en.getValue());
                 CompanySettings fresh = settingsRepository.getCompanySettings();
                 fresh.setLoyaltyEnabled(chkEnabled.isSelected());
                 fresh.setLoyaltySpendPerPoint(spend);
@@ -204,9 +244,15 @@ public class SettingsView {
             }
         });
 
-        VBox box = new VBox(16, grid, btnSave);
+        VBox box = new VBox(16, grid, catBox, btnSave);
         box.setPadding(new Insets(10));
-        return box;
+        ScrollPane scroll = new ScrollPane(box);
+        scroll.setFitToWidth(true);
+        return scroll;
+    }
+
+    private static String trimNumber(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
     }
 
     private Node createPrinterSettingsTab() {

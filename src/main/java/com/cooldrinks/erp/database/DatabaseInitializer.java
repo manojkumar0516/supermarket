@@ -718,6 +718,10 @@ public class DatabaseInitializer {
             // Seed default master data if empty
             seedInitialData(conn);
 
+            // Category-wise points, wholesale bills, MRP on each bill line (after seeding, so a new
+            // database gets the standard categories first).
+            applyClientSchema(conn);
+
         } catch (SQLException e) {
             logger.error("Error initializing database schema", e);
             throw new RuntimeException("Database initialization failed", e);
@@ -769,6 +773,45 @@ public class DatabaseInitializer {
         stmt.execute("CREATE INDEX IF NOT EXISTS idx_loyalty_sale ON loyalty_transactions(sale_id);");
         // Older versions saved customers without a mobile as 9999999999 (the walk-in number).
         stmt.execute("UPDATE customers SET mobile = NULL WHERE mobile = '9999999999' AND code != 'WALK-IN';");
+    }
+
+    /**
+     * - categories.points_per_100: loyalty points earned for every Rs.100 spent on that category
+     *   (empty = use the general rate from Settings). Filled once with the shop's starting rates.
+     * - sales.price_type: RETAIL or WHOLESALE (B2B) bill.
+     * - sale_items.mrp: MRP at the time of the bill, so the receipt can show the saving.
+     */
+    private static void applyClientSchema(Connection conn) throws SQLException {
+        try (Statement stmt = conn.createStatement()) {
+            boolean ratesAddedNow;
+            try {
+                stmt.execute("ALTER TABLE categories ADD COLUMN points_per_100 REAL;");
+                ratesAddedNow = true;
+            } catch (SQLException exists) {
+                ratesAddedNow = false;
+            }
+            for (String sql : new String[]{
+                    "ALTER TABLE sales ADD COLUMN price_type TEXT DEFAULT 'RETAIL';",
+                    "ALTER TABLE sale_items ADD COLUMN mrp REAL DEFAULT 0.0;",
+                    "ALTER TABLE sales ADD COLUMN cash_received REAL DEFAULT 0.0;"}) {
+                try { stmt.execute(sql); } catch (SQLException ignored) { /* already there */ }
+            }
+            if (ratesAddedNow) {
+                // Starting rates asked for by the shop (the owner can change them in Settings > Loyalty Points).
+                stmt.execute("INSERT OR IGNORE INTO categories (name) VALUES ('Plastics & Stationery');");
+                stmt.execute("""
+                    UPDATE categories SET points_per_100 = CASE
+                        WHEN LOWER(name) LIKE '%drink%' OR LOWER(name) LIKE '%beverage%' THEN 2
+                        WHEN LOWER(name) LIKE '%plastic%' OR LOWER(name) LIKE '%stationer%' THEN 2
+                        WHEN LOWER(name) LIKE '%household%' OR LOWER(name) LIKE '%cleaning%' THEN 2
+                        WHEN LOWER(name) LIKE '%personal%' THEN 2
+                        WHEN LOWER(name) LIKE '%snack%' OR LOWER(name) LIKE '%biscuit%' THEN 2
+                        WHEN LOWER(name) LIKE '%spice%' OR LOWER(name) LIKE '%masala%' THEN 2
+                        ELSE 1 END;
+                """);
+                logger.info("Category-wise loyalty point rates set up.");
+            }
+        }
     }
 
     private static void seedInitialData(Connection conn) throws SQLException {

@@ -20,13 +20,41 @@ public class CategoryRepository {
         try (Connection conn = DatabaseManager.getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
+            boolean hasRate = hasColumn(rs, "points_per_100");
             while (rs.next()) {
-                list.add(new Category(rs.getInt("id"), rs.getString("name"), rs.getInt("active") == 1));
+                Category c = new Category(rs.getInt("id"), rs.getString("name"), rs.getInt("active") == 1);
+                if (hasRate) {
+                    double r = rs.getDouble("points_per_100");
+                    c.setPointsPer100(rs.wasNull() ? null : r);
+                }
+                list.add(c);
             }
         } catch (SQLException e) {
             logger.error("Error fetching categories", e);
         }
         return list;
+    }
+
+    /** Saves the loyalty points per Rs.100 for a category (null = use the general rate). */
+    public boolean savePointsRate(int categoryId, Double pointsPer100) {
+        String sql = "UPDATE categories SET points_per_100 = ? WHERE id = ?;";
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            if (pointsPer100 == null) pstmt.setNull(1, Types.REAL); else pstmt.setDouble(1, pointsPer100);
+            pstmt.setInt(2, categoryId);
+            return pstmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            logger.error("Error saving points rate for category {}", categoryId, e);
+            return false;
+        }
+    }
+
+    private static boolean hasColumn(ResultSet rs, String column) throws SQLException {
+        ResultSetMetaData md = rs.getMetaData();
+        for (int i = 1; i <= md.getColumnCount(); i++) {
+            if (column.equalsIgnoreCase(md.getColumnLabel(i))) return true;
+        }
+        return false;
     }
 
     public List<String> findAllNames() {

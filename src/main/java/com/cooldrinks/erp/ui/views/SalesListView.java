@@ -130,7 +130,13 @@ public class SalesListView {
             }
         });
 
-        tableSales.getColumns().addAll(colInv, colDate, colCust, colPayment, colTotal, colStatus, colActions);
+        TableColumn<Sale, String> colType = new TableColumn<>("Type");
+        colType.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().isWholesale() ? "Wholesale" : "Retail"));
+        TableColumn<Sale, String> colDue = new TableColumn<>("Due");
+        colDue.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getBalanceAmount() > 0.005
+                ? FormatUtils.formatCurrency(cell.getValue().getBalanceAmount()) : "-"));
+        colDue.setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #DC2626; -fx-font-weight: bold;");
+        tableSales.getColumns().addAll(colInv, colDate, colCust, colType, colPayment, colTotal, colDue, colStatus, colActions);
         loadSales();
 
         txtSearch.textProperty().addListener((obs, oldVal, newVal) -> {
@@ -160,7 +166,9 @@ public class SalesListView {
         tableSales.getItems().setAll(filtered);
     }
 
-    private void showPrintDialog(Sale sale) {
+    private void showPrintDialog(Sale listRow) {
+        // The list row has no item lines: load the full bill so the receipt shows every item.
+        Sale sale = salesRepository.getSaleByInvoiceNo(listRow.getInvoiceNo()).orElse(listRow);
         Stage dialog = new Stage();
         dialog.initModality(Modality.APPLICATION_MODAL);
         dialog.setTitle("INVOICE VIEW - " + sale.getInvoiceNo());
@@ -214,7 +222,10 @@ public class SalesListView {
             chooser.setInitialFileName("Invoice_" + safeInv + ".pdf");
             File file = chooser.showSaveDialog(dialog.getScene().getWindow());
             if (file != null) {
-                boolean pdfSuccess = printService.generateInvoicePdf(sale, file);
+                // Same format as shown: Thermal = the shop bill, A4 = full-page tax invoice
+                boolean pdfSuccess = "A4 Tax Invoice".equals(comboFormat.getValue())
+                        ? printService.generateA4InvoicePdf(sale, file)
+                        : printService.generateInvoicePdf(sale, file);
                 if (pdfSuccess) {
                     com.cooldrinks.erp.utils.AlertUtils.showSuccess("PDF Saved", "Invoice PDF saved successfully to " + file.getName());
                 } else {
@@ -237,7 +248,16 @@ public class SalesListView {
 
         BorderPane border = new BorderPane();
         border.setTop(top);
-        border.setCenter(webView);
+        // Preview follows the chosen format: Thermal = the new shop bill, A4 = the tax invoice page.
+        javafx.scene.Node thermalPreview = com.cooldrinks.erp.service.ReceiptPrinter.previewNode(sale);
+        Runnable showPreview = () -> border.setCenter("Thermal Receipt".equals(comboFormat.getValue()) ? thermalPreview : webView);
+        comboFormat.valueProperty().addListener((o, a, b) -> showPreview.run());
+        showPreview.run();
+        // Buttons keep their full text; the title shortens first on small screens.
+        for (javafx.scene.Node n : List.of(comboFormat, btnWhatsApp, btnExportPdf, btnPrint, btnClose)) {
+            if (n instanceof Region r) r.setMinWidth(Region.USE_PREF_SIZE);
+        }
+        lblTitle.setMinWidth(0);
 
         Scene scene = new Scene(border, 900, 700);
         dialog.setScene(scene);
