@@ -11,7 +11,7 @@
    ========================================================================== */
 
 .root {
-    -fx-font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    -fx-font-family: "System";
     -fx-font-size: 13px;
     -fx-background-color: #F8FAFC;
     -fx-text-base-color: #0F172A;

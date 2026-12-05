@@ -91,10 +91,14 @@ public class PurchaseRepository {
                         double pieceLanded = calculatePiecePurchaseRate(item.getUnit(), unitLanded, effectivePack);
                         double pieceMrp = calculatePiecePurchaseRate(item.getUnit(), item.getMrp(), effectivePack);
 
-                        // Increase Product Stock, Update Piece Cost, Pack Size, MRP, HSN & GST%
-                        productRepository.updateStockRateAndPackSize(
-                                conn, item.getProductId(), pieceQty, pieceLanded, effectivePack,
-                                pieceMrp, item.getHsn(), item.getGstPercent());
+                        // Increase Product Stock, and optionally update Piece Cost, Pack Size, MRP, HSN & GST%
+                        if (purchase.isUpdateMasterBuyPrice()) {
+                            productRepository.updateStockRateAndPackSize(
+                                    conn, item.getProductId(), pieceQty, pieceLanded, effectivePack,
+                                    pieceMrp, item.getHsn(), item.getGstPercent());
+                        } else {
+                            productRepository.updateStock(conn, item.getProductId(), pieceQty);
+                        }
 
                         // Save or Update Batch
                         if (item.getBatchNo() != null && !item.getBatchNo().trim().isEmpty()) {
@@ -133,12 +137,20 @@ public class PurchaseRepository {
     public boolean updatePurchaseInTransaction(Purchase purchase) {
         try {
             DatabaseManager.executeTransaction(conn -> {
-                // 1. Fetch old items to revert stock
-                List<PurchaseItem> oldItems = findPurchaseItemsInConn(conn, purchase.getId());
+                // 1. Fetch old invoice_no & old items to revert stock and ledger accurately
                 String oldInvoiceNo = purchase.getInvoiceNo();
+                try (PreparedStatement psInv = conn.prepareStatement("SELECT invoice_no FROM purchases WHERE id = ?;")) {
+                    psInv.setInt(1, purchase.getId());
+                    try (ResultSet rsInv = psInv.executeQuery()) {
+                        if (rsInv.next() && rsInv.getString("invoice_no") != null) {
+                            oldInvoiceNo = rsInv.getString("invoice_no");
+                        }
+                    }
+                }
 
+                List<PurchaseItem> oldItems = findPurchaseItemsInConn(conn, purchase.getId());
                 for (PurchaseItem oldItem : oldItems) {
-                    int oldPieceQty = calculateStockPieceQty(conn, oldItem.getProductId(), oldItem.getUnit(), oldItem.getQty());
+                    int oldPieceQty = calculateStockPieceQty(oldItem.getUnit(), oldItem.getQty(), oldItem.getPackSize());
                     productRepository.updateStock(conn, oldItem.getProductId(), -oldPieceQty);
                     if (oldItem.getBatchNo() != null && !oldItem.getBatchNo().trim().isEmpty()) {
                         deductBatchStock(conn, oldItem.getProductId(), oldItem.getBatchNo(), oldPieceQty);
@@ -227,10 +239,14 @@ public class PurchaseRepository {
                         double pieceLanded = calculatePiecePurchaseRate(item.getUnit(), unitLanded, effectivePack);
                         double pieceMrp = calculatePiecePurchaseRate(item.getUnit(), item.getMrp(), effectivePack);
 
-                        // Increase Product Stock, Update Piece Cost, Pack Size, MRP, HSN & GST%
-                        productRepository.updateStockRateAndPackSize(
-                                conn, item.getProductId(), pieceQty, pieceLanded, effectivePack,
-                                pieceMrp, item.getHsn(), item.getGstPercent());
+                        // Increase Product Stock, and optionally update Piece Cost, Pack Size, MRP, HSN & GST%
+                        if (purchase.isUpdateMasterBuyPrice()) {
+                            productRepository.updateStockRateAndPackSize(
+                                    conn, item.getProductId(), pieceQty, pieceLanded, effectivePack,
+                                    pieceMrp, item.getHsn(), item.getGstPercent());
+                        } else {
+                            productRepository.updateStock(conn, item.getProductId(), pieceQty);
+                        }
 
                         // Save or Update Batch
                         if (item.getBatchNo() != null && !item.getBatchNo().trim().isEmpty()) {
@@ -273,7 +289,7 @@ public class PurchaseRepository {
                 if (opt.isPresent()) {
                     Purchase p = opt.get();
                     for (PurchaseItem item : p.getItems()) {
-                        int pieceQty = calculateStockPieceQty(conn, item.getProductId(), item.getUnit(), item.getQty());
+                        int pieceQty = calculateStockPieceQty(item.getUnit(), item.getQty(), item.getPackSize());
                         productRepository.updateStock(conn, item.getProductId(), -pieceQty);
                         if (item.getBatchNo() != null && !item.getBatchNo().trim().isEmpty()) {
                             deductBatchStock(conn, item.getProductId(), item.getBatchNo(), pieceQty);

@@ -730,14 +730,14 @@ public class SalesBillingView {
         HBox payHeroBox = new HBox(18);
         payHeroBox.setAlignment(Pos.CENTER_RIGHT);
         payHeroBox.setPadding(new Insets(12, 16, 12, 16));
-        payHeroBox.setStyle("-fx-background-color: #0F172A; -fx-background-radius: 8px;");
+        payHeroBox.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
 
         VBox summaryBox = new VBox(2);
         lblSubtotal = new Label("Subtotal: Rs. 0.00");
-        lblSubtotal.setStyle("-fx-font-size: 11px; -fx-text-fill: #94A3B8;");
+        lblSubtotal.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #334155; -fx-font-weight: 600;");
 
         lblGstTotal = new Label("Tax / GST: Rs. 0.00");
-        lblGstTotal.setStyle("-fx-font-size: 11px; -fx-text-fill: #94A3B8;");
+        lblGstTotal.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #64748B;");
 
         lblPointsLine = new Label();
         lblPointsLine.getStyleClass().add("bill-points-line");
@@ -752,10 +752,10 @@ public class SalesBillingView {
         totalDisplay.setAlignment(Pos.CENTER_RIGHT);
 
         Label lblTotalTag = new Label("GRAND TOTAL");
-        lblTotalTag.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #94A3B8; -fx-letter-spacing: 0.5px;");
+        lblTotalTag.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #64748B; -fx-letter-spacing: 0.5px;");
 
         lblGrandTotal = new Label("Rs. 0.00");
-        lblGrandTotal.setStyle("-fx-font-size: 30px; -fx-font-weight: 900; -fx-text-fill: #10B981;");
+        lblGrandTotal.setStyle("-fx-font-size: 30px; -fx-font-weight: 900; -fx-text-fill: #059669;");
 
         totalDisplay.getChildren().addAll(lblTotalTag, lblGrandTotal);
 

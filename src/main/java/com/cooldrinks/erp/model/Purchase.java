@@ -29,6 +29,7 @@ public class Purchase {
     private double tcsAmount;
     private double roundOff;
     private String notes;
+    private boolean updateMasterBuyPrice = true;
 
     private List<PurchaseItem> items = new ArrayList<>();
 
@@ -111,4 +112,7 @@ public class Purchase {
 
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
+
+    public boolean isUpdateMasterBuyPrice() { return updateMasterBuyPrice; }
+    public void setUpdateMasterBuyPrice(boolean updateMasterBuyPrice) { this.updateMasterBuyPrice = updateMasterBuyPrice; }
 }

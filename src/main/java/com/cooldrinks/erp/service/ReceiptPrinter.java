@@ -923,7 +923,9 @@ public class ReceiptPrinter {
     // ------------------------------------------------------------------ helpers
 
     private static String pickFont() {
-        for (String f : List.of("Nirmala UI", "Latha", "Segoe UI")) {
+        for (String f : List.of(
+                "Nirmala UI", "Tamil Sangam MN", "Kohinoor Tamil", "Tamil MN",
+                "Noto Sans Tamil", "Latha", "Segoe UI", "Helvetica Neue")) {
             if (Font.getFamilies().contains(f)) return f;
         }
         return Font.getDefault().getFamily();

@@ -74,10 +74,10 @@ public class StockOverviewView {
         // 1. Top Header & Summary Banner
         HBox headerBar = new HBox(15);
         headerBar.setAlignment(Pos.CENTER_LEFT);
-        headerBar.setStyle("-fx-background-color: #0F172A; -fx-padding: 14px 20px; -fx-background-radius: 8px;");
+        headerBar.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 12px 18px; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
 
         Label lblTitle = new Label("📊 STOCK OVERVIEW & CASE-WISE INVENTORY");
-        lblTitle.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #FFFFFF;");
+        lblTitle.setStyle("-fx-font-size: 17px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);

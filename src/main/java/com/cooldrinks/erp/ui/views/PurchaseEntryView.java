@@ -92,6 +92,7 @@ public class PurchaseEntryView {
     private Label lblGrandTotal;
     private TextField txtPaidAmount;
     private Label lblBalanceAmount;
+    private CheckBox chkUpdateBuyPrice;
 
     public PurchaseEntryView(MainLayout mainLayout) {
         this(mainLayout, null);
@@ -138,24 +139,25 @@ public class PurchaseEntryView {
     private HBox createTopRibbon() {
         HBox bar = new HBox(10);
         bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setStyle("-fx-background-color: #0F172A; -fx-padding: 9px 15px; -fx-background-radius: 8px;");
+        bar.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 10px 16px; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
 
         Label lblTitle = new Label(isEditMode
                 ? "EDIT PURCHASE INVOICE: " + editingPurchase.getInvoiceNo()
                 : "PURCHASE TAX INVOICE ENTRY (SUPPLIER BILL)");
-        lblTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: " + (isEditMode ? "#F59E0B;" : "#FFFFFF;"));
+        lblTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: " + (isEditMode ? "#D97706;" : "#0F172A;"));
         lblTitle.setMinWidth(Region.USE_PREF_SIZE);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Button btnNewProdTop = new Button("+ New Product");
-        btnNewProdTop.setStyle("-fx-background-color: #059669; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 6px 12px;");
+        btnNewProdTop.setStyle("-fx-background-color: #ECFDF5; -fx-text-fill: #059669; -fx-border-color: #A7F3D0; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-weight: 700; -fx-cursor: hand; -fx-padding: 6px 12px;");
         btnNewProdTop.setMinWidth(Region.USE_PREF_SIZE);
         btnNewProdTop.setOnAction(e -> showQuickAddProductDialog());
 
         Button btnRefreshCatalog = new Button("Refresh Products");
-        btnRefreshCatalog.setStyle("-fx-background-color: #334155; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 6px 12px;");
+        btnRefreshCatalog.getStyleClass().add("btn-subtle");
+        btnRefreshCatalog.setStyle("-fx-font-weight: 700; -fx-cursor: hand; -fx-padding: 6px 12px;");
         btnRefreshCatalog.setMinWidth(Region.USE_PREF_SIZE);
         btnRefreshCatalog.setOnAction(e -> {
             reloadProductCatalog();
@@ -163,7 +165,7 @@ public class PurchaseEntryView {
         });
 
         Button btnAllPurchases = new Button("All Purchases & Category Report");
-        btnAllPurchases.setStyle("-fx-background-color: #2563EB; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 6px 14px;");
+        btnAllPurchases.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #2563EB; -fx-border-color: #BFDBFE; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-weight: 700; -fx-cursor: hand; -fx-padding: 6px 14px;");
         btnAllPurchases.setMinWidth(Region.USE_PREF_SIZE);
         btnAllPurchases.setOnAction(e -> showAllPurchasesDialog());
 
@@ -779,17 +781,28 @@ public class PurchaseEntryView {
             }
         });
 
-        // Inline Editable Landed Cost (with GST) -> auto-computes Basic Rate ex-GST
-        TableColumn<PurchaseItem, Double> colLanded = new TableColumn<>("Landed (₹)");
-        colLanded.setPrefWidth(72);
-        colLanded.setMinWidth(66);
+        // Inline Editable Buy Price / Landed Cost (with GST) -> auto-computes Basic Rate ex-GST
+        TableColumn<PurchaseItem, Double> colLanded = new TableColumn<>("Buy Price (₹)");
+        colLanded.setPrefWidth(82);
+        colLanded.setMinWidth(74);
         colLanded.setCellValueFactory(cell -> new SimpleDoubleProperty(cell.getValue().getLandedCost()).asObject());
         colLanded.setCellFactory(param -> new TableCell<>() {
             private final TextField tf = new TextField();
+            private boolean updating = false;
             {
                 tf.setAlignment(Pos.CENTER_RIGHT);
-                tf.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #1D4ED8; -fx-padding: 2px 4px;");
-                tf.setTooltip(new Tooltip("Rate INCLUDING GST (Landed Cost) - auto-calculates Basic Rate"));
+                tf.setStyle("-fx-font-size: 11.5px; -fx-font-weight: 700; -fx-text-fill: #1D4ED8; -fx-background-color: #EFF6FF; -fx-border-color: #BFDBFE; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-padding: 2px 5px;");
+                tf.setTooltip(new Tooltip("Editable Buy Price INCLUDING GST (Landed Cost) - auto-calculates Ex-GST Rate & Total"));
+                tf.textProperty().addListener((obs, o, n) -> {
+                    if (updating || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) return;
+                    try {
+                        double landed = Math.max(0, Double.parseDouble(n.trim()));
+                        PurchaseItem item = getTableView().getItems().get(getIndex());
+                        setRateFromLanded(item, landed);
+                        updateItemCalculations(item);
+                        recalculateTotals();
+                    } catch (Exception ignored) {}
+                });
                 Runnable commit = () -> {
                     if (getIndex() < 0 || getIndex() >= getTableView().getItems().size()) return;
                     PurchaseItem item = getTableView().getItems().get(getIndex());
@@ -800,7 +813,9 @@ public class PurchaseEntryView {
                         tableItems.refresh();
                         recalculateTotals();
                     } catch (Exception ex) {
+                        updating = true;
                         tf.setText(FormatUtils.formatTwoDecimals(item.getLandedCost()));
+                        updating = false;
                     }
                 };
                 tf.setOnAction(e -> commit.run());
@@ -813,23 +828,36 @@ public class PurchaseEntryView {
                 if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
                     setGraphic(null);
                 } else {
+                    updating = true;
                     tf.setText(FormatUtils.formatTwoDecimals(val != null ? val : 0.0));
+                    updating = false;
                     setGraphic(tf);
                 }
             }
         });
 
-        // Inline Editable Basic Rate (ex-GST) -> auto-computes Landed Cost
-        TableColumn<PurchaseItem, Double> colRate = new TableColumn<>("Rate (₹)");
-        colRate.setPrefWidth(70);
-        colRate.setMinWidth(64);
+        // Inline Editable Basic Rate (ex-GST) -> auto-computes Buy Price / Landed Cost
+        TableColumn<PurchaseItem, Double> colRate = new TableColumn<>("Ex-GST (₹)");
+        colRate.setPrefWidth(76);
+        colRate.setMinWidth(68);
         colRate.setCellValueFactory(cell -> new SimpleDoubleProperty(cell.getValue().getPurchaseRate()).asObject());
         colRate.setCellFactory(param -> new TableCell<>() {
             private final TextField tf = new TextField();
+            private boolean updating = false;
             {
                 tf.setAlignment(Pos.CENTER_RIGHT);
-                tf.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-padding: 2px 4px;");
-                tf.setTooltip(new Tooltip("Basic Rate EXCLUDING GST - auto-calculates Landed Cost"));
+                tf.setStyle("-fx-font-size: 11.5px; -fx-font-weight: 700; -fx-text-fill: #0F172A; -fx-background-color: #F8FAFC; -fx-border-color: #CBD5E1; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-padding: 2px 5px;");
+                tf.setTooltip(new Tooltip("Editable Basic Rate EXCLUDING GST - auto-calculates Buy Price (Incl. GST) & Total"));
+                tf.textProperty().addListener((obs, o, n) -> {
+                    if (updating || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) return;
+                    try {
+                        double basic = Math.max(0, Double.parseDouble(n.trim()));
+                        PurchaseItem item = getTableView().getItems().get(getIndex());
+                        setLandedFromBasicRate(item, basic);
+                        updateItemCalculations(item);
+                        recalculateTotals();
+                    } catch (Exception ignored) {}
+                });
                 Runnable commit = () -> {
                     if (getIndex() < 0 || getIndex() >= getTableView().getItems().size()) return;
                     PurchaseItem item = getTableView().getItems().get(getIndex());
@@ -840,7 +868,9 @@ public class PurchaseEntryView {
                         tableItems.refresh();
                         recalculateTotals();
                     } catch (Exception ex) {
+                        updating = true;
                         tf.setText(FormatUtils.formatTwoDecimals(item.getPurchaseRate()));
+                        updating = false;
                     }
                 };
                 tf.setOnAction(e -> commit.run());
@@ -853,7 +883,9 @@ public class PurchaseEntryView {
                 if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
                     setGraphic(null);
                 } else {
+                    updating = true;
                     tf.setText(FormatUtils.formatTwoDecimals(val != null ? val : 0.0));
+                    updating = false;
                     setGraphic(tf);
                 }
             }
@@ -1048,7 +1080,7 @@ public class PurchaseEntryView {
 
     private VBox createTotalsAndActionsSection() {
         VBox box = new VBox(8);
-        box.setStyle("-fx-background-color: #0F172A; -fx-padding: 10px 14px; -fx-background-radius: 8px;");
+        box.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 12px 16px; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
 
         HBox topSummaryRow = new HBox(14);
         topSummaryRow.setAlignment(Pos.CENTER_LEFT);
@@ -1058,22 +1090,22 @@ public class PurchaseEntryView {
 
         HBox line1 = new HBox(10);
         lblSubtotal = new Label("Taxable: ₹ 0.00");
-        lblSubtotal.setStyle("-fx-font-size: 11px; -fx-text-fill: #CBD5E1; -fx-font-weight: 700;");
+        lblSubtotal.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #1E293B; -fx-font-weight: 700;");
         lblSubtotal.setMinWidth(Region.USE_PREF_SIZE);
         lblDiscountTotal = new Label("Dis: ₹ 0.00");
-        lblDiscountTotal.setStyle("-fx-font-size: 11px; -fx-text-fill: #94A3B8;");
+        lblDiscountTotal.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #64748B;");
         lblDiscountTotal.setMinWidth(Region.USE_PREF_SIZE);
         line1.getChildren().addAll(lblSubtotal, lblDiscountTotal);
 
         HBox gstRow = new HBox(10);
         lblCgst = new Label("CGST: ₹ 0.00");
-        lblCgst.setStyle("-fx-font-size: 11px; -fx-text-fill: #94A3B8;");
+        lblCgst.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
         lblCgst.setMinWidth(Region.USE_PREF_SIZE);
         lblSgst = new Label("SGST: ₹ 0.00");
-        lblSgst.setStyle("-fx-font-size: 11px; -fx-text-fill: #94A3B8;");
+        lblSgst.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
         lblSgst.setMinWidth(Region.USE_PREF_SIZE);
         lblRoundOff = new Label("Round Off: ₹ 0.00");
-        lblRoundOff.setStyle("-fx-font-size: 11px; -fx-text-fill: #94A3B8;");
+        lblRoundOff.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
         lblRoundOff.setMinWidth(Region.USE_PREF_SIZE);
         gstRow.getChildren().addAll(lblCgst, lblSgst, lblRoundOff);
         taxStats.getChildren().addAll(line1, gstRow);
@@ -1087,7 +1119,7 @@ public class PurchaseEntryView {
         payInputs.setMinWidth(Region.USE_PREF_SIZE);
 
         Label lblTcsTag = new Label("TCS (₹):");
-        lblTcsTag.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #CBD5E1;");
+        lblTcsTag.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #475569;");
         lblTcsTag.setMinWidth(Region.USE_PREF_SIZE);
 
         txtTcsAmount = new TextField("0.00");
@@ -1097,7 +1129,7 @@ public class PurchaseEntryView {
         txtTcsAmount.textProperty().addListener((obs, o, n) -> recalculateTotals());
 
         Label lblPaidTag = new Label("Paid (₹):");
-        lblPaidTag.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #E2E8F0;");
+        lblPaidTag.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #1E293B;");
         lblPaidTag.setMinWidth(Region.USE_PREF_SIZE);
 
         txtPaidAmount = new TextField("0.00");
@@ -1110,10 +1142,10 @@ public class PurchaseEntryView {
         balBox.setAlignment(Pos.CENTER_RIGHT);
         balBox.setMinWidth(Region.USE_PREF_SIZE);
         Label lblBalTag = new Label("OUTSTANDING");
-        lblBalTag.setStyle("-fx-font-size: 9px; -fx-font-weight: 700; -fx-text-fill: #FCA5A5;");
+        lblBalTag.setStyle("-fx-font-size: 9px; -fx-font-weight: 700; -fx-text-fill: #DC2626;");
         lblBalTag.setMinWidth(Region.USE_PREF_SIZE);
         lblBalanceAmount = new Label("₹ 0.00");
-        lblBalanceAmount.setStyle("-fx-font-size: 13px; -fx-font-weight: 800; -fx-text-fill: #F87171;");
+        lblBalanceAmount.setStyle("-fx-font-size: 13px; -fx-font-weight: 800; -fx-text-fill: #DC2626;");
         lblBalanceAmount.setMinWidth(Region.USE_PREF_SIZE);
         balBox.getChildren().addAll(lblBalTag, lblBalanceAmount);
 
@@ -1123,10 +1155,10 @@ public class PurchaseEntryView {
         grandBox.setAlignment(Pos.CENTER_RIGHT);
         grandBox.setMinWidth(Region.USE_PREF_SIZE);
         Label lblGrandTag = new Label("TOTAL INVOICE VALUE");
-        lblGrandTag.setStyle("-fx-font-size: 9.5px; -fx-font-weight: 700; -fx-text-fill: #94A3B8;");
+        lblGrandTag.setStyle("-fx-font-size: 9.5px; -fx-font-weight: 700; -fx-text-fill: #64748B;");
         lblGrandTag.setMinWidth(Region.USE_PREF_SIZE);
         lblGrandTotal = new Label("₹ 0.00");
-        lblGrandTotal.setStyle("-fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: #10B981;");
+        lblGrandTotal.setStyle("-fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: #059669;");
         lblGrandTotal.setMinWidth(Region.USE_PREF_SIZE);
         grandBox.getChildren().addAll(lblGrandTag, lblGrandTotal);
 
@@ -1135,8 +1167,14 @@ public class PurchaseEntryView {
         HBox actionRow = new HBox(10);
         actionRow.setAlignment(Pos.CENTER_RIGHT);
 
+        chkUpdateBuyPrice = new CheckBox("Update Master Buy Price");
+        chkUpdateBuyPrice.setSelected(true);
+        chkUpdateBuyPrice.setStyle("-fx-font-size: 11.5px; -fx-font-weight: 700; -fx-text-fill: #2563EB;");
+        chkUpdateBuyPrice.setTooltip(new Tooltip("When checked, modified buy prices in this bill also update each product's master buy price."));
+        chkUpdateBuyPrice.setMinWidth(Region.USE_PREF_SIZE);
+
         Label lblShortcuts = new Label("F2: Search  |  F6: Save  |  F7: Save & PDF  |  Esc: Cancel");
-        lblShortcuts.setStyle("-fx-font-size: 11px; -fx-text-fill: #94A3B8;");
+        lblShortcuts.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
         Region actSpacer = new Region();
         HBox.setHgrow(actSpacer, Priority.ALWAYS);
 
@@ -1157,7 +1195,7 @@ public class PurchaseEntryView {
         btnSavePdf.setMinWidth(Region.USE_PREF_SIZE);
         btnSavePdf.setOnAction(e -> savePurchase(true));
 
-        actionRow.getChildren().addAll(lblShortcuts, actSpacer, btnCancel, btnSave, btnSavePdf);
+        actionRow.getChildren().addAll(chkUpdateBuyPrice, lblShortcuts, actSpacer, btnCancel, btnSave, btnSavePdf);
         box.getChildren().addAll(topSummaryRow, actionRow);
         return box;
     }
@@ -1584,6 +1622,7 @@ public class PurchaseEntryView {
         p.setBalanceAmount(balanceAmount);
         p.setStatus(balanceAmount <= 0.01 ? "PAID" : (paidAmount <= 0.01 ? "CREDIT" : "PARTIAL"));
         p.setCreatedBy(AuthenticationService.getCurrentUser() != null ? AuthenticationService.getCurrentUser().getUsername() : "admin");
+        p.setUpdateMasterBuyPrice(chkUpdateBuyPrice == null || chkUpdateBuyPrice.isSelected());
         p.setItems(new ArrayList<>(itemList));
 
         boolean success = isEditMode

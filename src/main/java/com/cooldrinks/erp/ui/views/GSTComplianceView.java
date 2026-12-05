@@ -158,7 +158,7 @@ public class GSTComplianceView {
         btnTabGstr2.setStyle(inactiveStyle);
         btnTabGstr3b.setStyle(inactiveStyle);
 
-        String activeStyle = "-fx-background-color: #1E293B; -fx-border-color: #1E293B; -fx-text-fill: #FACC15; -fx-font-weight: bold; -fx-font-size: 14px; -fx-background-radius: 8px; -fx-cursor: hand;";
+        String activeStyle = "-fx-background-color: #EFF6FF; -fx-border-color: #2563EB; -fx-text-fill: #1D4ED8; -fx-font-weight: bold; -fx-font-size: 14px; -fx-background-radius: 8px; -fx-border-radius: 8px; -fx-cursor: hand;";
 
         if ("GSTR1".equals(tabId)) {
             btnTabGstr1.setStyle(activeStyle);
