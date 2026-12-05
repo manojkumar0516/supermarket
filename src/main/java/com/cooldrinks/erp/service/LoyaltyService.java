@@ -62,7 +62,7 @@ public class LoyaltyService {
         }
     }
 
-    private record ProductCategoryInfo(int categoryId, String categoryName, Integer configuredPoints) {}
+    private record ProductCategoryInfo(int categoryId, String categoryName, Double ratePer100) {}
 
     // ------------------------------------------------------------------ rules
 
@@ -90,12 +90,12 @@ public class LoyaltyService {
     }
 
     public static int pointsEarnedFor(double amountPaid, Rules r) {
-        if (!r.enabled || amountPaid + 0.001 < r.spendPerPoint) return 0;
-        return 1;
+        if (!r.enabled || amountPaid <= 0) return 0;
+        return (int) Math.floor((amountPaid + 0.0001) / r.spendPerPoint);
     }
 
     public static double defaultPer100(Rules r) {
-        return 1.0;
+        return r.spendPerPoint > 0 ? 100.0 / r.spendPerPoint : 1.0;
     }
 
     /** Points configured per product (from its category, or 1 if unset). */
@@ -122,7 +122,7 @@ public class LoyaltyService {
         try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
             while (rs.next()) {
                 double raw = rs.getDouble(4);
-                Integer pts = rs.wasNull() ? null : (int) Math.round(Math.max(0.0, raw));
+                Double pts = rs.wasNull() ? null : Math.max(0.0, raw);
                 map.put(rs.getInt(1), new ProductCategoryInfo(rs.getInt(2), rs.getString(3), pts));
             }
         }
@@ -130,20 +130,21 @@ public class LoyaltyService {
     }
 
     /**
-     * Computes category-wise loyalty points for a bill:
-     * Each distinct non-wholesale category present in the bill contributes its configured points once;
-     * points are awarded only when the bill total reaches at least {@code r.spendPerPoint} (default Rs.100)
-     * and some cash/UPI/card amount (> 0) is part of the bill.
+     * Category-wise loyalty points for a bill, as the shop asked: each category has its own
+     * "points for every Rs.100 spent" (Settings > Loyalty Points / Manage Categories; empty = 1).
+     * A category earns (amount spent in that category x its rate / 100). Lines sold at the wholesale
+     * price (WS) earn nothing. When part of the bill is paid with points, only the part paid with
+     * money earns (all categories reduced in the same proportion). Whole points only.
      */
     public static BillPointsBreakdown breakdownForItems(Connection conn, List<SaleItem> items,
                                                         double moneyPaid, double grandTotal, Rules r) throws SQLException {
-        double minBill = r.spendPerPoint > 0 ? r.spendPerPoint : 100.0;
-        if (!r.enabled || items == null || items.isEmpty()) {
-            return new BillPointsBreakdown(List.of(), 0, 0, false, minBill);
+        if (!r.enabled || items == null || items.isEmpty() || grandTotal <= 0) {
+            return new BillPointsBreakdown(List.of(), 0, 0, false, 100.0);
         }
 
         Map<Integer, ProductCategoryInfo> prodCats = loadProductCategories(conn);
-        Map<String, CategoryPoint> distinctCategories = new LinkedHashMap<>();
+        Map<String, double[]> spent = new LinkedHashMap<>();      // key -> {amount, rate}
+        Map<String, String[]> names = new LinkedHashMap<>();      // key -> {id, name}
 
         for (SaleItem it : items) {
             if ("WS".equalsIgnoreCase(it.getUnit()) || it.getTotal() <= 0) continue;
@@ -151,19 +152,25 @@ public class LoyaltyService {
             int cid = info != null ? info.categoryId() : 0;
             String cname = info != null && info.categoryName() != null && !info.categoryName().isBlank()
                     ? info.categoryName().trim() : "General";
-            int pts = (info != null && info.configuredPoints() != null) ? info.configuredPoints() : 1;
-
+            double rate = (info != null && info.ratePer100() != null) ? info.ratePer100() : defaultPer100(r);
             String key = cid > 0 ? "id:" + cid : "name:" + cname.toLowerCase();
-            distinctCategories.putIfAbsent(key, new CategoryPoint(cid, cname, pts));
+            spent.computeIfAbsent(key, k -> new double[]{0, rate})[0] += it.getTotal();
+            names.putIfAbsent(key, new String[]{String.valueOf(cid), cname});
         }
 
-        List<CategoryPoint> list = new ArrayList<>(distinctCategories.values());
-        int potential = list.stream().mapToInt(CategoryPoint::points).sum();
-        boolean thresholdMet = (grandTotal + 0.001 >= minBill) && (moneyPaid > 0.001) && potential > 0;
-        int awarded = thresholdMet ? potential : 0;
-        return new BillPointsBreakdown(list, potential, awarded, thresholdMet, minBill);
+        double share = Math.max(0, Math.min(1.0, moneyPaid / grandTotal));
+        List<CategoryPoint> list = new ArrayList<>();
+        double raw = 0;
+        for (var en : spent.entrySet()) {
+            double catRaw = en.getValue()[0] * en.getValue()[1] / 100.0;
+            raw += catRaw;
+            String[] n = names.get(en.getKey());
+            list.add(new CategoryPoint(Integer.parseInt(n[0]), n[1], (int) Math.floor(catRaw * share + 0.0001)));
+        }
+        int potential = (int) Math.floor(raw + 0.0001);
+        int awarded = (int) Math.floor(raw * share + 0.0001);
+        return new BillPointsBreakdown(list, potential, awarded, awarded > 0, 100.0);
     }
-
     public static int pointsForItems(List<SaleItem> items, double moneyPaid, double grandTotal,
                                      Map<Integer, Double> rates, Rules r) {
         if (!r.enabled || items == null || items.isEmpty()) return 0;

@@ -237,7 +237,7 @@ public class ReceiptPrinter {
     }
 
     /**
-     * Saves the bill as a crisp PDF centered on an A4 page (same layout, Tamil rendered cleanly).
+     * Saves the bill as a crisp PDF on a page the size of the bill (same layout, Tamil rendered cleanly).
      */
     public static boolean savePdf(Sale sale, File file) {
         return savePdf(sale, file, getBillLanguage());
@@ -265,11 +265,9 @@ public class ReceiptPrinter {
             com.lowagie.text.Image image = com.lowagie.text.Image.getInstance(png);
             float w = image.getWidth() / PDF_SCALE, h = image.getHeight() / PDF_SCALE;
             image.scaleAbsolute(w, h);
-            float pageW = Math.max(com.lowagie.text.PageSize.A4.getWidth(), w + 60f);
-            float pageH = Math.max(com.lowagie.text.PageSize.A4.getHeight(), h + 72f);
-            float x = (pageW - w) / 2f;
-            float y = pageH - 36f - h;
-            image.setAbsolutePosition(x, y);
+            // Page the size of the bill itself, so it looks like the printed bill on a phone (WhatsApp).
+            float pageW = w, pageH = h;
+            image.setAbsolutePosition(0, 0);
             com.lowagie.text.Document doc = new com.lowagie.text.Document(new com.lowagie.text.Rectangle(pageW, pageH), 0, 0, 0, 0);
             try (java.io.FileOutputStream fos = new java.io.FileOutputStream(file)) {
                 com.lowagie.text.pdf.PdfWriter.getInstance(doc, fos);
@@ -438,316 +436,145 @@ public class ReceiptPrinter {
     }
 
     /**
-     * Exact Annachi Supermarket Bill Format:
-     *  - Outer receipt frame
-     *  - Top 3-column header: WhatsApp Order QR | Annachi Logo | UPI Payment QR
-     *  - Centered Shop Name, Address | Phone, GSTIN
-     *  - Single outer-bordered Bill Info + Grid Item Table (S.No | Item | Qty | Amount)
-     *  - Left Total MRP / Discount + Right Big Total + Centered Green Savings Banner
-     *  - 2-Column Payment & Taxable / CGST + SGST Split
-     *  - Loyalty Points (Today + Category breakdown + Previous + Total + Redeem Threshold)
-     *  - App Store / Google Play & Social Follow Footer + Return Policy
+     * The shop's bill format (same as the sample bill the shop gave):
+     *   Shop name / Address | Phone / Bill No + Date / Item - Amount /
+     *   each item: name (bold) + amount, then "MRP | Rate | Qty" /
+     *   Total MRP, Discount (green), big TOTAL, "You saved" (green) /
+     *   payment, received, change / points / QR codes (WhatsApp order + UPI pay) / thank you.
      */
     public static VBox buildReceipt(Sale sale, CompanySettings company, double width, BillLanguage lang) {
-        boolean narrow = width < 155;
+        boolean narrow = width < 150;
         boolean ta = lang != BillLanguage.EN;
-        double base = narrow ? 7.2 : 8.2;
+        double base = narrow ? 7.5 : 8.5;
         String family = pickFont();
         Words w = Words.of(lang);
 
-        VBox box = new VBox(3);
+        VBox box = new VBox(2);
         box.setPrefWidth(width);
         box.setMinWidth(width);
         box.setMaxWidth(width);
-        box.setPadding(new Insets(6));
-        box.setStyle("-fx-background-color: white; -fx-border-color: #111827; -fx-border-width: 1px;");
+        box.setPadding(new Insets(4, 2, 8, 2));
+        box.setStyle("-fx-background-color: white;");
+        // Already in the right language and sized for paper: keep Tamil translation and Text-size away.
         box.getStyleClass().addAll("no-translate", com.cooldrinks.erp.ui.TextSize.SKIP_CLASS);
 
-        double innerW = width - 14;
-
-        // ---- 1. Top 3-Column Header: WhatsApp QR | Annachi Logo | UPI QR ----
-        double qrSize = Math.max(32, Math.round(innerW * 0.21));
-        double sideColW = Math.round(innerW * 0.30);
-
-        String shopPhoneDigits = nz(company != null ? company.getPhone() : "").replaceAll("\\D", "");
-        if (shopPhoneDigits.isEmpty()) shopPhoneDigits = "917871745188";
-        else if (shopPhoneDigits.length() == 10) shopPhoneDigits = "91" + shopPhoneDigits;
-        String waPayload = "https://wa.me/" + shopPhoneDigits;
-
-        String rawUpi = company != null ? nz(company.getUpiId()) : "";
-        if (rawUpi.isEmpty()) {
-            String p10 = shopPhoneDigits.length() > 10 ? shopPhoneDigits.substring(shopPhoneDigits.length() - 10) : shopPhoneDigits;
-            rawUpi = p10 + "@upi";
-        }
-        String upiPayload = "upi://pay?pa=" + urlEncode(rawUpi)
-                + "&pn=" + urlEncode("Annachi Supermarket")
-                + "&am=" + FormatUtils.formatTwoDecimals(Math.max(0, sale.getGrandTotal()))
-                + "&cu=INR";
-
-        VBox leftQrCol = buildQrColumn(
-                "QR Code",
-                waPayload,
-                qrSize,
-                sideColW,
-                ta ? "வாட்ஸ்அப் மூலம்\nஆர்டர் செய்ய\nஸ்கேன் செய்யவும்!" : "Scan to order\non WhatsApp!",
-                family, base - 2.3);
-
-        ImageView logo = AppConfig.createLogoView(company != null ? company.getLogoPath() : null,
-                Math.round(innerW * 0.35), Math.round(innerW * 0.31));
-        VBox centerLogoCol = new VBox();
-        centerLogoCol.setAlignment(Pos.TOP_CENTER);
-        HBox.setHgrow(centerLogoCol, Priority.ALWAYS);
-        if (logo != null) centerLogoCol.getChildren().add(logo);
-
-        VBox rightQrCol = buildQrColumn(
-                "UPI QR Code",
-                upiPayload,
-                qrSize,
-                sideColW,
-                ta ? "ஆன்லைனில் பணம்\nசெலுத்த ஸ்கேன்\nசெய்யவும்" : "Scan to pay\nonline via UPI",
-                family, base - 2.3);
-
-        HBox topHeaderRow = new HBox(2, leftQrCol, centerLogoCol, rightQrCol);
-        topHeaderRow.setAlignment(Pos.TOP_CENTER);
-        topHeaderRow.setPrefWidth(innerW);
-        topHeaderRow.setMaxWidth(innerW);
-        box.getChildren().add(topHeaderRow);
-
-        // ---- 2. Shop Name, Address | Phone, GSTIN ----
-        box.getChildren().add(center(shopDisplayName(company, lang), family, base + 4.5, true, innerW));
+        // ---- Shop ----
+        box.getChildren().add(center(shopDisplayName(company, lang), family, base + 5, true, width));
         String place = joinNonEmpty("  |  ",
                 joinNonEmpty(", ", company != null ? company.getAddress() : "", company != null ? company.getCity() : ""),
                 company != null ? company.getPhone() : "");
-        if (!place.isEmpty()) {
-            box.getChildren().add(center(place, family, base - 1.3, false, innerW));
-        }
-        if (company != null && !nz(company.getGstin()).isEmpty()) {
-            box.getChildren().add(center("GSTIN: " + company.getGstin().trim(), family, base - 1.4, false, innerW));
-        }
+        if (!place.isEmpty()) box.getChildren().add(center(place, family, base, false, width));
+        boolean gstShop = company != null && !nz(company.getGstin()).isEmpty();
+        if (gstShop) box.getChildren().add(center("GSTIN: " + company.getGstin().trim(), family, base - 1, false, width));
+        box.getChildren().add(solid(width));
 
-        // ---- 3. Boxed Bill Info + Items Grid Table ----
-        VBox tableBox = new VBox(0);
-        tableBox.setPrefWidth(innerW);
-        tableBox.setMaxWidth(innerW);
-        tableBox.setStyle("-fx-border-color: #111827; -fx-border-width: 0.9px; -fx-background-color: white;");
+        // ---- Bill no / date ----
+        addPair(box, w.billNo() + " " + nz(sale.getInvoiceNo()),
+                w.date() + " " + billDate(sale.getInvoiceDate()), family, base + 0.5, false, width);
+        if (sale.isWholesale()) box.getChildren().add(center(w.wholesale(), family, base, true, width));
+        box.getChildren().add(solid(width));
 
-        double tableW = innerW - 2;
-
-        VBox infoHeader = new VBox(2);
-        infoHeader.setPadding(new Insets(4, 5, 4, 5));
-        infoHeader.setStyle("-fx-border-color: transparent transparent #111827 transparent; -fx-border-width: 0 0 0.9px 0;");
-
-        addPair(infoHeader, w.billNo() + " " + nz(sale.getInvoiceNo()),
-                w.date() + " " + billDate(sale.getInvoiceDate()), family, base - 0.5, false, tableW - 10);
-
-        String cust = customerDisplay(sale);
-        if (!cust.isEmpty()) {
-            infoHeader.getChildren().add(left(w.customer() + " " + cust, family, base - 0.7, false, tableW - 10));
-        }
-        if (sale.isWholesale()) {
-            infoHeader.getChildren().add(center(w.wholesale(), family, base - 0.5, true, tableW - 10));
-        }
-        tableBox.getChildren().add(infoHeader);
-
-        // Grid Columns: S.No | Item | Qty | Amount
-        double wSno = Math.round(tableW * 0.13);
-        double wQty = Math.round(tableW * 0.13);
-        double wAmt = Math.round(tableW * 0.24);
-        double wItem = tableW - wSno - wQty - wAmt;
-
-        HBox gridHeader = buildGridRow(
-                "S.No", wSno, Pos.CENTER,
-                w.item(), wItem, Pos.CENTER_LEFT,
-                "Qty", wQty, Pos.CENTER,
-                w.amount(), wAmt, Pos.CENTER_RIGHT,
-                family, base - 0.4, true, true
-        );
-        tableBox.getChildren().add(gridHeader);
-
+        // ---- Items ----
+        box.getChildren().add(lr(w.item(), w.amount(), family, base + 0.5, true, width));
+        box.getChildren().add(solid(width));
         double totalMrp = 0;
+        int count = 0;
         if (sale.getItems() != null) {
-            int rowNum = 1;
-            int totalRows = sale.getItems().size();
             for (SaleItem it : sale.getItems()) {
-                String name = itemName(it, lang);
+                if (count++ > 0) box.getChildren().add(thin(width));
+                box.getChildren().add(lr(itemName(it, lang), money(it.getTotal()), family, base + 0.5, true, width));
                 StringBuilder sub = new StringBuilder();
-                if (it.getMrp() > 0.005) sub.append("MRP ").append(money(it.getMrp())).append(" | ");
+                if (it.getMrp() > it.getRate() + 0.005) sub.append("MRP ").append(money(it.getMrp())).append("  |  ");
                 sub.append(w.rate()).append(" ").append(money(it.getRate()));
-                sub.append(" | ").append(w.qty()).append(" ").append(it.getQty());
+                sub.append("  |  ").append(w.qty()).append(" ").append(it.getQty());
                 if ("BOX".equalsIgnoreCase(it.getUnit())) sub.append(" ").append(w.box());
-
-                VBox itemCell = new VBox(1);
-                itemCell.setPadding(new Insets(3, 4, 3, 4));
-                itemCell.setPrefWidth(wItem);
-                itemCell.setMinWidth(wItem);
-                itemCell.setMaxWidth(wItem);
-                itemCell.getChildren().addAll(
-                        left(name, family, base - 0.3, true, wItem - 8),
-                        left(sub.toString(), family, base - 1.6, false, wItem - 8)
-                );
-
-                HBox dataRow = buildGridItemRow(
-                        rowNum + ".", wSno,
-                        itemCell,
-                        String.valueOf(it.getQty()), wQty,
-                        money(it.getTotal()), wAmt,
-                        family, base - 0.3, rowNum < totalRows
-                );
-                tableBox.getChildren().add(dataRow);
-                rowNum++;
-
-                double lineMrp = (it.getMrp() > 0 ? Math.max(it.getMrp(), it.getRate()) : it.getRate()) * it.getQty();
-                totalMrp += lineMrp;
+                box.getChildren().add(left(sub.toString(), family, base - 0.5, false, width));
+                totalMrp += (it.getMrp() > 0 ? Math.max(it.getMrp(), it.getRate()) : it.getRate()) * it.getQty();
             }
         }
-        box.getChildren().add(tableBox);
+        box.getChildren().add(solid(width));
 
-        // ---- 4. Totals Split Row + Centered Green Savings Banner ----
+        // ---- Totals ----
         double total = sale.getGrandTotal();
         double saved = Math.round((totalMrp - total) * 100.0) / 100.0;
-
-        HBox totalsSplit = new HBox(6);
-        totalsSplit.setAlignment(Pos.CENTER_LEFT);
-        totalsSplit.setPadding(new Insets(4, 2, 2, 2));
-        totalsSplit.setPrefWidth(innerW);
-        totalsSplit.setMaxWidth(innerW);
-
-        VBox leftTotals = new VBox(2);
-        leftTotals.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(leftTotals, Priority.ALWAYS);
-        if (totalMrp > 0.005) {
-            leftTotals.getChildren().add(label(w.totalMrp() + ": " + money(totalMrp), family, base - 0.3, false));
-        }
         if (saved > 0.005) {
-            leftTotals.getChildren().add(label(w.discount() + ": " + money(saved), family, base - 0.3, false));
+            box.getChildren().add(lr(w.totalMrp(), money(totalMrp), family, base + 0.5, false, width));
+            Node disc = lr(w.discount(), money(saved), family, base + 0.5, false, width);
+            Label discValue = (Label) ((HBox) disc).getChildren().get(2);
+            discValue.setTextFill(SAVING_GREEN);
+            discValue.setStyle(fontCss(family, base + 0.5, true));
+            box.getChildren().add(disc);
+            box.getChildren().add(solid(width));
         }
-
-        VBox rightGrandTotal = new VBox(0);
-        rightGrandTotal.setAlignment(Pos.CENTER_RIGHT);
-        rightGrandTotal.setMinWidth(Region.USE_PREF_SIZE);
-        Label lblTotalTitle = label(w.total() + ":", family, base + 4.5, true);
-        lblTotalTitle.setWrapText(false);
-        Label lblTotalVal = label(money(total), family, base + 5.5, true);
-        lblTotalVal.setWrapText(false);
-        rightGrandTotal.getChildren().addAll(lblTotalTitle, lblTotalVal);
-
-        totalsSplit.getChildren().addAll(leftTotals, rightGrandTotal);
-        box.getChildren().add(totalsSplit);
-
+        box.getChildren().add(lr(w.total(), money(total), family, base + 6, true, width));
         if (saved > 0.005) {
-            String savingText = ta
-                    ? "இந்த பில்லில் நீங்கள் சேமித்த தொகை: " + money(saved) + "!"
-                    : "You saved " + money(saved) + " on this bill!";
-            Label s = (Label) center(savingText, family, base + 1.5, true, innerW);
+            Label s = (Label) center(w.saved() + " " + money(saved), family, base + 2, true, width);
             s.setTextFill(SAVING_GREEN);
-            s.setPadding(new Insets(2, 0, 2, 0));
             box.getChildren().add(s);
         }
-        box.getChildren().add(solid(innerW));
+        box.getChildren().add(solid(width));
 
-        // ---- 5. 2-Column Payment & GST Breakdown Split ----
+        // ---- Payment ----
         if (sale.getPointsValue() > 0.005) {
-            box.getChildren().add(lr(w.paidByPoints() + " (" + sale.getPointsRedeemed() + ")", "-" + money(sale.getPointsValue()), family, base - 0.8, false, innerW));
+            box.getChildren().add(lr(w.paidByPoints() + " (" + sale.getPointsRedeemed() + ")", "-" + money(sale.getPointsValue()), family, base, false, width));
         }
         double moneyPaid = Math.max(0, sale.getPaidAmount() - sale.getPointsValue());
         double received = sale.getCashReceived() > 0 ? sale.getCashReceived() : moneyPaid;
+        box.getChildren().add(left(w.payment() + " " + payModeName(sale.getPaymentType(), lang), family, base - 0.5, false, width));
+        box.getChildren().add(left(w.received() + "  " + money(received), family, base - 0.5, false, width));
         double change = Math.round((received - moneyPaid) * 100.0) / 100.0;
-        double gst = sale.getCgst() + sale.getSgst() + sale.getIgst();
-
-        HBox payTaxSplit = new HBox(6);
-        payTaxSplit.setAlignment(Pos.CENTER_LEFT);
-        payTaxSplit.setPadding(new Insets(2, 2, 2, 2));
-        payTaxSplit.setPrefWidth(innerW);
-        payTaxSplit.setMaxWidth(innerW);
-
-        VBox leftPayCol = new VBox(2);
-        leftPayCol.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(leftPayCol, Priority.ALWAYS);
-        leftPayCol.getChildren().add(label((ta ? "பணம் செலுத்திய முறை: " : w.payment() + " ")
-                + payModeName(sale.getPaymentType(), lang), family, base - 1.1, false));
-        if (gst > 0.005) {
-            leftPayCol.getChildren().add(label((ta ? "CGST + SGST தொகை: " : "CGST + SGST Total: ")
-                    + money(total), family, base - 1.1, false));
-        } else {
-            leftPayCol.getChildren().add(label(w.received() + " " + money(received), family, base - 1.1, false));
-        }
+        if (change > 0.005) box.getChildren().add(left(w.change() + " " + money(change), family, base - 0.5, false, width));
         if (sale.getBalanceAmount() > 0.005) {
-            Label dueLbl = label(w.due() + " " + money(sale.getBalanceAmount()), family, base - 0.8, true);
-            dueLbl.setTextFill(Color.web("#DC2626"));
-            leftPayCol.getChildren().add(dueLbl);
+            box.getChildren().add(lr(w.due(), money(sale.getBalanceAmount()), family, base, true, width));
         }
 
-        Region vertLine = new Region();
-        vertLine.setPrefWidth(0.9);
-        vertLine.setMinWidth(0.9);
-        vertLine.setMaxWidth(0.9);
-        vertLine.setStyle("-fx-background-color: #6B7280;");
+        // ---- GST (small): only for a GST-registered shop and a bill with tax ----
+        double gst = sale.getCgst() + sale.getSgst() + sale.getIgst();
+        if (gst > 0.005 && gstShop) {
+            box.getChildren().add(thin(width));
+            box.getChildren().add(lr(w.taxable(), FormatUtils.formatTwoDecimals(sale.getSubtotal()), family, base - 1.5, false, width));
+            box.getChildren().add(lr("CGST + SGST", FormatUtils.formatTwoDecimals(sale.getCgst()) + " + " + FormatUtils.formatTwoDecimals(sale.getSgst()), family, base - 1.5, false, width));
+        }
 
-        VBox rightTaxCol = new VBox(2);
-        rightTaxCol.setAlignment(Pos.CENTER_RIGHT);
-        rightTaxCol.setMinWidth(Region.USE_PREF_SIZE);
-        if (gst > 0.005) {
-            rightTaxCol.getChildren().add(label(FormatUtils.formatTwoDecimals(sale.getSubtotal()), family, base - 1.1, false));
-            rightTaxCol.getChildren().add(label(FormatUtils.formatTwoDecimals(sale.getCgst()) + " + "
-                    + FormatUtils.formatTwoDecimals(sale.getSgst()), family, base - 1.1, false));
+        // ---- Points ----
+        if (sale.getPointsEarned() > 0 || sale.getPointsRedeemed() > 0) {
+            box.getChildren().add(thin(width));
+            int balance = sale.getCustomerId() > 0 ? LoyaltyService.getBalance(sale.getCustomerId()) : sale.getPointsBalance();
+            box.getChildren().add(center("⭐ " + w.points() + ": +" + sale.getPointsEarned() + "   |   " + w.balance() + ": " + balance, family, base, true, width));
+        }
+
+        // ---- QR codes: order on WhatsApp | pay by UPI ----
+        box.getChildren().add(solid(width));
+        String shopPhoneDigits = nz(company != null ? company.getPhone() : "").replaceAll("\\D", "");
+        if (shopPhoneDigits.length() == 10) shopPhoneDigits = "91" + shopPhoneDigits;
+        String rawUpi = company != null ? nz(company.getUpiId()) : "";
+        if (rawUpi.isEmpty() && shopPhoneDigits.length() >= 10) rawUpi = shopPhoneDigits.substring(shopPhoneDigits.length() - 10) + "@upi";
+        double colW = Math.floor(width / 2.0) - 2;
+        double qrSize = Math.max(36, Math.round(width * 0.30));
+        HBox qrRow = new HBox(4);
+        qrRow.setAlignment(Pos.TOP_CENTER);
+        if (!shopPhoneDigits.isEmpty()) {
+            qrRow.getChildren().add(buildQrColumn("WhatsApp", "https://wa.me/" + shopPhoneDigits, qrSize, colW,
+                    ta ? "ஆர்டர் செய்ய ஸ்கேன் செய்யவும்" : "Scan to order on WhatsApp", family, base - 1.8));
+        }
+        if (!rawUpi.isEmpty()) {
+            String upiPayload = "upi://pay?pa=" + urlEncode(rawUpi)
+                    + "&pn=" + urlEncode(shopDisplayName(company, BillLanguage.EN))
+                    + "&am=" + FormatUtils.formatTwoDecimals(Math.max(0, total)).replace(",", "")
+                    + "&cu=INR";
+            qrRow.getChildren().add(buildQrColumn("UPI", upiPayload, qrSize, colW,
+                    ta ? "UPI மூலம் பணம் செலுத்த ஸ்கேன் செய்யவும்" : "Scan to pay by UPI", family, base - 1.8));
+        }
+        if (!qrRow.getChildren().isEmpty()) {
+            box.getChildren().add(qrRow);
+            box.getChildren().add(solid(width));
         } else {
-            rightTaxCol.getChildren().add(label(money(moneyPaid), family, base - 1.1, false));
-            if (change > 0.005) {
-                rightTaxCol.getChildren().add(label(w.change() + " " + money(change), family, base - 1.3, false));
-            }
+            box.getChildren().add(thin(width));
         }
 
-        payTaxSplit.getChildren().addAll(leftPayCol, vertLine, rightTaxCol);
-        box.getChildren().add(payTaxSplit);
-        box.getChildren().add(solid(innerW));
-
-        // ---- 6. Loyalty Points (Today + Category breakdown + Previous + Total + Redeem Target) ----
-        int currentCustBal = sale.getCustomerId() > 0 ? LoyaltyService.getBalance(sale.getCustomerId()) : sale.getPointsBalance();
-        if (sale.getPointsEarned() > 0 || sale.getPointsRedeemed() > 0 || currentCustBal > 0) {
-            int prevBal = LoyaltyService.previousBalanceForSale(
-                    sale.getCustomerId(), sale.getId(), sale.getPointsEarned(), sale.getPointsRedeemed());
-            LoyaltyService.Rules rules = LoyaltyService.loadRules();
-
-            String ptsHead = ta
-                    ? "★ உங்களது இன்றைய புள்ளிகள்: +" + sale.getPointsEarned() + "  |  மொத்த இருப்புப் புள்ளிகள்: " + currentCustBal
-                    : "★ Today's Points: +" + sale.getPointsEarned() + "  |  Total Points Balance: " + currentCustBal;
-            box.getChildren().add(center(ptsHead, family, base - 0.6, true, innerW));
-
-            if (sale.getPointsEarned() > 0) {
-                LoyaltyService.BillPointsBreakdown bd = LoyaltyService.breakdownForSale(sale);
-                String catStr = bd != null ? bd.formatCategories() : "";
-                String detailLine = (ta ? "முந்தைய புள்ளிகள்: " : "Previous: ") + prevBal
-                        + (catStr.isEmpty() ? "" : "  (" + catStr + ")");
-                box.getChildren().add(center(detailLine, family, base - 1.7, false, innerW));
-            } else if (prevBal > 0 || sale.getPointsRedeemed() > 0) {
-                String detailLine = (ta ? "முந்தைய புள்ளிகள்: " : "Previous: ") + prevBal
-                        + (sale.getPointsRedeemed() > 0 ? (ta ? "  |  பயன்படுத்தியது: -" : "  |  Redeemed: -") + sale.getPointsRedeemed() : "");
-                box.getChildren().add(center(detailLine, family, base - 1.7, false, innerW));
-            }
-
-            if (rules.minRedeem > 0) {
-                long rewardAmt = Math.round(rules.minRedeem * rules.pointValue);
-                String targetLine = ta
-                        ? rules.minRedeem + " புள்ளிகள் சேர்ந்தால் ₹" + rewardAmt + " தள்ளுபடி!"
-                        : "Collect " + rules.minRedeem + " points for ₹" + rewardAmt + " discount!";
-                box.getChildren().add(center(targetLine, family, base - 1.6, false, innerW));
-            }
-            box.getChildren().add(thin(innerW));
-        }
-
-        // ---- 7. App Download & Social Follow Footer ----
-        box.getChildren().add(buildPromoFooterRow(innerW, family, base, ta));
-        box.getChildren().add(solid(innerW));
-
-        // ---- 8. Thank You & Return Policy ----
-        box.getChildren().add(center(w.thanks(), family, base + 1.5, true, innerW));
-        String exchangeNote = ta
-                ? "பொருட்களை மாற்ற 3 நாட்களுக்குள் பில்லுடன் வரவும்"
-                : "Bring this bill within 3 days for product exchange";
-        box.getChildren().add(center(exchangeNote, family, base - 1.6, false, innerW));
+        box.getChildren().add(center(w.thanks(), family, base + 1.5, true, width));
         return box;
     }
-
     private static VBox buildQrColumn(String title, String payload, double qrSize, double colW,
                                       String caption, String family, double captionSize) {
         VBox col = new VBox(2);
@@ -784,115 +611,6 @@ public class ReceiptPrinter {
             logger.warn("Could not generate QR code for {}", payload, e);
             return null;
         }
-    }
-
-    private static HBox buildGridRow(String c1, double w1, Pos a1,
-                                     String c2, double w2, Pos a2,
-                                     String c3, double w3, Pos a3,
-                                     String c4, double w4, Pos a4,
-                                     String family, double size, boolean bold, boolean bottomSolid) {
-        HBox row = new HBox(0);
-        row.setAlignment(Pos.CENTER_LEFT);
-        String bottomBorder = bottomSolid ? "#111827" : "#9CA3AF";
-        row.setStyle("-fx-border-color: transparent transparent " + bottomBorder + " transparent; -fx-border-width: 0 0 0.8px 0;");
-
-        row.getChildren().addAll(
-                gridTextCell(c1, w1, a1, family, size, bold, true),
-                gridTextCell(c2, w2, a2, family, size, bold, true),
-                gridTextCell(c3, w3, a3, family, size, bold, true),
-                gridTextCell(c4, w4, a4, family, size, bold, false)
-        );
-        return row;
-    }
-
-    private static HBox buildGridItemRow(String sno, double wSno,
-                                         VBox itemCell,
-                                         String qty, double wQty,
-                                         String amt, double wAmt,
-                                         String family, double size, boolean hasNextRow) {
-        HBox row = new HBox(0);
-        row.setAlignment(Pos.CENTER_LEFT);
-        if (hasNextRow) {
-            row.setStyle("-fx-border-color: transparent transparent #9CA3AF transparent; -fx-border-width: 0 0 0.6px 0;");
-        }
-
-        StackPane cSno = gridTextCell(sno, wSno, Pos.CENTER, family, size, false, true);
-        itemCell.setStyle("-fx-border-color: transparent #111827 transparent transparent; -fx-border-width: 0 0.8px 0 0;");
-        HBox.setHgrow(itemCell, Priority.NEVER);
-        StackPane cQty = gridTextCell(qty, wQty, Pos.CENTER, family, size, false, true);
-        StackPane cAmt = gridTextCell(amt, wAmt, Pos.CENTER_RIGHT, family, size, true, false);
-
-        row.getChildren().addAll(cSno, itemCell, cQty, cAmt);
-        return row;
-    }
-
-    private static StackPane gridTextCell(String text, double w, Pos align, String family, double size,
-                                          boolean bold, boolean rightBorder) {
-        Label l = label(text, family, size, bold);
-        l.setWrapText(false);
-        StackPane cell = new StackPane(l);
-        cell.setAlignment(align);
-        cell.setPadding(new Insets(3, 3, 3, 3));
-        cell.setPrefWidth(w);
-        cell.setMinWidth(w);
-        cell.setMaxWidth(w);
-        cell.setMaxHeight(Double.MAX_VALUE);
-        if (rightBorder) {
-            cell.setStyle("-fx-border-color: transparent #111827 transparent transparent; -fx-border-width: 0 0.8px 0 0;");
-        }
-        return cell;
-    }
-
-    private static HBox buildPromoFooterRow(double innerW, String family, double base, boolean ta) {
-        double colW = Math.floor(innerW / 2.0) - 2;
-
-        // Left: App download badges
-        VBox appCol = new VBox(3);
-        appCol.setAlignment(Pos.CENTER);
-        appCol.setPrefWidth(colW);
-        appCol.setMinWidth(colW);
-        appCol.setMaxWidth(colW);
-        appCol.getChildren().add(center(
-                ta ? "எங்கள் புதிய மொபைல் செயலியைப் பதிவிறக்கவும்!" : "Download our mobile app!",
-                family, base - 2.3, true, colW));
-
-        Label badgePlay = new Label("▶ Google Play");
-        badgePlay.setStyle("-fx-background-color: #111827; -fx-text-fill: white; -fx-font-size: 6.5px; -fx-font-weight: bold; -fx-padding: 2px 5px; -fx-background-radius: 3px;");
-        badgePlay.setMinWidth(Region.USE_PREF_SIZE);
-
-        Label badgeApp = new Label("App Store");
-        badgeApp.setStyle("-fx-background-color: #111827; -fx-text-fill: white; -fx-font-size: 6.5px; -fx-font-weight: bold; -fx-padding: 2px 5px; -fx-background-radius: 3px;");
-        badgeApp.setMinWidth(Region.USE_PREF_SIZE);
-
-        HBox storeRow = new HBox(4, badgePlay, badgeApp);
-        storeRow.setAlignment(Pos.CENTER);
-        appCol.getChildren().add(storeRow);
-
-        // Right: Social follow icons
-        VBox socialCol = new VBox(3);
-        socialCol.setAlignment(Pos.CENTER);
-        socialCol.setPrefWidth(colW);
-        socialCol.setMinWidth(colW);
-        socialCol.setMaxWidth(colW);
-        socialCol.getChildren().add(center(
-                ta ? "வாராந்திர ஆஃபர்களை அறிய எங்களைப் பின்தொடரவும்" : "Follow us for weekly offers",
-                family, base - 2.3, true, colW));
-
-        Label ig = new Label("IG");
-        ig.setStyle("-fx-background-color: #E1306C; -fx-text-fill: white; -fx-font-size: 7.5px; -fx-font-weight: 900; -fx-padding: 2px 5px; -fx-background-radius: 4px;");
-        Label fb = new Label("f");
-        fb.setStyle("-fx-background-color: #1877F2; -fx-text-fill: white; -fx-font-size: 8px; -fx-font-weight: 900; -fx-padding: 2px 6px; -fx-background-radius: 4px;");
-
-        HBox socialRow = new HBox(6, ig, fb);
-        socialRow.setAlignment(Pos.CENTER);
-        socialCol.getChildren().add(socialRow);
-
-        HBox promoRow = new HBox(4, appCol, socialCol);
-        promoRow.setAlignment(Pos.CENTER);
-        promoRow.setPadding(new Insets(3, 0, 3, 0));
-        promoRow.setPrefWidth(innerW);
-        promoRow.setMaxWidth(innerW);
-        return promoRow;
     }
 
     private static String urlEncode(String s) {

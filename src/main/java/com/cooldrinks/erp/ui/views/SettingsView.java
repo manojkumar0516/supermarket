@@ -255,15 +255,15 @@ public class SettingsView {
         example.run();
 
         grid.add(chkEnabled, 0, 0, 2, 1);
-        grid.add(new Label("Minimum bill amount for category points (Rs.):"), 0, 1); grid.add(txtSpend, 1, 1);
+        grid.add(new Label("Rupees spent for 1 point (categories without their own rate):"), 0, 1); grid.add(txtSpend, 1, 1);
         grid.add(new Label("Value of 1 point when used (Rs.):"), 0, 2); grid.add(txtValue, 1, 2);
         grid.add(new Label("Minimum points before customer can use them:"), 0, 3); grid.add(txtMin, 1, 3);
         grid.add(lblExample, 0, 4, 2, 1);
 
         // ---- Points by category (owner decides) ----
-        Label lblCatTitle = new Label("Points by category  (added once per category when bill >= Rs.100)");
+        Label lblCatTitle = new Label("Points by category  (points for every Rs.100 spent)");
         lblCatTitle.getStyleClass().add("section-title");
-        Label lblCatHint = new Label("Example: Plastic = 2, Groceries = 3. A Rs.100+ bill containing both earns 2 + 3 = 5 points. Leave empty for 1 default point.");
+        Label lblCatHint = new Label("Example: Groceries = 1, Plastics = 2. Rs.300 of groceries + Rs.200 of plastics earns 3 + 4 = 7 points. Leave empty to use the general rate above. Wholesale-price items earn no points.");
         lblCatHint.getStyleClass().add("points-hint");
         lblCatHint.setWrapText(true);
         GridPane catGrid = new GridPane();

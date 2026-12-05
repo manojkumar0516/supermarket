@@ -51,7 +51,7 @@ public class CategoryManagerDialog {
         Label lblTitle = new Label("MANAGE CATEGORIES & POINTS");
         lblTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
 
-        Label lblSub = new Label("Add categories with points (awarded when a customer's bill is ₹100+).");
+        Label lblSub = new Label("Add categories with points (points for every ₹100 spent in that category).");
         lblSub.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B;");
 
         VBox headerBox = new VBox(2, lblTitle, lblSub);
@@ -320,7 +320,7 @@ public class CategoryManagerDialog {
         grid.setVgap(10);
         grid.add(new Label("Category Name *:"), 0, 0);
         grid.add(txtName, 1, 0);
-        grid.add(new Label("Points (₹100+ Bill):"), 0, 1);
+        grid.add(new Label("Points per ₹100:"), 0, 1);
         grid.add(txtPoints, 1, 1);
 
         final String[] result = {null};
