@@ -385,7 +385,7 @@ public class PurchaseRepository {
         List<PurchaseItem> list = new ArrayList<>();
         String sql = """
             SELECT pi.*, p.name as product_name, p.code as product_code,
-                   COALESCE(NULLIF(pi.pack_size, 0), p.pack_size, 1) as eff_pack_size,
+                   CASE WHEN pi.pack_size > 1 THEN pi.pack_size ELSE COALESCE(NULLIF(p.pack_size, 0), 1) END as eff_pack_size,
                    p.mrp as product_mrp,
                    COALESCE(c.name, 'Uncategorized') as category_name
             FROM purchase_items pi
@@ -510,7 +510,10 @@ public class PurchaseRepository {
     }
 
     private int resolveEffectivePackSize(Connection conn, int productId, int itemPackSize) throws SQLException {
-        if (itemPackSize > 0) return itemPackSize;
+        // A purchase line's pack size is 1 when nobody entered one (PurchaseItem default). Treating that 1 as
+        // real made 2 boxes add only 2 pieces and overwrote the product's pack size with 1. So only a pack size
+        // above 1 overrides the product's own pack size.
+        if (itemPackSize > 1) return itemPackSize;
         String sql = "SELECT pack_size FROM products WHERE id = ?;";
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, productId);
