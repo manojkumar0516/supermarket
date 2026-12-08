@@ -58,9 +58,7 @@ public class Product {
     public void setNameTamil(String nameTamil) { this.nameTamil = nameTamil; }
 
     public double getBoxSellingPrice() {
-        if (boxSellingPrice > 0) return boxSellingPrice;
-        int pack = packSize > 1 ? packSize : 1;
-        return Math.round(sellingRate * pack * 100.0) / 100.0;
+        return boxSellingPrice;
     }
     public void setBoxSellingPrice(double boxSellingPrice) { this.boxSellingPrice = boxSellingPrice; }
 

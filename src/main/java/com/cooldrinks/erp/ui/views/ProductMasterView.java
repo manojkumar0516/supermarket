@@ -179,7 +179,11 @@ public class ProductMasterView {
         colBox.setCellValueFactory(cell -> {
             Product p = cell.getValue();
             int pack = p.getPackSize() > 0 ? p.getPackSize() : 1;
-            return new SimpleStringProperty(FormatUtils.formatTwoDecimals(p.getBoxSellingPrice()) + " (" + pack + " pcs)");
+            double boxPrice = p.getBoxSellingPrice();
+            if (boxPrice <= 0 && pack <= 1) {
+                return new SimpleStringProperty(FormatUtils.formatTwoDecimals(0.0));
+            }
+            return new SimpleStringProperty(FormatUtils.formatTwoDecimals(boxPrice) + " (" + pack + " pcs)");
         });
         colBox.setPrefWidth(130);
         colBox.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 700; -fx-text-fill: #2563EB;");
@@ -460,12 +464,12 @@ public class ProductMasterView {
         TextField txtBoxSellPrice = new TextField(initBoxPrice > 0 ? String.valueOf(initBoxPrice) : "0.00");
         txtBoxSellPrice.setPromptText("Full Box Rate (Bundle)");
 
-        // Auto calculate box rate when piece rate or pack size changes
+        // Auto calculate box rate when piece rate or pack size changes (only for multi-piece packs)
         Runnable autoCalcBox = () -> {
             try {
                 double piece = parseCleanDouble(txtSellPrice, "Piece Selling Price", 0.0);
                 int pack = parseCleanInt(txtPackSize, "Pack Size", 1);
-                if (piece > 0 && pack > 0) {
+                if (piece > 0 && pack > 1) {
                     double calculated = Math.round(piece * pack * 100.0) / 100.0;
                     txtBoxSellPrice.setText(String.valueOf(calculated));
                 }
@@ -645,7 +649,7 @@ public class ProductMasterView {
                 double wholesale = parseCleanDouble(txtWholesalePrice, "Wholesale Price (Rs.)", 0.0);
                 int pack = Math.max(1, parseCleanInt(txtPackSize, "Pack Size (Pcs per Box)", 1));
                 double boxSell = parseCleanDouble(txtBoxSellPrice, "Box / Bundle Price (Rs.)", 0.0);
-                if (boxSell <= 0) {
+                if (boxSell <= 0 && pack > 1) {
                     boxSell = Math.round(sell * pack * 100.0) / 100.0;
                 }
                 double mrpVal = parseCleanDouble(txtMrp, "MRP (Rs.)", 0.0);
