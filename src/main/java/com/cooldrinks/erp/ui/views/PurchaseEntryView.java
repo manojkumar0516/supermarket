@@ -116,8 +116,8 @@ public class PurchaseEntryView {
         VBox leftCatalog = createCategoryCatalogPanel();
         VBox rightWorkspace = createPurchaseWorkspacePanel();
 
-        leftCatalog.prefWidthProperty().bind(centerSplit.widthProperty().multiply(0.34));
-        leftCatalog.setMinWidth(335);
+        leftCatalog.prefWidthProperty().bind(centerSplit.widthProperty().multiply(0.38));
+        leftCatalog.setMinWidth(375);
         HBox.setHgrow(rightWorkspace, Priority.ALWAYS);
 
         centerSplit.getChildren().addAll(leftCatalog, rightWorkspace);
@@ -239,8 +239,10 @@ public class PurchaseEntryView {
             }
         });
 
-        // Default Qty / Batch / Expiry Strip
-        HBox defaultsRow = new HBox(6);
+        // Default Qty / Batch / Expiry Strip (FlowPane so controls never clip on smaller screens)
+        FlowPane defaultsRow = new FlowPane();
+        defaultsRow.setHgap(6);
+        defaultsRow.setVgap(5);
         defaultsRow.setAlignment(Pos.CENTER_LEFT);
         defaultsRow.setStyle("-fx-background-color: #F8FAFC; -fx-padding: 5px 7px; -fx-background-radius: 6px; -fx-border-color: #E2E8F0; -fx-border-radius: 6px;");
 
@@ -250,15 +252,15 @@ public class PurchaseEntryView {
 
         spinDefaultQty = new Spinner<>(1, 10000, 1);
         spinDefaultQty.setEditable(true);
-        spinDefaultQty.setPrefWidth(78);
-        spinDefaultQty.setMinWidth(74);
+        spinDefaultQty.setPrefWidth(68);
+        spinDefaultQty.setMinWidth(64);
 
         Label lblBatTag = new Label("Batch:");
         lblBatTag.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #475569;");
         lblBatTag.setMinWidth(Region.USE_PREF_SIZE);
 
         txtDefaultBatch = new TextField("BAT-" + String.format("%03d", (int) (Math.random() * 900) + 100));
-        txtDefaultBatch.setPrefWidth(78);
+        txtDefaultBatch.setPrefWidth(76);
         txtDefaultBatch.setMinWidth(70);
 
         Label lblExpTag = new Label("Exp:");
@@ -266,10 +268,16 @@ public class PurchaseEntryView {
         lblExpTag.setMinWidth(Region.USE_PREF_SIZE);
 
         dateDefaultExpiry = new DatePicker(LocalDate.now().plusMonths(12));
-        dateDefaultExpiry.setPrefWidth(116);
-        dateDefaultExpiry.setMinWidth(110);
+        dateDefaultExpiry.setPrefWidth(108);
+        dateDefaultExpiry.setMinWidth(104);
 
-        defaultsRow.getChildren().addAll(lblQtyTag, spinDefaultQty, lblBatTag, txtDefaultBatch, lblExpTag, dateDefaultExpiry);
+        HBox qtyGrp = new HBox(4, lblQtyTag, spinDefaultQty);
+        qtyGrp.setAlignment(Pos.CENTER_LEFT);
+        HBox batGrp = new HBox(4, lblBatTag, txtDefaultBatch);
+        batGrp.setAlignment(Pos.CENTER_LEFT);
+        HBox expGrp = new HBox(4, lblExpTag, dateDefaultExpiry);
+        expGrp.setAlignment(Pos.CENTER_LEFT);
+        defaultsRow.getChildren().addAll(qtyGrp, batGrp, expGrp);
 
         // Category Pills
         categoryPillsBar = new FlowPane();
@@ -330,34 +338,42 @@ public class PurchaseEntryView {
         }
     }
 
-    private HBox buildCatalogCell(Product item) {
-        HBox row = new HBox(7);
-        row.setAlignment(Pos.CENTER_LEFT);
-        row.setPadding(new Insets(4, 2, 4, 2));
-        row.prefWidthProperty().bind(listCatalogProducts.widthProperty().subtract(26));
-        row.setMaxWidth(Region.USE_PREF_SIZE);
+    private VBox buildCatalogCell(Product item) {
+        VBox card = new VBox(4);
+        card.setPadding(new Insets(5, 4, 5, 4));
+        card.prefWidthProperty().bind(listCatalogProducts.widthProperty().subtract(24));
+        card.setMaxWidth(Region.USE_PREF_SIZE);
+
+        // Line 1: Code badge + full English Product Name (never squished!)
+        HBox topRow = new HBox(7);
+        topRow.setAlignment(Pos.CENTER_LEFT);
 
         Label code = new Label(item.getCode() != null ? item.getCode() : "-");
         code.getStyleClass().add("product-cell-code");
         code.setMinWidth(Region.USE_PREF_SIZE);
-        row.getChildren().add(code);
+        topRow.getChildren().add(code);
 
         ImageView thumb = ProductCell.thumbnail(item, 28);
-        if (thumb != null) row.getChildren().add(thumb);
+        if (thumb != null) topRow.getChildren().add(thumb);
 
-        VBox info = new VBox(1);
+        VBox nameBox = new VBox(1);
+        HBox.setHgrow(nameBox, Priority.ALWAYS);
+        nameBox.setMinWidth(0);
+
         Label name = new Label(item.getName());
         name.getStyleClass().add("product-cell-name");
-        name.setStyle("-fx-font-size: 12.5px;");
-        name.setMinWidth(0);
-        info.getChildren().add(name);
+        name.setStyle("-fx-font-size: 13px; -fx-font-weight: 700;");
+        name.setWrapText(true);
+        name.setMaxWidth(Double.MAX_VALUE);
+        nameBox.getChildren().add(name);
 
         if (item.getNameTamil() != null && !item.getNameTamil().isBlank()) {
             Label ta = new Label(item.getNameTamil());
             ta.getStyleClass().add("product-cell-tamil");
-            ta.setStyle("-fx-font-size: 11.5px;");
-            ta.setMinWidth(0);
-            info.getChildren().add(ta);
+            ta.setStyle("-fx-font-size: 12px;");
+            ta.setWrapText(true);
+            ta.setMaxWidth(Double.MAX_VALUE);
+            nameBox.getChildren().add(ta);
         }
 
         String cat = (item.getCategoryName() != null && !item.getCategoryName().isBlank()) ? item.getCategoryName() : "Uncategorized";
@@ -365,56 +381,59 @@ public class PurchaseEntryView {
         String metaTxt = cat + " • Stk: " + item.getCurrentStock() + " • Box=" + pack + "pc";
         Label meta = new Label(metaTxt);
         meta.getStyleClass().add(item.getCurrentStock() <= item.getMinStock() ? "product-cell-meta-low" : "product-cell-meta");
-        meta.setMinWidth(0);
-        info.getChildren().add(meta);
+        meta.setWrapText(true);
+        nameBox.getChildren().add(meta);
 
-        info.setMinWidth(0);
-        HBox.setHgrow(info, Priority.ALWAYS);
+        topRow.getChildren().add(nameBox);
 
-        // Purchase Prices Column
-        VBox prices = new VBox(1);
-        prices.setAlignment(Pos.CENTER_RIGHT);
-        prices.setMinWidth(Region.USE_PREF_SIZE);
+        // Line 2: Clear Purchase Prices on left + [+ Pc] [+ Box] [Edit] on right
+        HBox bottomRow = new HBox(6);
+        bottomRow.setAlignment(Pos.CENTER_LEFT);
+        bottomRow.setPadding(new Insets(1, 0, 0, 0));
 
         Label lblPieceRate = new Label("Pc ₹" + FormatUtils.formatTwoDecimals(item.getPurchaseRate()));
         lblPieceRate.setStyle(!isBoxMode
-                ? "-fx-font-size: 11.5px; -fx-font-weight: 800; -fx-text-fill: #059669;"
-                : "-fx-font-size: 10.5px; -fx-font-weight: 600; -fx-text-fill: #64748B;");
+                ? "-fx-font-size: 12px; -fx-font-weight: 800; -fx-text-fill: #059669;"
+                : "-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: #64748B;");
+        lblPieceRate.setMinWidth(Region.USE_PREF_SIZE);
+
+        Label lblSep = new Label("|");
+        lblSep.setStyle("-fx-text-fill: #CBD5E1;");
 
         Label lblBoxRate = new Label("Box ₹" + FormatUtils.formatTwoDecimals(item.getBoxBuyPrice()));
         lblBoxRate.setStyle(isBoxMode
-                ? "-fx-font-size: 11.5px; -fx-font-weight: 800; -fx-text-fill: #1D4ED8;"
-                : "-fx-font-size: 10.5px; -fx-font-weight: 600; -fx-text-fill: #64748B;");
+                ? "-fx-font-size: 12px; -fx-font-weight: 800; -fx-text-fill: #1D4ED8;"
+                : "-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: #64748B;");
+        lblBoxRate.setMinWidth(Region.USE_PREF_SIZE);
 
-        prices.getChildren().addAll(lblPieceRate, lblBoxRate);
-
-        VBox addBtns = new VBox(3);
-        addBtns.setAlignment(Pos.CENTER);
-        addBtns.setMinWidth(Region.USE_PREF_SIZE);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Button btnAddPc = new Button("+ Pc");
-        btnAddPc.setStyle("-fx-background-color: #ECFDF5; -fx-text-fill: #059669; -fx-border-color: #A7F3D0; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-font-size: 10.5px; -fx-font-weight: 700; -fx-padding: 2px 7px; -fx-cursor: hand; -fx-min-width: 52px;");
+        btnAddPc.setStyle("-fx-background-color: #ECFDF5; -fx-text-fill: #059669; -fx-border-color: #A7F3D0; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-padding: 3px 8px; -fx-cursor: hand;");
+        btnAddPc.setMinWidth(Region.USE_PREF_SIZE);
         btnAddPc.setOnAction(ev -> {
             addProductToPurchase(item, false);
             txtCatalogSearch.requestFocus();
         });
 
         Button btnAddBox = new Button("+ Box");
-        btnAddBox.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #1D4ED8; -fx-border-color: #BFDBFE; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-font-size: 10.5px; -fx-font-weight: 700; -fx-padding: 2px 7px; -fx-cursor: hand; -fx-min-width: 52px;");
+        btnAddBox.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #1D4ED8; -fx-border-color: #BFDBFE; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-padding: 3px 8px; -fx-cursor: hand;");
+        btnAddBox.setMinWidth(Region.USE_PREF_SIZE);
         btnAddBox.setOnAction(ev -> {
             addProductToPurchase(item, true);
             txtCatalogSearch.requestFocus();
         });
 
-        addBtns.getChildren().addAll(btnAddPc, btnAddBox);
-
         Button btnEditProd = new Button("Edit");
-        btnEditProd.setStyle("-fx-background-color: #FEF3C7; -fx-text-fill: #B45309; -fx-border-color: #FDE68A; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-font-size: 10.5px; -fx-font-weight: 700; -fx-padding: 4px 6px; -fx-cursor: hand;");
+        btnEditProd.setStyle("-fx-background-color: #FEF3C7; -fx-text-fill: #B45309; -fx-border-color: #FDE68A; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-padding: 3px 8px; -fx-cursor: hand;");
         btnEditProd.setMinWidth(Region.USE_PREF_SIZE);
         btnEditProd.setOnAction(ev -> showQuickEditProductDialog(item));
 
-        row.getChildren().addAll(info, prices, addBtns, btnEditProd);
-        return row;
+        bottomRow.getChildren().addAll(lblPieceRate, lblSep, lblBoxRate, spacer, btnAddPc, btnAddBox, btnEditProd);
+
+        card.getChildren().addAll(topRow, bottomRow);
+        return card;
     }
 
     private VBox createPurchaseWorkspacePanel() {

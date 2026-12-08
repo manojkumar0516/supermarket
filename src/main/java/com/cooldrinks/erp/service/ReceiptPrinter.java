@@ -39,11 +39,17 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.prefs.Preferences;
@@ -309,6 +315,7 @@ public class ReceiptPrinter {
         sb.append(line);
         sb.append(w.billNo()).append(" ").append(nz(sale.getInvoiceNo())).append("\n");
         sb.append(w.date()).append(" ").append(billDate(sale.getInvoiceDate())).append("\n");
+        sb.append(w.time()).append(" ").append(billTime(sale)).append("\n");
         String cust = customerDisplay(sale);
         if (!cust.isEmpty()) sb.append(w.customer()).append(" ").append(cust).append("\n");
         if (sale.isWholesale()) sb.append("*").append(w.wholesale()).append("*\n");
@@ -400,19 +407,21 @@ public class ReceiptPrinter {
         return (mm - (mm == 58 ? 10 : 8)) * POINTS_PER_MM;
     }
 
-    private record Words(String billNo, String date, String item, String amount, String rate, String qty, String box,
-                         String totalMrp, String discount, String total, String saved, String payment, String received,
-                         String change, String due, String paidByPoints, String points, String balance, String customer,
-                         String wholesale, String taxable, String thanks) {
+    private record Words(String billNo, String date, String time, String sno, String item, String qtyCol, String amount,
+                         String rate, String qty, String box, String totalMrp, String discount, String total, String saved,
+                         String payment, String received, String change, String due, String paidByPoints, String points,
+                         String balance, String customer, String wholesale, String taxable, String thanks) {
         static Words of(BillLanguage lang) {
             return lang != BillLanguage.EN
-                    ? new Words("பில் எண்:", "தேதி:", "பொருள்", "தொகை", "விலை", "அளவு", "பெட்டி",
-                    "மொத்த MRP", "தள்ளுபடி", "மொத்தம்", "சேமிப்பு", "பணம் செலுத்தும் முறை:", "பெறப்பட்ட தொகை:",
-                    "திருப்பித் தர வேண்டியது:", "நிலுவை (கடன்):", "புள்ளிகள் மூலம்", "புள்ளிகள்", "இருப்பு", "வாடிக்கையாளர்:",
+                    ? new Words("பில் எண்:", "தேதி:", "நேரம்:", "S.No", "பொருள்", "Qty", "தொகை",
+                    "விலை", "அளவு", "பெட்டி", "மொத்த MRP", "தள்ளுபடி", "மொத்தம்", "சேமிப்பு",
+                    "பணம் செலுத்தும் முறை:", "பெறப்பட்ட தொகை:", "திருப்பித் தர வேண்டியது:", "நிலுவை (கடன்):",
+                    "புள்ளிகள் மூலம்", "புள்ளிகள்", "இருப்பு", "வாடிக்கையாளர்:",
                     "மொத்த விற்பனை (B2B) பில்", "வரி விதிக்கத்தக்க மதிப்பு", "நன்றி! மீண்டும் வருக!")
-                    : new Words("Bill No:", "Date:", "Item", "Amount", "Rate", "Qty", "box",
-                    "Total MRP", "Discount", "TOTAL", "You saved", "Payment:", "Received:",
-                    "Change:", "Balance due (credit):", "Paid by points", "Points", "Balance", "Customer:",
+                    : new Words("Bill No:", "Date:", "Time:", "S.No", "Item", "Qty", "Amount",
+                    "Rate", "Qty", "box", "Total MRP", "Discount", "TOTAL", "You saved",
+                    "Payment:", "Received:", "Change:", "Balance due (credit):",
+                    "Paid by points", "Points", "Balance", "Customer:",
                     "WHOLESALE (B2B) BILL", "Taxable value", "Thank you! Visit again!");
         }
     }
@@ -449,7 +458,7 @@ public class ReceiptPrinter {
         String family = pickFont();
         Words w = Words.of(lang);
 
-        VBox box = new VBox(2);
+        VBox box = new VBox(3);
         box.setPrefWidth(width);
         box.setMinWidth(width);
         box.setMaxWidth(width);
@@ -458,93 +467,182 @@ public class ReceiptPrinter {
         // Already in the right language and sized for paper: keep Tamil translation and Text-size away.
         box.getStyleClass().addAll("no-translate", com.cooldrinks.erp.ui.TextSize.SKIP_CLASS);
 
-        // ---- Shop ----
-        box.getChildren().add(center(shopDisplayName(company, lang), family, base + 5, true, width));
+        double contentW = width - 4;
+
+        // ---- Logo + Shop ----
+        double logoSize = narrow ? 40 : 50;
+        ImageView logoView = AppConfig.createLogoView(company != null ? company.getLogoPath() : null, logoSize, logoSize);
+        if (logoView != null) {
+            StackPane logoHolder = new StackPane(logoView);
+            logoHolder.setAlignment(Pos.CENTER);
+            logoHolder.setPrefWidth(contentW);
+            logoHolder.setMaxWidth(contentW);
+            logoHolder.setPadding(new Insets(0, 0, 2, 0));
+            box.getChildren().add(logoHolder);
+        }
+        box.getChildren().add(center(shopDisplayName(company, lang), family, base + 5, true, contentW));
         String place = joinNonEmpty("  |  ",
                 joinNonEmpty(", ", company != null ? company.getAddress() : "", company != null ? company.getCity() : ""),
                 company != null ? company.getPhone() : "");
-        if (!place.isEmpty()) box.getChildren().add(center(place, family, base, false, width));
+        if (!place.isEmpty()) box.getChildren().add(center(place, family, base, false, contentW));
         boolean gstShop = company != null && !nz(company.getGstin()).isEmpty();
-        if (gstShop) box.getChildren().add(center("GSTIN: " + company.getGstin().trim(), family, base - 1, false, width));
-        box.getChildren().add(solid(width));
+        if (gstShop) box.getChildren().add(center("GSTIN: " + company.getGstin().trim(), family, base - 1, false, contentW));
 
-        // ---- Bill no / date ----
-        addPair(box, w.billNo() + " " + nz(sale.getInvoiceNo()),
-                w.date() + " " + billDate(sale.getInvoiceDate()), family, base + 0.5, false, width);
-        if (sale.isWholesale()) box.getChildren().add(center(w.wholesale(), family, base, true, width));
-        box.getChildren().add(solid(width));
+        // ---- Bordered Box: Bill No / Date + Time / Customer + Row/Column Grid Items Table ----
+        VBox framedBill = new VBox(0);
+        framedBill.setPrefWidth(contentW);
+        framedBill.setMinWidth(contentW);
+        framedBill.setMaxWidth(contentW);
+        framedBill.setStyle("-fx-border-color: #111827; -fx-border-width: 1; -fx-background-color: white;");
 
-        // ---- Items ----
-        box.getChildren().add(lr(w.item(), w.amount(), family, base + 0.5, true, width));
-        box.getChildren().add(solid(width));
-        double totalMrp = 0;
-        int count = 0;
-        if (sale.getItems() != null) {
-            for (SaleItem it : sale.getItems()) {
-                if (count++ > 0) box.getChildren().add(thin(width));
-                box.getChildren().add(lr(itemName(it, lang), money(it.getTotal()), family, base + 0.5, true, width));
-                StringBuilder sub = new StringBuilder();
-                if (it.getMrp() > it.getRate() + 0.005) sub.append("MRP ").append(money(it.getMrp())).append("  |  ");
-                sub.append(w.rate()).append(" ").append(money(it.getRate()));
-                sub.append("  |  ").append(w.qty()).append(" ").append(it.getQty());
-                if ("BOX".equalsIgnoreCase(it.getUnit())) sub.append(" ").append(w.box());
-                box.getChildren().add(left(sub.toString(), family, base - 0.5, false, width));
-                totalMrp += (it.getMrp() > 0 ? Math.max(it.getMrp(), it.getRate()) : it.getRate()) * it.getQty();
-            }
+        double innerW = contentW - 2; // subtract left+right 1px outer borders
+
+        // Bill metadata box (top inside frame)
+        VBox metaBox = new VBox(2);
+        metaBox.setPrefWidth(innerW);
+        metaBox.setPadding(new Insets(4, 5, 4, 5));
+        metaBox.setStyle("-fx-border-color: #111827; -fx-border-width: 0 0 1 0;");
+
+        Label lblBillNo = label(w.billNo() + " " + nz(sale.getInvoiceNo()), family, base, true);
+        lblBillNo.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(lblBillNo, Priority.ALWAYS);
+
+        Label lblDate = label(w.date() + " " + billDate(sale.getInvoiceDate()), family, base - 0.3, false);
+        lblDate.setWrapText(false);
+        Label lblTime = label(w.time() + " " + billTime(sale), family, base - 0.5, false);
+        lblTime.setWrapText(false);
+        VBox dateTimeCol = new VBox(1, lblDate, lblTime);
+        dateTimeCol.setAlignment(Pos.TOP_RIGHT);
+        dateTimeCol.setMinWidth(Region.USE_PREF_SIZE);
+
+        HBox metaTop = new HBox(6, lblBillNo, dateTimeCol);
+        metaTop.setAlignment(Pos.TOP_LEFT);
+        metaBox.getChildren().add(metaTop);
+
+        String cust = customerDisplay(sale);
+        if (!cust.isEmpty()) {
+            metaBox.getChildren().add(left(w.customer() + " " + cust, family, base - 0.3, false, innerW - 10));
         }
-        box.getChildren().add(solid(width));
+        if (sale.isWholesale()) {
+            metaBox.getChildren().add(center(w.wholesale(), family, base - 0.3, true, innerW - 10));
+        }
+        framedBill.getChildren().add(metaBox);
+
+        // Table column widths (sum == innerW)
+        double snoW = narrow ? 20 : 25;
+        double qtyW = narrow ? 19 : 23;
+        double amtW = narrow ? 42 : 50;
+        double itemW = Math.max(40, innerW - snoW - qtyW - amtW);
+
+        Label hSno = label(w.sno(), family, base - 0.5, true);
+        hSno.setWrapText(false);
+        Label hItem = label(w.item(), family, base - 0.3, true);
+        hItem.setWrapText(false);
+        Label hQty = label(w.qtyCol(), family, base - 0.3, true);
+        hQty.setWrapText(false);
+        Label hAmt = label(w.amount(), family, base - 0.3, true);
+        hAmt.setWrapText(false);
+
+        // Header row with column borders
+        framedBill.getChildren().add(buildTableRow(
+                hSno, Pos.CENTER, snoW,
+                hItem, Pos.CENTER_LEFT, itemW,
+                hQty, Pos.CENTER, qtyW,
+                hAmt, Pos.CENTER_RIGHT, amtW,
+                true, true
+        ));
+
+        // Item rows with row & column borders
+        double totalMrp = 0;
+        int rowIdx = 0;
+        List<SaleItem> items = sale.getItems() != null ? sale.getItems() : List.of();
+        for (int i = 0; i < items.size(); i++) {
+            SaleItem it = items.get(i);
+            rowIdx++;
+            boolean hasBottom = (i < items.size() - 1);
+
+            VBox itemCellContent = new VBox(1);
+            Label nameLbl = label(itemName(it, lang), family, base, true);
+            nameLbl.setMaxWidth(itemW - 4);
+            itemCellContent.getChildren().add(nameLbl);
+
+            StringBuilder sub = new StringBuilder();
+            if (it.getMrp() > it.getRate() + 0.005) sub.append("MRP ").append(money(it.getMrp())).append(" | ");
+            sub.append(w.rate()).append(" ").append(money(it.getRate()));
+            Label subLbl = label(sub.toString(), family, base - 1.2, false);
+            subLbl.setMaxWidth(itemW - 4);
+            itemCellContent.getChildren().add(subLbl);
+
+            String qtyText = String.valueOf(it.getQty()) + ("BOX".equalsIgnoreCase(it.getUnit()) ? "\n" + w.box() : "");
+            Label qtyLbl = label(qtyText, family, base - 0.2, false);
+            qtyLbl.setTextAlignment(TextAlignment.CENTER);
+
+            Label amtLbl = label(money(it.getTotal()), family, base, true);
+            amtLbl.setWrapText(false);
+
+            framedBill.getChildren().add(buildTableRow(
+                    label(rowIdx + ".", family, base - 0.2, false), Pos.TOP_CENTER, snoW,
+                    itemCellContent, Pos.TOP_LEFT, itemW,
+                    qtyLbl, Pos.TOP_CENTER, qtyW,
+                    amtLbl, Pos.TOP_RIGHT, amtW,
+                    hasBottom, false
+            ));
+
+            totalMrp += (it.getMrp() > 0 ? Math.max(it.getMrp(), it.getRate()) : it.getRate()) * it.getQty();
+        }
+        box.getChildren().add(framedBill);
 
         // ---- Totals ----
         double total = sale.getGrandTotal();
         double saved = Math.round((totalMrp - total) * 100.0) / 100.0;
         if (saved > 0.005) {
-            box.getChildren().add(lr(w.totalMrp(), money(totalMrp), family, base + 0.5, false, width));
-            Node disc = lr(w.discount(), money(saved), family, base + 0.5, false, width);
+            box.getChildren().add(lr(w.totalMrp(), money(totalMrp), family, base + 0.5, false, contentW));
+            Node disc = lr(w.discount(), money(saved), family, base + 0.5, false, contentW);
             Label discValue = (Label) ((HBox) disc).getChildren().get(2);
             discValue.setTextFill(SAVING_GREEN);
             discValue.setStyle(fontCss(family, base + 0.5, true));
             box.getChildren().add(disc);
-            box.getChildren().add(solid(width));
+            box.getChildren().add(solid(contentW));
         }
-        box.getChildren().add(lr(w.total(), money(total), family, base + 6, true, width));
+        box.getChildren().add(lr(w.total(), money(total), family, base + 6, true, contentW));
         if (saved > 0.005) {
-            Label s = (Label) center(w.saved() + " " + money(saved), family, base + 2, true, width);
+            Label s = (Label) center(w.saved() + " " + money(saved), family, base + 2, true, contentW);
             s.setTextFill(SAVING_GREEN);
             box.getChildren().add(s);
         }
-        box.getChildren().add(solid(width));
+        box.getChildren().add(solid(contentW));
 
         // ---- Payment ----
         if (sale.getPointsValue() > 0.005) {
-            box.getChildren().add(lr(w.paidByPoints() + " (" + sale.getPointsRedeemed() + ")", "-" + money(sale.getPointsValue()), family, base, false, width));
+            box.getChildren().add(lr(w.paidByPoints() + " (" + sale.getPointsRedeemed() + ")", "-" + money(sale.getPointsValue()), family, base, false, contentW));
         }
         double moneyPaid = Math.max(0, sale.getPaidAmount() - sale.getPointsValue());
         double received = sale.getCashReceived() > 0 ? sale.getCashReceived() : moneyPaid;
-        box.getChildren().add(left(w.payment() + " " + payModeName(sale.getPaymentType(), lang), family, base - 0.5, false, width));
-        box.getChildren().add(left(w.received() + "  " + money(received), family, base - 0.5, false, width));
+        box.getChildren().add(left(w.payment() + " " + payModeName(sale.getPaymentType(), lang), family, base - 0.5, false, contentW));
+        box.getChildren().add(left(w.received() + "  " + money(received), family, base - 0.5, false, contentW));
         double change = Math.round((received - moneyPaid) * 100.0) / 100.0;
-        if (change > 0.005) box.getChildren().add(left(w.change() + " " + money(change), family, base - 0.5, false, width));
+        if (change > 0.005) box.getChildren().add(left(w.change() + " " + money(change), family, base - 0.5, false, contentW));
         if (sale.getBalanceAmount() > 0.005) {
-            box.getChildren().add(lr(w.due(), money(sale.getBalanceAmount()), family, base, true, width));
+            box.getChildren().add(lr(w.due(), money(sale.getBalanceAmount()), family, base, true, contentW));
         }
 
         // ---- GST (small): only for a GST-registered shop and a bill with tax ----
         double gst = sale.getCgst() + sale.getSgst() + sale.getIgst();
         if (gst > 0.005 && gstShop) {
-            box.getChildren().add(thin(width));
-            box.getChildren().add(lr(w.taxable(), FormatUtils.formatTwoDecimals(sale.getSubtotal()), family, base - 1.5, false, width));
-            box.getChildren().add(lr("CGST + SGST", FormatUtils.formatTwoDecimals(sale.getCgst()) + " + " + FormatUtils.formatTwoDecimals(sale.getSgst()), family, base - 1.5, false, width));
+            box.getChildren().add(thin(contentW));
+            box.getChildren().add(lr(w.taxable(), FormatUtils.formatTwoDecimals(sale.getSubtotal()), family, base - 1.5, false, contentW));
+            box.getChildren().add(lr("CGST + SGST", FormatUtils.formatTwoDecimals(sale.getCgst()) + " + " + FormatUtils.formatTwoDecimals(sale.getSgst()), family, base - 1.5, false, contentW));
         }
 
         // ---- Points ----
         if (sale.getPointsEarned() > 0 || sale.getPointsRedeemed() > 0) {
-            box.getChildren().add(thin(width));
+            box.getChildren().add(thin(contentW));
             int balance = sale.getCustomerId() > 0 ? LoyaltyService.getBalance(sale.getCustomerId()) : sale.getPointsBalance();
-            box.getChildren().add(center("⭐ " + w.points() + ": +" + sale.getPointsEarned() + "   |   " + w.balance() + ": " + balance, family, base, true, width));
+            box.getChildren().add(center("⭐ " + w.points() + ": +" + sale.getPointsEarned() + "   |   " + w.balance() + ": " + balance, family, base, true, contentW));
         }
 
         // ---- QR codes: order on WhatsApp | pay by UPI ----
-        box.getChildren().add(solid(width));
+        box.getChildren().add(solid(contentW));
         String shopPhoneDigits = nz(company != null ? company.getPhone() : "").replaceAll("\\D", "");
         if (shopPhoneDigits.length() == 10) shopPhoneDigits = "91" + shopPhoneDigits;
         String rawUpi = company != null ? nz(company.getUpiId()) : "";
@@ -661,27 +759,6 @@ public class ReceiptPrinter {
         return !name.isEmpty() ? name : ta;
     }
 
-    private static void addPair(VBox box, String leftText, String rightText, String family, double size, boolean bold, double width) {
-        Font f = Font.font(family, bold ? FontWeight.BOLD : FontWeight.NORMAL, size);
-        if (textWidth(leftText, f) + textWidth(rightText, f) + 10 <= width) {
-            box.getChildren().add(lr(leftText, rightText, family, size, bold, width));
-        } else {
-            box.getChildren().add(left(leftText, family, size, bold, width));
-            Label r = label(rightText, family, size, bold);
-            r.setMaxWidth(width);
-            r.setPrefWidth(width);
-            r.setAlignment(Pos.CENTER_RIGHT);
-            r.setTextAlignment(TextAlignment.RIGHT);
-            box.getChildren().add(r);
-        }
-    }
-
-    private static double textWidth(String s, Font f) {
-        javafx.scene.text.Text t = new javafx.scene.text.Text(s);
-        t.setFont(f);
-        return t.getLayoutBounds().getWidth();
-    }
-
     /** 2026-11-17 -> 17-11-2026 */
     private static String billDate(String iso) {
         try {
@@ -689,6 +766,62 @@ public class ReceiptPrinter {
         } catch (Exception e) {
             return nz(iso);
         }
+    }
+
+    /** Formats billing time in local timezone (e.g. 01:35 PM) from Sale.createdAt (SQLite UTC) or current time. */
+    private static String billTime(Sale sale) {
+        DateTimeFormatter outFmt = DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH);
+        String raw = sale != null ? nz(sale.getCreatedAt()) : "";
+        if (!raw.isEmpty()) {
+            try {
+                if (raw.endsWith("Z") || raw.contains("+")) {
+                    return OffsetDateTime.parse(raw).atZoneSameInstant(ZoneId.systemDefault()).format(outFmt);
+                }
+                if (raw.length() >= 19 && raw.charAt(10) == ' ') {
+                    // SQLite CURRENT_TIMESTAMP is stored in UTC as 'yyyy-MM-dd HH:mm:ss'
+                    LocalDateTime utc = LocalDateTime.parse(raw.substring(0, 19).replace(' ', 'T'));
+                    return utc.atZone(ZoneOffset.UTC).withZoneSameInstant(ZoneId.systemDefault()).format(outFmt);
+                }
+                if (raw.length() >= 19) {
+                    return LocalDateTime.parse(raw.substring(0, 19)).format(outFmt);
+                }
+            } catch (Exception ignored) {}
+        }
+        return LocalTime.now().format(outFmt);
+    }
+
+    private static HBox buildTableRow(
+            Node c1, Pos p1, double w1,
+            Node c2, Pos p2, double w2,
+            Node c3, Pos p3, double w3,
+            Node c4, Pos p4, double w4,
+            boolean bottomBorder, boolean header) {
+        HBox row = new HBox(0,
+                tableCell(c1, p1, w1, true),
+                tableCell(c2, p2, w2, true),
+                tableCell(c3, p3, w3, true),
+                tableCell(c4, p4, w4, false)
+        );
+        row.setFillHeight(true);
+        row.setAlignment(Pos.TOP_LEFT);
+        StringBuilder st = new StringBuilder();
+        if (header) st.append("-fx-background-color: #F8FAFC; ");
+        if (bottomBorder) st.append("-fx-border-color: #111827; -fx-border-width: 0 0 1 0;");
+        row.setStyle(st.toString());
+        return row;
+    }
+
+    private static StackPane tableCell(Node content, Pos align, double width, boolean rightBorder) {
+        StackPane cell = new StackPane(content);
+        cell.setAlignment(align);
+        cell.setPrefWidth(width);
+        cell.setMinWidth(width);
+        cell.setMaxWidth(width);
+        cell.setPadding(new Insets(3, 2, 3, 2));
+        if (rightBorder) {
+            cell.setStyle("-fx-border-color: #111827; -fx-border-width: 0 1 0 0;");
+        }
+        return cell;
     }
 
     private static String money(double v) {
@@ -732,8 +865,14 @@ public class ReceiptPrinter {
                 return new Result(false, "Printing cancelled.");
             }
             Printer used = job.getPrinter();
-            PageLayout layout = used.createPageLayout(job.getJobSettings().getPageLayout().getPaper(),
-                    PageOrientation.PORTRAIT, Printer.MarginType.HARDWARE_MINIMUM);
+            PageLayout layout = job.getJobSettings().getPageLayout();
+            try {
+                PageLayout minLayout = used.createPageLayout(layout.getPaper(),
+                        PageOrientation.PORTRAIT, Printer.MarginType.HARDWARE_MINIMUM);
+                if (minLayout != null && minLayout.getPrintableWidth() > 20 && minLayout.getPrintableHeight() > 20) {
+                    layout = minLayout;
+                }
+            } catch (Exception ignored) {}
 
             Group group = new Group(receipt);
             new Scene(group);
@@ -772,6 +911,11 @@ public class ReceiptPrinter {
         if (name != null && !name.isBlank()) {
             Optional<Printer> match = Printer.getAllPrinters().stream().filter(p -> p.getName().equals(name)).findFirst();
             if (match.isPresent()) return match.get();
+            String lower = name.trim().toLowerCase();
+            Optional<Printer> ciMatch = Printer.getAllPrinters().stream()
+                    .filter(p -> p.getName().toLowerCase().contains(lower) || lower.contains(p.getName().toLowerCase()))
+                    .findFirst();
+            if (ciMatch.isPresent()) return ciMatch.get();
         }
         return Printer.getDefaultPrinter();
     }

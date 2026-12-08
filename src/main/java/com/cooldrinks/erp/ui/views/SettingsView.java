@@ -502,7 +502,35 @@ public class SettingsView {
             }
         });
 
-        box.getChildren().addAll(lblTitle, lblDesc, btnBackup);
+        Separator sep = new Separator();
+        sep.setPadding(new Insets(8, 0, 4, 0));
+
+        Label lblResetTitle = new Label("FRESH START / CLEAR DUMMY DATA");
+        lblResetTitle.setStyle("-fx-font-weight: 800; -fx-font-size: 13px; -fx-text-fill: #DC2626;");
+
+        Label lblResetDesc = new Label("Clears all bills, purchases, products, customers, suppliers, and expenses to start live billing fresh.\n"
+                + "Keeps Shop Settings, Admin Login, and Categories intact (an automatic backup is created first).");
+        lblResetDesc.setWrapText(true);
+        lblResetDesc.setStyle("-fx-text-fill: #64748B;");
+
+        Button btnReset = new Button("Clear Dummy Data (Start Fresh Billing)");
+        btnReset.getStyleClass().add("btn-danger");
+        btnReset.setOnAction(e -> {
+            if (AlertUtils.showConfirmation("Clear All Dummy Data",
+                    "This will permanently delete all Products, Bills, Purchases, Customers, Suppliers, and Expenses.\n"
+                    + "Shop Details, Categories, and Admin login will be kept.\n\nCreate a backup and reset now?")) {
+                try {
+                    BackupService.createBackup(null);
+                } catch (Exception ignored) {}
+                if (com.cooldrinks.erp.database.DatabaseInitializer.resetDatabaseToFreshState(true)) {
+                    AlertUtils.showSuccess("Database Cleared", "All dummy data cleared! Starting invoice number reset to 1.\nPlease add your real Suppliers & Products to begin live billing.");
+                } else {
+                    AlertUtils.showError("Reset Failed", "Could not reset database.");
+                }
+            }
+        });
+
+        box.getChildren().addAll(lblTitle, lblDesc, btnBackup, sep, lblResetTitle, lblResetDesc, btnReset);
         return box;
     }
 }

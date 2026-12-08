@@ -122,6 +122,23 @@ public class SalesBillingView {
         // Keyboard shortcuts (F1/F2/F5/F9) - active only while this billing screen is shown
         com.cooldrinks.erp.ui.components.ScreenShortcuts.whileShowing(root, this::handleKeyboardShortcuts);
 
+        // Route USB barcode scanner input cleanly to txtBarcodeOrCode even if focus drifted to a button/table
+        root.addEventFilter(KeyEvent.KEY_TYPED, event -> {
+            if (txtBarcodeOrCode == null || event.isControlDown() || event.isAltDown() || event.isMetaDown() || event.isShortcutDown()) {
+                return;
+            }
+            if (root.getScene() != null && root.getScene().getFocusOwner() instanceof TextInputControl) {
+                return;
+            }
+            String ch = event.getCharacter();
+            if (ch != null && !ch.isEmpty() && Character.isLetterOrDigit(ch.charAt(0))) {
+                txtBarcodeOrCode.requestFocus();
+                txtBarcodeOrCode.appendText(ch);
+                txtBarcodeOrCode.positionCaret(txtBarcodeOrCode.getLength());
+                event.consume();
+            }
+        });
+
         // Auto-focus barcode/code input
         Platform.runLater(() -> {
             if (txtBarcodeOrCode != null) {
@@ -442,6 +459,7 @@ public class SalesBillingView {
                 selectedCategory = cat;
                 buildCategoryPills();
                 filterQuickProducts(txtBarcodeOrCode.getText());
+                if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
             });
             categoryPillsBar.getChildren().add(btnPill);
         }

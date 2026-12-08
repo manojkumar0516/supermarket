@@ -794,6 +794,7 @@ public class DatabaseInitializer {
                     "ALTER TABLE sales ADD COLUMN price_type TEXT DEFAULT 'RETAIL';",
                     "ALTER TABLE sale_items ADD COLUMN mrp REAL DEFAULT 0.0;",
                     "ALTER TABLE sales ADD COLUMN cash_received REAL DEFAULT 0.0;",
+                    "ALTER TABLE company_settings ADD COLUMN skip_sample_seed INTEGER DEFAULT 0;",
                     "ALTER TABLE purchases ADD COLUMN po_no TEXT;",
                     "ALTER TABLE purchases ADD COLUMN po_date TEXT;",
                     "ALTER TABLE purchases ADD COLUMN vehicle_no TEXT;",
@@ -897,9 +898,14 @@ public class DatabaseInitializer {
                 logger.info("Supermarket standard categories seeded.");
             }
 
-            // 6. Seed Common FMCG Supermarket Products (Fast billing pre-load with Tamil Names and Box/Bundle Rates)
+            // 6. Seed Common FMCG Supermarket Products only on brand-new DB when skip_sample_seed is 0
+            boolean skipSampleSeed = false;
+            try (ResultSet rsSkip = stmt.executeQuery("SELECT COALESCE(skip_sample_seed, 0) FROM company_settings LIMIT 1;")) {
+                if (rsSkip.next()) skipSampleSeed = rsSkip.getInt(1) == 1;
+            } catch (SQLException ignored) {}
+
             ResultSet rsProd = stmt.executeQuery("SELECT COUNT(*) FROM products;");
-            if (rsProd.next() && rsProd.getInt(1) == 0) {
+            if (!skipSampleSeed && rsProd.next() && rsProd.getInt(1) == 0) {
                 stmt.execute("""
                     INSERT INTO products (code, barcode, name, name_tamil, category_id, pack_size, purchase_rate, selling_rate, box_selling_price, retail_rate, mrp, gst_percent, current_stock, unit_id) VALUES
                     ('101', '890103000001', 'Ponni Boiled Rice 1kg', 'பொன்னி புழுங்கல் அரிசி 1கிலோ', 1, 25, 48.0, 56.0, 1320.0, 56.0, 60.0, 0.0, 150, 1),
@@ -984,19 +990,30 @@ public class DatabaseInitializer {
     }
 
     public static boolean resetDatabaseToFreshState() {
-        logger.info("Resetting business database to fresh state (clearing all dummy data)...");
-        String[] tablesToTruncate = {
+        return resetDatabaseToFreshState(true);
+    }
+
+    public static boolean resetDatabaseToFreshState(boolean keepCategories) {
+        logger.info("Resetting business database to fresh state (keepCategories={})...", keepCategories);
+        java.util.List<String> tablesToTruncate = new java.util.ArrayList<>(java.util.List.of(
             "loyalty_transactions", "sale_items", "sales", "sales_return_items", "sales_returns",
             "purchase_items", "purchases", "purchase_return_items", "purchase_returns",
             "stock_adjustments", "empty_returns", "receipts", "payments", "expenses",
             "customer_ledger", "supplier_ledger", "delivery_items", "delivery_challans",
             "van_load_items", "van_loads", "batches", "products", "customers", "suppliers",
-            "salesmen", "vehicles", "routes", "godowns", "brands", "categories",
+            "salesmen", "vehicles", "routes", "godowns", "brands",
             "unit_conversions", "audit_logs"
-        };
+        ));
+        if (!keepCategories) {
+            tablesToTruncate.add("categories");
+        }
 
         try (Connection conn = DatabaseManager.getConnection();
              Statement stmt = conn.createStatement()) {
+            // Ensure latest schema columns exist (e.g. skip_sample_seed) before updating
+            applyClientSchema(conn);
+
+            stmt.execute("PRAGMA foreign_keys = OFF;");
             for (String table : tablesToTruncate) {
                 try {
                     stmt.execute("DELETE FROM " + table + ";");
@@ -1004,6 +1021,17 @@ public class DatabaseInitializer {
                 } catch (SQLException ex) {
                     logger.warn("Notice resetting table {}: {}", table, ex.getMessage());
                 }
+            }
+            stmt.execute("PRAGMA foreign_keys = ON;");
+
+            // Re-create default Walk-in Customer
+            try {
+                stmt.execute("""
+                    INSERT INTO customers (code, name, business_name, mobile, customer_type, opening_balance_type, payment_terms, price_level, active)
+                    VALUES ('WALK-IN', 'Walk-in Customer', 'Retail Counter', '9999999999', 'RETAIL', 'DEBIT', 'IMMEDIATE', 'RETAIL', 1);
+                """);
+            } catch (SQLException ex) {
+                logger.warn("Notice recreating Walk-in customer: {}", ex.getMessage());
             }
 
             // Remove any sample dummy users, leaving only admin
@@ -1023,9 +1051,9 @@ public class DatabaseInitializer {
                 ));
             }
 
-            // Reset starting invoice number to 1
+            // Reset invoice counter to 1 and mark skip_sample_seed = 1 so dummy products never re-seed
             try {
-                stmt.execute("UPDATE company_settings SET starting_invoice_no = 1;");
+                stmt.execute("UPDATE company_settings SET starting_invoice_no = 1, skip_sample_seed = 1;");
             } catch (SQLException ex) {
                 logger.warn("Notice resetting invoice counter: {}", ex.getMessage());
             }
@@ -1046,12 +1074,19 @@ public class DatabaseInitializer {
     }
 
     public static void main(String[] args) {
-        System.out.println("Resetting database to fresh state...");
-        boolean ok = resetDatabaseToFreshState();
+        boolean keepCategories = true;
+        if (args != null) {
+            for (String a : args) {
+                if ("--wipe-categories".equalsIgnoreCase(a)) keepCategories = false;
+            }
+        }
+        System.out.println("Resetting database to fresh state (keepCategories=" + keepCategories + ")...");
+        boolean ok = resetDatabaseToFreshState(keepCategories);
         if (ok) {
             System.out.println("SUCCESS: Database reset to completely fresh state!");
         } else {
             System.err.println("FAILED to reset database.");
+            System.exit(1);
         }
     }
 }
