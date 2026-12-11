@@ -59,13 +59,15 @@ public class MobilePosView {
         headerBar.setAlignment(Pos.CENTER_LEFT);
         headerBar.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 12px 18px; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
 
-        Label lblTitle = new Label("⚡ MOBILE POS / COUNTER BILLING");
+        Label lblTitle = new Label("MOBILE POS / COUNTER BILLING");
+        lblTitle.setGraphic(com.cooldrinks.erp.ui.IconFactory.createCardIcon("billing", "#2563EB"));
+        lblTitle.setGraphicTextGap(8);
         lblTitle.setStyle("-fx-font-size: 17px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button btnStandardBilling = new Button("📄 Standard Invoice View");
+        Button btnStandardBilling = new Button("Standard Invoice View");
         btnStandardBilling.setStyle("-fx-background-color: #3B82F6; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnStandardBilling.setOnAction(e -> mainLayout.loadSalesBillingView());
 
@@ -92,7 +94,7 @@ public class MobilePosView {
         comboArea.getSelectionModel().select(0);
 
         txtSearch = new TextField();
-        txtSearch.setPromptText("🔍 Search Product by name, code or scan barcode (F2)...");
+        txtSearch.setPromptText("Search Product by name, code or scan barcode (F2)...");
         txtSearch.setPrefWidth(300);
         txtSearch.textProperty().addListener((obs, oldVal, newVal) -> refreshProductGrid());
 
@@ -121,7 +123,7 @@ public class MobilePosView {
         stickyBar.setAlignment(Pos.CENTER_LEFT);
         stickyBar.setStyle("-fx-background-color: #6D28D9; -fx-padding: 12px 20px; -fx-background-radius: 8px;");
 
-        lblStickyCartInfo = new Label("🛒 CART: 0 Items");
+        lblStickyCartInfo = new Label("CART: 0 Items");
         lblStickyCartInfo.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #FFFFFF;");
 
         Region stickySpacer = new Region();
@@ -130,7 +132,8 @@ public class MobilePosView {
         lblStickyTotal = new Label("₹ 0.00");
         lblStickyTotal.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #FDE047;");
 
-        Button btnCheckout = new Button("⚡ VIEW CART & CHECKOUT (F6)");
+        Button btnCheckout = new Button("VIEW CART & CHECKOUT (F6)");
+        btnCheckout.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("cart", "#FFFFFF"));
         btnCheckout.setStyle("-fx-background-color: #10B981; -fx-text-fill: white; -fx-font-size: 14px; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 8px 16px;");
         btnCheckout.setOnAction(e -> showCartCheckoutDialog());
 
@@ -250,7 +253,7 @@ public class MobilePosView {
         qtyGrid.add(spinUnits, 3, 0);
 
         // Add to Cart Button
-        Button btnAdd = new Button(stock > 0 ? "🛒 ADD TO CART" : "OUT OF STOCK");
+        Button btnAdd = new Button(stock > 0 ? "ADD TO CART" : "OUT OF STOCK");
         btnAdd.setMaxWidth(Double.MAX_VALUE);
         if (stock > 0) {
             btnAdd.setStyle("-fx-background-color: #2563EB; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 6px 12px;");
@@ -292,7 +295,7 @@ public class MobilePosView {
         int totalUnits = cartList.stream().mapToInt(CartItem::getQty).sum();
         double grandTotal = cartList.stream().mapToDouble(CartItem::getTotal).sum();
 
-        lblStickyCartInfo.setText(String.format("🛒 CART: %d Items (%d units)", totalItems, totalUnits));
+        lblStickyCartInfo.setText(String.format("CART: %d Items (%d units)", totalItems, totalUnits));
         lblStickyTotal.setText(FormatUtils.formatCurrency(grandTotal));
     }
 
@@ -398,7 +401,7 @@ public class MobilePosView {
 
         TableColumn<CartItem, Void> colAct = new TableColumn<>("Action");
         colAct.setCellFactory(param -> new TableCell<>() {
-            private final Button btnDel = new Button("❌ Remove");
+            private final Button btnDel = new Button("Remove");
             {
                 btnDel.getStyleClass().add("btn-danger");
                 btnDel.setStyle("-fx-padding: 2px 6px; -fx-font-size: 11px;");
@@ -416,7 +419,7 @@ public class MobilePosView {
             }
         });
 
-        table.getColumns().addAll(colIndex, colProd, colQty, colRate, colTot, colAct);
+        table.getColumns().addAll(java.util.List.of(colIndex, colProd, colQty, colRate, colTot, colAct));
 
         // Payment Totals Box
         double totalAmt = cartList.stream().mapToDouble(CartItem::getTotal).sum();
@@ -455,7 +458,8 @@ public class MobilePosView {
         payGrid.add(lblBal, 1, 2);
 
         // Bottom Actions
-        Button btnSaveInvoice = new Button("💾 SAVE & PROCESS INVOICE (F6)");
+        Button btnSaveInvoice = new Button("SAVE & PROCESS INVOICE (F6)");
+        btnSaveInvoice.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("check", "#FFFFFF"));
         btnSaveInvoice.getStyleClass().add("btn-primary");
         btnSaveInvoice.setOnAction(e -> {
             Salesman sm = comboSalesman.getValue();

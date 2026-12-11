@@ -34,7 +34,8 @@ public class EmptyReturnView {
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 12px; -fx-background-radius: 8px; -fx-border-color: #E2E8F0;");
 
-        Button btnNewReturn = new Button("🔄 RECORD BOTTLE / CRATE RETURN");
+        Button btnNewReturn = new Button("RECORD BOTTLE / CRATE RETURN");
+        btnNewReturn.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("refresh", "#FFFFFF"));
         btnNewReturn.getStyleClass().add("btn-primary");
         btnNewReturn.setOnAction(e -> showReturnForm());
 
@@ -63,7 +64,7 @@ public class EmptyReturnView {
         TableColumn<Customer, Integer> cCrat = new TableColumn<>("Pending Crates");
         cCrat.setCellValueFactory(cell -> new SimpleIntegerProperty(cell.getValue().getPendingCrates()).asObject());
 
-        tableCustomerSummary.getColumns().addAll(cCust, cBot, cCrat);
+        tableCustomerSummary.getColumns().addAll(java.util.List.of(cCust, cBot, cCrat));
         leftBox.getChildren().addAll(lblCustSummary, tableCustomerSummary);
 
         // Right Table: Returnable Transactions History
@@ -97,7 +98,7 @@ public class EmptyReturnView {
         TableColumn<EmptyReturn, Integer> colBal = new TableColumn<>("Net Balance");
         colBal.setCellValueFactory(cell -> new SimpleIntegerProperty(cell.getValue().getBalance()).asObject());
 
-        tableReturns.getColumns().addAll(colNo, colDate, colCustName, colType, colIss, colRet, colBal);
+        tableReturns.getColumns().addAll(java.util.List.of(colNo, colDate, colCustName, colType, colIss, colRet, colBal));
         rightBox.getChildren().addAll(lblLogTitle, tableReturns);
 
         splitBox.getChildren().addAll(leftBox, rightBox);
@@ -139,7 +140,8 @@ public class EmptyReturnView {
         grid.add(new Label("Returned Qty:"), 0, 2); grid.add(spinReturned, 1, 2);
         grid.add(new Label("Remarks:"), 0, 3); grid.add(txtRemarks, 1, 3);
 
-        Button btnSave = new Button("💾 SAVE CONTAINER ENTRY");
+        Button btnSave = new Button("SAVE CONTAINER ENTRY");
+        btnSave.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("check", "#FFFFFF"));
         btnSave.getStyleClass().add("btn-primary");
         btnSave.setOnAction(e -> {
             Customer c = comboCustomer.getSelectionModel().getSelectedItem();

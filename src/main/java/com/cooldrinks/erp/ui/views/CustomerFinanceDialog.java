@@ -146,10 +146,10 @@ public class CustomerFinanceDialog {
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabs, Priority.ALWAYS);
 
-        Tab tabBreakdown = new Tab("📅 Day / Week / Month", buildPeriodBreakdownTab());
-        Tab tabBills = new Tab("🧾 Bills History", buildBillsHistoryTab());
-        Tab tabLedger = new Tab("📒 Outstanding Ledger", buildLedgerTab());
-        Tab tabReceipts = new Tab("💵 Payment Receipts", buildReceiptsTab());
+        Tab tabBreakdown = new Tab("Day / Week / Month", buildPeriodBreakdownTab());
+        Tab tabBills = new Tab("Bills History", buildBillsHistoryTab());
+        Tab tabLedger = new Tab("Outstanding Ledger", buildLedgerTab());
+        Tab tabReceipts = new Tab("Payment Receipts", buildReceiptsTab());
         Tab tabPoints = new Tab("⭐ Loyalty Points", buildPointsTab());
 
         tabs.getTabs().addAll(tabBreakdown, tabBills, tabLedger, tabReceipts, tabPoints);
@@ -279,7 +279,7 @@ public class CustomerFinanceDialog {
             }
         });
 
-        table.getColumns().addAll(colPeriod, colBills, colBilled, colBillPaid, colRecPaid, colTotalPaid, colNetDue);
+        table.getColumns().addAll(java.util.List.of(colPeriod, colBills, colBilled, colBillPaid, colRecPaid, colTotalPaid, colNetDue));
         box.getChildren().addAll(filterBar, table);
         return box;
     }
@@ -358,14 +358,93 @@ public class CustomerFinanceDialog {
         TableColumn<Sale, String> colDue = new TableColumn<>("Balance Due (Rs.)");
         colDue.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(c.getValue().getBalanceAmount())));
         colDue.setPrefWidth(135);
-        colDue.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 700;");
+        colDue.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String val, boolean empty) {
+                super.updateItem(val, empty);
+                if (empty || val == null || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    Sale s = getTableView().getItems().get(getIndex());
+                    setText(val);
+                    setAlignment(Pos.CENTER_RIGHT);
+                    setStyle(s.getBalanceAmount() > 0.01
+                            ? "-fx-font-weight: 800; -fx-text-fill: #DC2626;"
+                            : "-fx-font-weight: 600; -fx-text-fill: #64748B;");
+                }
+            }
+        });
 
         TableColumn<Sale, String> colStatus = new TableColumn<>("Status");
         colStatus.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getStatus()));
-        colStatus.setPrefWidth(100);
-        colStatus.setStyle("-fx-alignment: CENTER;");
+        colStatus.setPrefWidth(105);
+        colStatus.setCellFactory(col -> new TableCell<>() {
+            private final Label badge = new Label();
+            {
+                setAlignment(Pos.CENTER);
+            }
 
-        table.getColumns().addAll(colInv, colDate, colMode, colTotal, colPaid, colDue, colStatus);
+            @Override
+            protected void updateItem(String status, boolean empty) {
+                super.updateItem(status, empty);
+                if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
+                    setGraphic(null);
+                } else {
+                    Sale s = getTableView().getItems().get(getIndex());
+                    boolean fullPaid = s.getBalanceAmount() <= 0.01 && !"PARTIAL".equalsIgnoreCase(status) && !"UNPAID".equalsIgnoreCase(status) && !"CREDIT".equalsIgnoreCase(status);
+                    String labelText = (status != null && !status.isBlank()) ? status.toUpperCase() : (fullPaid ? "PAID" : "UNPAID");
+                    badge.setText(labelText);
+                    badge.setStyle(fullPaid
+                            ? "-fx-background-color: #ECFDF5; -fx-text-fill: #059669; -fx-border-color: #A7F3D0; -fx-border-radius: 12px; -fx-background-radius: 12px; -fx-font-size: 11px; -fx-font-weight: 800; -fx-padding: 2px 10px;"
+                            : "-fx-background-color: #FEF2F2; -fx-text-fill: #DC2626; -fx-border-color: #FECACA; -fx-border-radius: 12px; -fx-background-radius: 12px; -fx-font-size: 11px; -fx-font-weight: 800; -fx-padding: 2px 10px;");
+                    setGraphic(badge);
+                }
+            }
+        });
+
+        TableColumn<Sale, Void> colAct = new TableColumn<>("Invoice");
+        colAct.setPrefWidth(68);
+        colAct.setMaxWidth(76);
+        colAct.setStyle("-fx-alignment: CENTER;");
+        colAct.setCellFactory(param -> new TableCell<>() {
+            private final Button btnView = new Button();
+            {
+                btnView.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("eye", "#2563EB", 0.58));
+                btnView.getStyleClass().add("btn-action-icon");
+                btnView.setTooltip(new Tooltip("View Bill Invoice"));
+                btnView.setOnAction(e -> {
+                    if (getIndex() >= 0 && getIndex() < getTableView().getItems().size()) {
+                        SalesListView.showBillViewer(getTableView().getItems().get(getIndex()));
+                    }
+                });
+            }
+
+            @Override
+            protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                setGraphic(empty ? null : btnView);
+            }
+        });
+
+        table.setRowFactory(tv -> {
+            TableRow<Sale> row = new TableRow<>();
+            row.setStyle("-fx-cursor: hand;");
+            row.setOnMouseClicked(ev -> {
+                if (!row.isEmpty() && ev.getClickCount() == 1 && ev.getTarget() instanceof javafx.scene.Node n) {
+                    javafx.scene.Node cur = n;
+                    while (cur != null && cur != row) {
+                        if (cur instanceof Button) return;
+                        cur = cur.getParent();
+                    }
+                    SalesListView.showBillViewer(row.getItem());
+                }
+            });
+            return row;
+        });
+
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        table.getColumns().addAll(java.util.List.of(colInv, colDate, colMode, colTotal, colPaid, colDue, colStatus, colAct));
         box.getChildren().addAll(filterBar, table);
         return box;
     }
@@ -410,7 +489,7 @@ public class CustomerFinanceDialog {
         colBal.setPrefWidth(125);
         colBal.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 800;");
 
-        table.getColumns().addAll(colDate, colPart, colType, colVNo, colDebit, colCredit, colBal);
+        table.getColumns().addAll(java.util.List.of(colDate, colPart, colType, colVNo, colDebit, colCredit, colBal));
         box.getChildren().add(table);
         return box;
     }
@@ -451,7 +530,7 @@ public class CustomerFinanceDialog {
         colRem.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getRemarks() != null ? c.getValue().getRemarks() : "-"));
         colRem.setPrefWidth(250);
 
-        table.getColumns().addAll(colNo, colDate, colMode, colAmt, colRef, colRem);
+        table.getColumns().addAll(java.util.List.of(colNo, colDate, colMode, colAmt, colRef, colRem));
         box.getChildren().add(table);
         return box;
     }
@@ -511,7 +590,7 @@ public class CustomerFinanceDialog {
         cDet.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().remarks() != null ? c.getValue().remarks() : ""));
         cDet.setPrefWidth(340);
 
-        table.getColumns().addAll(cDate, cType, cPts, cBal, cBill, cDet);
+        table.getColumns().addAll(java.util.List.of(cDate, cType, cPts, cBal, cBill, cDet));
         box.getChildren().add(table);
 
         if (AuthenticationService.isAdmin() && !"WALK-IN".equalsIgnoreCase(customer.getCode())) {

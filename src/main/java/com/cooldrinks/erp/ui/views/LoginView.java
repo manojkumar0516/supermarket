@@ -36,8 +36,7 @@ public class LoginView {
         if (logoView != null) {
             brandIcon = logoView;
         } else {
-            Label fallbackIcon = new Label("🛒");
-            fallbackIcon.setStyle("-fx-font-size: 38px;");
+            javafx.scene.Node fallbackIcon = com.cooldrinks.erp.ui.IconFactory.createIcon("cart", "#2563EB", 1.8);
             brandIcon = fallbackIcon;
         }
 
@@ -143,5 +142,6 @@ public class LoginView {
         stage.setTitle("Annachi Supermarket - Sign In");
         stage.setScene(scene);
         stage.show();
+        javafx.application.Platform.runLater(txtPassword::requestFocus);
     }
 }

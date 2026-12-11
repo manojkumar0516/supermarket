@@ -69,15 +69,18 @@ public class GSTComplianceView {
         dateFrom.setPrefWidth(130);
         dateTo.setPrefWidth(130);
 
-        Button btnRefresh = new Button("🔄 REFRESH");
+        Button btnRefresh = new Button("REFRESH");
+        btnRefresh.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("refresh", "#334155"));
         btnRefresh.setStyle("-fx-background-color: #4F46E5; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8px 16px; -fx-background-radius: 6px; -fx-cursor: hand;");
         btnRefresh.setOnAction(e -> refreshData());
 
-        Button btnExcel = new Button("📥 EXCEL");
+        Button btnExcel = new Button("EXCEL");
+        btnExcel.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("reports", "#334155"));
         btnExcel.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #10B981; -fx-text-fill: #10B981; -fx-font-weight: bold; -fx-padding: 8px 16px; -fx-background-radius: 6px; -fx-cursor: hand;");
         btnExcel.setOnAction(e -> exportExcel());
 
-        Button btnPdf = new Button("📄 PDF");
+        Button btnPdf = new Button("PDF");
+        btnPdf.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("file", "#334155"));
         btnPdf.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #EF4444; -fx-text-fill: #EF4444; -fx-font-weight: bold; -fx-padding: 8px 16px; -fx-background-radius: 6px; -fx-cursor: hand;");
         btnPdf.setOnAction(e -> exportPdf());
 
@@ -87,9 +90,9 @@ public class GSTComplianceView {
         HBox tabBar = new HBox(10);
         tabBar.setAlignment(Pos.CENTER_LEFT);
 
-        btnTabGstr1 = createTabButton("📊 GSTR-1 (Sales)", "GSTR1");
-        btnTabGstr2 = createTabButton("📦 GSTR-2 (Purchases)", "GSTR2");
-        btnTabGstr3b = createTabButton("📑 GSTR-3B Summary", "GSTR3B");
+        btnTabGstr1 = createTabButton("GSTR-1 (Sales)", "GSTR1");
+        btnTabGstr2 = createTabButton("GSTR-2 (Purchases)", "GSTR2");
+        btnTabGstr3b = createTabButton("GSTR-3B Summary", "GSTR3B");
 
         tabBar.getChildren().addAll(btnTabGstr1, btnTabGstr2, btnTabGstr3b);
 
@@ -185,7 +188,7 @@ public class GSTComplianceView {
 
     private void buildItemWiseTable() {
         tableItemWise = new TableView<>();
-        tableItemWise.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        tableItemWise.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
 
         TableColumn<GstrItemDetail, String> colDate = new TableColumn<>("DATE");
         colDate.setCellValueFactory(cell -> new SimpleStringProperty(formatDisplayDate(cell.getValue().getDate())));
@@ -237,12 +240,12 @@ public class GSTComplianceView {
         colTotal.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: bold;");
         colTotal.setPrefWidth(110);
 
-        tableItemWise.getColumns().addAll(colDate, colBillNo, colGstin, colHsn, colDesc, colQty, colTaxPct, colTaxable, colCgst, colSgst, colTotal);
+        tableItemWise.getColumns().addAll(java.util.List.of(colDate, colBillNo, colGstin, colHsn, colDesc, colQty, colTaxPct, colTaxable, colCgst, colSgst, colTotal));
     }
 
     private void buildGstr3bTable() {
         tableGstr3b = new TableView<>();
-        tableGstr3b.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        tableGstr3b.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
 
         TableColumn<Gstr3bSummary, String> colCategory = new TableColumn<>("SUMMARY CATEGORY");
         colCategory.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getCategory()));
@@ -273,7 +276,7 @@ public class GSTComplianceView {
         colTotalTax.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: bold;");
         colTotalTax.setPrefWidth(140);
 
-        tableGstr3b.getColumns().addAll(colCategory, colTaxable, colCgst, colSgst, colIgst, colTotalTax);
+        tableGstr3b.getColumns().addAll(java.util.List.of(colCategory, colTaxable, colCgst, colSgst, colIgst, colTotalTax));
     }
 
     private void refreshData() {

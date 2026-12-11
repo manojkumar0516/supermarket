@@ -67,13 +67,13 @@ public class DailyVanLoadView {
         TabPane tabPane = new TabPane();
         tabPane.setStyle("-fx-background-color: #F8FAFC;");
 
-        Tab tab1 = new Tab("🚚 1. Load Truck (சரக்கு ஏற்றல்)", buildLoadSheetTab());
+        Tab tab1 = new Tab("1. Load Truck (சரக்கு ஏற்றல்)", buildLoadSheetTab());
         tab1.setClosable(false);
 
-        Tab tab2 = new Tab("🔄 2. Trip Settlement & Stock Unload (அன்லோடு & ரிட்டர்ன் ஸ்டாக்)", buildSettlementTab());
+        Tab tab2 = new Tab("2. Trip Settlement & Stock Unload (அன்லோடு & ரிட்டர்ன் ஸ்டாக்)", buildSettlementTab());
         tab2.setClosable(false);
 
-        Tab tab3 = new Tab("📜 3. Van Trips Register (ட்ரிப் வரலாறு)", buildHistoryTab());
+        Tab tab3 = new Tab("3. Van Trips Register (ட்ரிப் வரலாறு)", buildHistoryTab());
         tab3.setClosable(false);
 
         tabPane.getTabs().addAll(tab1, tab2, tab3);
@@ -87,7 +87,8 @@ public class DailyVanLoadView {
         VBox root = new VBox(14);
         root.setPadding(new Insets(16));
 
-        Label lblTitle = new Label("🚚 DAILY TRUCK LOADING SHEET (சரக்கு லோடு ஏற்றல்)");
+        Label lblTitle = new Label("DAILY TRUCK LOADING SHEET (சரக்கு லோடு ஏற்றல்)");
+        lblTitle.setGraphic(com.cooldrinks.erp.ui.IconFactory.createCardIcon("truck", "#2563EB"));
         lblTitle.setStyle("-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #0F172A;");
 
         // Header Grid
@@ -128,7 +129,7 @@ public class DailyVanLoadView {
         });
         comboRoute.getSelectionModel().clearSelection();
 
-        Button btnAddRoute = new Button("➕");
+        Button btnAddRoute = new Button("+");
         btnAddRoute.setTooltip(new Tooltip("Add New Route"));
         btnAddRoute.setStyle("-fx-background-color: #3B82F6; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnAddRoute.setOnAction(e -> showAddRouteQuickDialog(comboRoute));
@@ -165,7 +166,7 @@ public class DailyVanLoadView {
         comboSalesman.getSelectionModel().clearSelection();
 
 
-        Button btnAddSalesman = new Button("➕");
+        Button btnAddSalesman = new Button("+");
         btnAddSalesman.setTooltip(new Tooltip("Add New Salesman"));
         btnAddSalesman.setStyle("-fx-background-color: #3B82F6; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnAddSalesman.setOnAction(e -> showAddSalesmanQuickDialog(comboSalesman));
@@ -197,11 +198,12 @@ public class DailyVanLoadView {
         spinLoadQty.setEditable(true);
         spinLoadQty.setPrefWidth(90);
 
-        Button btnBrowseCatalog = new Button("🔍 CATALOG (F3)");
+        Button btnBrowseCatalog = new Button("CATALOG (F3)");
         btnBrowseCatalog.setStyle("-fx-background-color: #4F46E5; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnBrowseCatalog.setOnAction(e -> showProductSearchDialog());
 
-        Button btnAddProduct = new Button("➕ ADD LOAD");
+        Button btnAddProduct = new Button("ADD LOAD");
+        btnAddProduct.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("add", "#FFFFFF"));
         btnAddProduct.setStyle("-fx-background-color: #2563EB; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnAddProduct.setOnAction(e -> searchAndAddProduct());
 
@@ -256,7 +258,7 @@ public class DailyVanLoadView {
         // Items Table
         tableLoadItems = new TableView<>();
         tableLoadItems.setItems(loadItemList);
-        tableLoadItems.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        tableLoadItems.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
 
         TableColumn<VanLoadItem, Integer> colSNo = new TableColumn<>("#");
         colSNo.setCellValueFactory(cell -> new SimpleIntegerProperty(tableLoadItems.getItems().indexOf(cell.getValue()) + 1).asObject());
@@ -298,7 +300,7 @@ public class DailyVanLoadView {
 
         TableColumn<VanLoadItem, Void> colAction = new TableColumn<>("ACTION");
         colAction.setCellFactory(param -> new TableCell<>() {
-            private final Button btnDel = new Button("❌ Remove");
+            private final Button btnDel = new Button("Remove");
             {
                 btnDel.setStyle("-fx-background-color: #FEE2E2; -fx-text-fill: #DC2626; -fx-font-size: 11px; -fx-font-weight: bold; -fx-cursor: hand;");
                 btnDel.setOnAction(e -> {
@@ -314,13 +316,14 @@ public class DailyVanLoadView {
             }
         });
 
-        tableLoadItems.getColumns().addAll(colSNo, colProduct, colUnit, colLoaded, colAction);
+        tableLoadItems.getColumns().addAll(java.util.List.of(colSNo, colProduct, colUnit, colLoaded, colAction));
 
         // Save Bar
         HBox saveBar = new HBox(15);
         saveBar.setAlignment(Pos.CENTER_RIGHT);
 
-        Button btnSaveLoad = new Button("🚚 SAVE & DEDUCT STOCK FROM GODOWN");
+        Button btnSaveLoad = new Button("SAVE & DEDUCT STOCK FROM GODOWN");
+        btnSaveLoad.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("truck", "#FFFFFF"));
         btnSaveLoad.setStyle("-fx-background-color: #059669; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 10px 20px; -fx-cursor: hand;");
         btnSaveLoad.setOnAction(e -> processSaveLoadSheet());
 
@@ -386,7 +389,7 @@ public class DailyVanLoadView {
         cStock.setCellValueFactory(cell -> new SimpleIntegerProperty(cell.getValue().getCurrentStock()).asObject());
         cStock.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: bold;");
 
-        table.getColumns().addAll(cCode, cName, cUnit, cStock);
+        table.getColumns().addAll(java.util.List.of(cCode, cName, cUnit, cStock));
         table.getItems().setAll(productRepository.findAll());
 
         txtSearch.textProperty().addListener((obs, oldVal, newVal) -> {
@@ -401,7 +404,7 @@ public class DailyVanLoadView {
             }
         });
 
-        Button btnSelect = new Button("➕ Add Selected Product to Load");
+        Button btnSelect = new Button("Add Selected Product to Load");
         btnSelect.setStyle("-fx-background-color: #2563EB; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 6px 14px; -fx-cursor: hand;");
         btnSelect.setOnAction(e -> {
             Product p = table.getSelectionModel().getSelectedItem();
@@ -463,7 +466,7 @@ public class DailyVanLoadView {
         VBox root = new VBox(14);
         root.setPadding(new Insets(16));
 
-        Label lblTitle = new Label("🔄 TRIP SETTLEMENT & UNLOAD STOCK RETURN (ட்ரிப் க்ளோசிங் & அன்லோடு)");
+        Label lblTitle = new Label("TRIP SETTLEMENT & UNLOAD STOCK RETURN (ட்ரிப் க்ளோசிங் & அன்லோடு)");
         lblTitle.setStyle("-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #0F172A;");
 
         // Active Trip Picker
@@ -478,7 +481,8 @@ public class DailyVanLoadView {
 
         comboActiveTrips.setOnAction(e -> loadActiveTripForSettlement());
 
-        Button btnRefreshActive = new Button("🔄 REFRESH TRIPS");
+        Button btnRefreshActive = new Button("REFRESH TRIPS");
+        btnRefreshActive.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("refresh", "#334155"));
         btnRefreshActive.setStyle("-fx-background-color: #4F46E5; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnRefreshActive.setOnAction(e -> refreshActiveTrips());
 
@@ -494,7 +498,7 @@ public class DailyVanLoadView {
         // Settlement Table
         tableSettlementItems = new TableView<>();
         tableSettlementItems.setItems(settlementItemList);
-        tableSettlementItems.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        tableSettlementItems.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
 
         TableColumn<VanLoadItem, String> colProduct = new TableColumn<>("PRODUCT DESCRIPTION");
         colProduct.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getProductName()));
@@ -587,13 +591,14 @@ public class DailyVanLoadView {
             }
         });
 
-        tableSettlementItems.getColumns().addAll(colProduct, colLoaded, colSold, colReturned, colDamaged);
+        tableSettlementItems.getColumns().addAll(java.util.List.of(colProduct, colLoaded, colSold, colReturned, colDamaged));
 
         // Action Settle Button
         HBox settleBar = new HBox(15);
         settleBar.setAlignment(Pos.CENTER_RIGHT);
 
-        Button btnConfirmSettle = new Button("✅ CONFIRM SETTLEMENT & RE-ADD UNLOADED STOCK TO MAIN GODOWN");
+        Button btnConfirmSettle = new Button("CONFIRM SETTLEMENT & RE-ADD UNLOADED STOCK TO MAIN GODOWN");
+        btnConfirmSettle.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("check", "#FFFFFF"));
         btnConfirmSettle.setStyle("-fx-background-color: #059669; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 10px 20px; -fx-cursor: hand;");
         btnConfirmSettle.setOnAction(e -> processSettleTrip());
 
@@ -676,11 +681,11 @@ public class DailyVanLoadView {
         VBox root = new VBox(14);
         root.setPadding(new Insets(16));
 
-        Label lblTitle = new Label("📜 DAILY VAN TRIPS REGISTER (ட்ரிப் வரலாறு)");
+        Label lblTitle = new Label("DAILY VAN TRIPS REGISTER (ட்ரிப் வரலாறு)");
         lblTitle.setStyle("-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #0F172A;");
 
         tableHistory = new TableView<>();
-        tableHistory.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        tableHistory.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
 
         TableColumn<VanLoad, String> colNo = new TableColumn<>("LOAD NO");
         colNo.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getLoadNo()));
@@ -706,7 +711,7 @@ public class DailyVanLoadView {
         TableColumn<VanLoad, String> colStatus = new TableColumn<>("STATUS");
         colStatus.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getStatus()));
 
-        tableHistory.getColumns().addAll(colNo, colDate, colVehicle, colRoute, colLoaded, colSold, colReturned, colStatus);
+        tableHistory.getColumns().addAll(java.util.List.of(colNo, colDate, colVehicle, colRoute, colLoaded, colSold, colReturned, colStatus));
         tableHistory.getItems().setAll(vanLoadRepository.findAll());
 
         root.getChildren().addAll(lblTitle, tableHistory);

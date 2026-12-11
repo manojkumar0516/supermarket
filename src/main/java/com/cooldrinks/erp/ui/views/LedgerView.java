@@ -40,7 +40,8 @@ public class LedgerView {
 
         comboCustomer.setOnAction(e -> loadLedger());
 
-        Button btnExport = new Button("📊 EXPORT EXCEL");
+        Button btnExport = new Button("EXPORT EXCEL");
+        btnExport.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("reports", "#334155"));
         btnExport.getStyleClass().add("btn-secondary");
         btnExport.setOnAction(e -> exportExcel());
 
@@ -71,7 +72,7 @@ public class LedgerView {
         TableColumn<LedgerEntry, Double> colBal = new TableColumn<>("Balance (₹)");
         colBal.setCellValueFactory(cell -> new SimpleDoubleProperty(cell.getValue().getBalance()).asObject());
 
-        tableLedger.getColumns().addAll(colDate, colPart, colVType, colVNo, colDebit, colCredit, colBal);
+        tableLedger.getColumns().addAll(java.util.List.of(colDate, colPart, colVType, colVNo, colDebit, colCredit, colBal));
         loadLedger();
 
         root.getChildren().addAll(toolbar, tableLedger);

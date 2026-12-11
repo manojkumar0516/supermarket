@@ -43,7 +43,8 @@ public class EstimateBillsView {
         txtSearch.setPromptText("Search by Estimate No or Customer Name...");
         HBox.setHgrow(txtSearch, Priority.ALWAYS);
 
-        Button btnNewEstimate = new Button("➕ NEW ESTIMATE BILL");
+        Button btnNewEstimate = new Button("NEW ESTIMATE BILL");
+        btnNewEstimate.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("add", "#FFFFFF"));
         btnNewEstimate.setStyle("-fx-background-color: #7C3AED; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnNewEstimate.setOnAction(e -> {
             mainLayout.loadSalesBillingView();
@@ -73,20 +74,26 @@ public class EstimateBillsView {
         colStatus.setStyle("-fx-text-fill: #7C3AED; -fx-font-weight: bold;");
 
         TableColumn<Sale, Void> colActions = new TableColumn<>("Actions");
-        colActions.setPrefWidth(280);
+        colActions.setPrefWidth(135);
+        colActions.setStyle("-fx-alignment: CENTER;");
         colActions.setCellFactory(param -> new TableCell<>() {
-            private final Button btnPrint = new Button("🖨️ Print Quote");
-            private final Button btnConvert = new Button("🔄 Convert to Tax Invoice");
-            private final Button btnDelete = new Button("🗑️ Delete");
+            private final Button btnPrint = new Button();
+            private final Button btnConvert = new Button();
+            private final Button btnDelete = new Button();
             private final HBox container = new HBox(6, btnPrint, btnConvert, btnDelete);
             {
-                btnPrint.setStyle("-fx-background-color: #64748B; -fx-text-fill: white; -fx-font-size: 11px; -fx-cursor: hand;");
+                container.setAlignment(Pos.CENTER);
+                btnPrint.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("printer", "#475569", 0.62));
+                btnPrint.getStyleClass().add("btn-action-icon");
+                btnPrint.setTooltip(new Tooltip("Print Quote"));
                 btnPrint.setOnAction(e -> {
                     Sale sale = getTableView().getItems().get(getIndex());
                     salesRepository.getSaleByInvoiceNo(sale.getInvoiceNo()).ifPresent(fullSale -> showPrintPreviewDialog(fullSale));
                 });
 
-                btnConvert.setStyle("-fx-background-color: #2563EB; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 11px; -fx-cursor: hand;");
+                btnConvert.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("billing", "#2563EB", 0.62));
+                btnConvert.getStyleClass().add("btn-action-icon");
+                btnConvert.setTooltip(new Tooltip("Convert to Tax Invoice"));
                 btnConvert.setOnAction(e -> {
                     Sale s = getTableView().getItems().get(getIndex());
                     salesRepository.getSaleByInvoiceNo(s.getInvoiceNo()).ifPresent(fullSale -> {
@@ -94,7 +101,9 @@ public class EstimateBillsView {
                     });
                 });
 
-                btnDelete.setStyle("-fx-background-color: #DC2626; -fx-text-fill: white; -fx-font-size: 11px; -fx-cursor: hand;");
+                btnDelete.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("delete", "#DC2626", 0.62));
+                btnDelete.getStyleClass().add("btn-action-icon");
+                btnDelete.setTooltip(new Tooltip("Delete Estimate"));
                 btnDelete.setOnAction(e -> {
                     Sale s = getTableView().getItems().get(getIndex());
                     boolean confirm = AlertUtils.showConfirmation("Delete Estimate",
@@ -114,7 +123,7 @@ public class EstimateBillsView {
             }
         });
 
-        tableEstimates.getColumns().addAll(colEstNo, colDate, colCust, colTotal, colStatus, colActions);
+        tableEstimates.getColumns().addAll(java.util.List.of(colEstNo, colDate, colCust, colTotal, colStatus, colActions));
         loadEstimates();
 
         txtSearch.textProperty().addListener((obs, oldVal, newVal) -> {
@@ -153,13 +162,14 @@ public class EstimateBillsView {
         javafx.scene.web.WebView webView = new javafx.scene.web.WebView();
         webView.getEngine().loadContent(html);
 
-        Label lblTitle = new Label("INVOICE VIEW 🌙");
+        Label lblTitle = new Label("INVOICE VIEW");
         lblTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 900; -fx-text-fill: #1e293b;");
 
         ComboBox<String> comboFormat = new ComboBox<>(FXCollections.observableArrayList("A5 Split", "A4 Standard", "Thermal 3-Inch"));
         comboFormat.setValue("A5 Split");
 
-        Button btnPrint = new Button("🖨️ PRINT QUOTATION");
+        Button btnPrint = new Button("PRINT QUOTATION");
+        btnPrint.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("printer", "#FFFFFF"));
         btnPrint.setStyle("-fx-background-color: #2563eb; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnPrint.setOnAction(e -> {
             try {

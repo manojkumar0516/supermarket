@@ -206,9 +206,9 @@ public class LoyaltyService {
         return previewBreakdown(items, moneyPaid, grandTotal).awardedPoints();
     }
 
-    /** Most points that can be used on a bill: limited by balance and by the bill total. 0 if below the minimum. */
+    /** Most points that can be used on a bill: limited by balance and by the bill total. */
     public static int maxRedeemable(int balance, double billTotal, Rules r) {
-        if (!r.enabled || balance < Math.max(1, r.minRedeem)) return 0;
+        if (!r.enabled || balance <= 0 || r.pointValue <= 0) return 0;
         int byBill = (int) Math.floor((billTotal + 0.0001) / r.pointValue);
         return Math.max(0, Math.min(balance, byBill));
     }
@@ -281,6 +281,18 @@ public class LoyaltyService {
      * Fills sale.pointsEarned / pointsBalance and stores the points columns on the sales row.
      */
     public static void applySale(Connection conn, Sale sale) throws SQLException {
+        if ("WHOLESALE".equalsIgnoreCase(sale.getPriceType())) {
+            sale.setPointsRedeemed(0);
+            sale.setPointsValue(0);
+            sale.setPointsEarned(0);
+            sale.setPointsBalance(sale.getCustomerId() > 0 ? getBalance(conn, sale.getCustomerId()) : 0);
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE sales SET points_redeemed = 0, points_value = 0, points_earned = 0 WHERE id = ?;")) {
+                ps.setInt(1, sale.getId());
+                ps.executeUpdate();
+            }
+            return;
+        }
         Rules r = loadRules(conn);
         boolean eligible = isEligible(conn, sale.getCustomerId());
         int redeem = Math.max(0, sale.getPointsRedeemed());
@@ -291,7 +303,6 @@ public class LoyaltyService {
             if (!eligible) throw new SQLException("Points can only be used by a customer with a 10-digit mobile number.");
             int balance = getBalance(conn, sale.getCustomerId());
             if (redeem > balance) throw new SQLException("Customer has only " + balance + " points (tried to use " + redeem + ").");
-            if (redeem < r.minRedeem) throw new SQLException("Minimum " + r.minRedeem + " points needed to redeem.");
             redeemValue = round2(redeem * r.pointValue);
             if (redeemValue > sale.getGrandTotal() + 0.01) throw new SQLException("Points value is more than the bill total.");
             addTxn(conn, sale.getCustomerId(), sale.getId(), sale.getInvoiceNo(), REDEEM, -redeem,

@@ -179,7 +179,7 @@ public class CategoryManagerDialog {
             }
         });
 
-        table.getColumns().addAll(colName, colCount, colPoints, colActions);
+        table.getColumns().addAll(java.util.List.of(colName, colCount, colPoints, colActions));
 
         // Footer
         lblTotal = new Label();

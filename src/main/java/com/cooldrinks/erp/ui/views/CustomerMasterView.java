@@ -94,8 +94,8 @@ public class CustomerMasterView {
         // 3. Dedicated Outstanding Customers Tab Content
         VBox outstandingTabBox = buildOutstandingTab();
 
-        tabAllCustomers = new Tab("👥 All Customers", allTabBox);
-        tabOutstanding = new Tab("🔴 Outstanding (0)", outstandingTabBox);
+        tabAllCustomers = new Tab("All Customers", allTabBox);
+        tabOutstanding = new Tab("Outstanding (0)", outstandingTabBox);
 
         customerTabs = new TabPane(tabAllCustomers, tabOutstanding);
         customerTabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
@@ -300,31 +300,37 @@ public class CustomerMasterView {
         colPoints.setStyle("-fx-alignment: CENTER; -fx-font-weight: bold; -fx-text-fill: #92400E;");
 
         TableColumn<Customer, Void> colAction = new TableColumn<>("Actions");
-        colAction.setPrefWidth(outstandingOnly ? 235 : 275);
+        colAction.setPrefWidth(outstandingOnly ? 120 : 185);
         colAction.setStyle("-fx-alignment: CENTER;");
         colAction.setCellFactory(param -> new TableCell<>() {
-            private final Button btnFinance = new Button("Finance");
-            private final Button btnPay = new Button(outstandingOnly ? "Pay Due" : "Pay");
-            private final Button btnEdit = new Button("Edit");
-            private final Button btnPoints = new Button("Points");
-            private final Button btnDelete = new Button("Del");
+            private final Button btnFinance = new Button();
+            private final Button btnPay = new Button();
+            private final Button btnEdit = new Button();
+            private final Button btnPoints = new Button();
+            private final Button btnDelete = new Button();
             private final HBox container = outstandingOnly
                     ? new HBox(5, btnPay, btnFinance, btnPoints)
-                    : new HBox(4, btnFinance, btnPay, btnEdit, btnPoints, btnDelete);
+                    : new HBox(5, btnFinance, btnPay, btnEdit, btnPoints, btnDelete);
             {
-                btnFinance.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #2563EB; -fx-border-color: #BFDBFE; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-padding: 3px 8px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-cursor: hand;");
-                btnFinance.setTooltip(new Tooltip("Day / Week / Month finance, bills, and ledger"));
+                btnFinance.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("reports", "#2563EB", 0.62));
+                btnFinance.getStyleClass().add("btn-action-icon");
+                btnFinance.setTooltip(new Tooltip("Finance, bills, and ledger"));
 
-                btnPay.setStyle("-fx-background-color: #ECFDF5; -fx-text-fill: #059669; -fx-border-color: #A7F3D0; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-padding: 3px 8px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-cursor: hand;");
-                btnPay.setTooltip(new Tooltip("Receive outstanding payment"));
+                btnPay.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("sales_card", "#059669", 0.62));
+                btnPay.getStyleClass().add("btn-action-icon");
+                btnPay.setTooltip(new Tooltip("Receive payment"));
 
-                btnEdit.getStyleClass().add("btn-subtle");
-                btnEdit.setStyle("-fx-padding: 3px 7px; -fx-font-size: 11px;");
+                btnEdit.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("edit", "#334155", 0.62));
+                btnEdit.getStyleClass().add("btn-action-icon");
+                btnEdit.setTooltip(new Tooltip("Edit customer"));
 
-                btnPoints.getStyleClass().add("btn-subtle");
-                btnPoints.setStyle("-fx-padding: 3px 7px; -fx-font-size: 11px;");
+                btnPoints.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("check", "#D97706", 0.62));
+                btnPoints.getStyleClass().add("btn-action-icon");
+                btnPoints.setTooltip(new Tooltip("Loyalty points"));
 
-                btnDelete.setStyle("-fx-background-color: transparent; -fx-text-fill: #EF4444; -fx-font-size: 11px; -fx-cursor: hand; -fx-padding: 3px 6px;");
+                btnDelete.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("delete", "#DC2626", 0.62));
+                btnDelete.getStyleClass().add("btn-action-icon");
+                btnDelete.setTooltip(new Tooltip("Delete customer"));
                 container.setAlignment(Pos.CENTER);
 
                 btnFinance.setOnAction(e -> openFinanceDialog(getTableView().getItems().get(getIndex())));
@@ -363,7 +369,7 @@ public class CustomerMasterView {
             }
         });
 
-        table.getColumns().addAll(colCode, colName, colMobile, colBills, colBilled, colPaid, colOutstanding, colPoints, colAction);
+        table.getColumns().addAll(java.util.List.of(colCode, colName, colMobile, colBills, colBilled, colPaid, colOutstanding, colPoints, colAction));
         return table;
     }
 
@@ -438,7 +444,7 @@ public class CustomerMasterView {
         lblKpiOutCount.setText("OUTSTANDING DUE (" + outCount + ")");
         lblKpiOutstanding.setText(FormatUtils.formatCurrency(totalOut));
         if (tabOutstanding != null) {
-            tabOutstanding.setText("🔴 Outstanding (" + outCount + ")");
+            tabOutstanding.setText("Outstanding (" + outCount + ")");
         }
         String suffix = getPeriodSuffix();
         lblKpiBilledTitle.setText("BILLED " + suffix);

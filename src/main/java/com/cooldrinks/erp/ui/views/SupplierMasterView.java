@@ -228,31 +228,37 @@ public class SupplierMasterView {
         });
 
         TableColumn<Supplier, Void> colActions = new TableColumn<>("Actions");
-        colActions.setPrefWidth(240);
+        colActions.setPrefWidth(155);
         colActions.setStyle("-fx-alignment: CENTER;");
         colActions.setCellFactory(param -> new TableCell<>() {
-            private final Button btnFinance = new Button("Finance");
-            private final Button btnPay = new Button("Pay");
-            private final Button btnEdit = new Button("Edit");
-            private final Button btnDelete = new Button("Del");
+            private final Button btnFinance = new Button();
+            private final Button btnPay = new Button();
+            private final Button btnEdit = new Button();
+            private final Button btnDelete = new Button();
             private final HBox container = new HBox(5, btnFinance, btnPay, btnEdit, btnDelete);
             {
-                btnFinance.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #2563EB; -fx-border-color: #BFDBFE; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-padding: 3px 8px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-cursor: hand;");
+                container.setAlignment(Pos.CENTER);
+                btnFinance.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("reports", "#2563EB", 0.62));
+                btnFinance.getStyleClass().add("btn-action-icon");
                 btnFinance.setTooltip(new Tooltip("Day / Week / Month purchases, bills & ledger"));
                 btnFinance.setOnAction(e -> openFinanceDialog(getTableView().getItems().get(getIndex())));
 
-                btnPay.setStyle("-fx-background-color: #ECFDF5; -fx-text-fill: #059669; -fx-border-color: #A7F3D0; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-padding: 3px 8px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-cursor: hand;");
+                btnPay.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("sales_card", "#059669", 0.62));
+                btnPay.getStyleClass().add("btn-action-icon");
                 btnPay.setTooltip(new Tooltip("Pay outstanding amount to supplier"));
                 btnPay.setOnAction(e -> {
                     Supplier s = getTableView().getItems().get(getIndex());
                     SupplierFinanceDialog.showMakePaymentDialog(tableSuppliers.getScene().getWindow(), s, SupplierMasterView.this::load);
                 });
 
-                btnEdit.getStyleClass().add("btn-subtle");
-                btnEdit.setStyle("-fx-padding: 3px 8px; -fx-font-size: 11px;");
+                btnEdit.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("edit", "#334155", 0.62));
+                btnEdit.getStyleClass().add("btn-action-icon");
+                btnEdit.setTooltip(new Tooltip("Edit supplier"));
                 btnEdit.setOnAction(e -> showForm(getTableView().getItems().get(getIndex())));
 
-                btnDelete.setStyle("-fx-background-color: transparent; -fx-text-fill: #EF4444; -fx-font-size: 11px; -fx-font-weight: 600; -fx-cursor: hand; -fx-padding: 3px 6px;");
+                btnDelete.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("delete", "#DC2626", 0.62));
+                btnDelete.getStyleClass().add("btn-action-icon");
+                btnDelete.setTooltip(new Tooltip("Delete supplier"));
                 btnDelete.setOnAction(e -> {
                     Supplier s = getTableView().getItems().get(getIndex());
                     boolean confirm = AlertUtils.showConfirmation("Delete Supplier",
@@ -276,7 +282,7 @@ public class SupplierMasterView {
             }
         });
 
-        tableSuppliers.getColumns().addAll(colCode, colName, colMobile, colGstin, colBills, colPurchased, colPaid, colOut, colActions);
+        tableSuppliers.getColumns().addAll(java.util.List.of(colCode, colName, colMobile, colGstin, colBills, colPurchased, colPaid, colOut, colActions));
         load();
 
         root.getChildren().addAll(kpiBar, toolbar, tableSuppliers);

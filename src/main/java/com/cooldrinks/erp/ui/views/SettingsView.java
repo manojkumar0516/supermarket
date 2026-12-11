@@ -83,18 +83,21 @@ public class SettingsView {
         grid.setPadding(new Insets(20));
 
         TextField txtName = new TextField(company.getCompanyName() != null ? company.getCompanyName() : "ANNACHI SUPERMARKET");
-        TextField txtPhone = new TextField(company.getPhone() != null ? company.getPhone() : "");
+        TextField txtPhone = new TextField(company.getPhone() != null && !company.getPhone().isBlank() ? company.getPhone() : "+91 9585150200");
         TextField txtEmail = new TextField(company.getEmail() != null ? company.getEmail() : "");
         TextField txtAddress = new TextField(company.getAddress() != null ? company.getAddress() : "");
         TextField txtCity = new TextField(company.getCity() != null ? company.getCity() : "");
         TextField txtGstin = new TextField(company.getGstin() != null ? company.getGstin() : "");
+        TextField txtUpiId = new TextField(company.getUpiId() != null && !company.getUpiId().isBlank()
+                ? company.getUpiId() : com.cooldrinks.erp.service.ReceiptPrinter.DEFAULT_UPI_ID);
 
         grid.add(new Label("Store / Shop Name:"), 0, 0); grid.add(txtName, 1, 0);
-        grid.add(new Label("Phone / Mobile:"), 0, 1);    grid.add(txtPhone, 1, 1);
+        grid.add(new Label("WhatsApp / Phone:"), 0, 1);  grid.add(txtPhone, 1, 1);
         grid.add(new Label("Email:"), 0, 2);             grid.add(txtEmail, 1, 2);
         grid.add(new Label("Address:"), 0, 3);           grid.add(txtAddress, 1, 3);
         grid.add(new Label("City:"), 0, 4);              grid.add(txtCity, 1, 4);
-        grid.add(new Label("GSTIN / Tax ID:"), 0, 5);     grid.add(txtGstin, 1, 5);
+        grid.add(new Label("GSTIN / Tax ID:"), 0, 5);    grid.add(txtGstin, 1, 5);
+        grid.add(new Label("UPI ID (QR Pay):"), 0, 6);   grid.add(txtUpiId, 1, 6);
 
         // Shop Logo Card for Receipts
         VBox logoCard = new VBox(10);
@@ -130,7 +133,8 @@ public class SettingsView {
         };
         refreshLogo.run();
 
-        Button btnUploadLogo = new Button("📁 Upload Logo");
+        Button btnUploadLogo = new Button("Upload Logo");
+        btnUploadLogo.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("upload", "#334155"));
         btnUploadLogo.getStyleClass().add("btn-subtle");
         btnUploadLogo.setMaxWidth(Double.MAX_VALUE);
         btnUploadLogo.setOnAction(e -> {
@@ -176,6 +180,7 @@ public class SettingsView {
             fresh.setAddress(txtAddress.getText().trim());
             fresh.setCity(txtCity.getText().trim());
             fresh.setGstin(txtGstin.getText().trim());
+            fresh.setUpiId(txtUpiId.getText().trim());
             fresh.setLogoPath(currentLogoPath[0]);
             if (settingsRepository.saveOrUpdate(fresh)) {
                 AlertUtils.showSuccess("Saved", "Shop details & logo updated successfully!");
@@ -343,7 +348,7 @@ public class SettingsView {
         grid.setHgap(16);
         grid.setVgap(12);
 
-        final String DEFAULT = "Windows default printer";
+        final String DEFAULT = "System Default Printer";
         ComboBox<String> comboPrinter = new ComboBox<>();
         comboPrinter.getItems().addAll(ReceiptPrinter.PDF_PRINTER_OPTION, DEFAULT);
         comboPrinter.getItems().addAll(com.cooldrinks.erp.service.ReceiptPrinter.installedPrinters());
@@ -365,8 +370,8 @@ public class SettingsView {
         CheckBox chkAuto = new CheckBox("Print receipt automatically after every bill");
         chkAuto.setSelected(company.isAutoPrint());
 
-        Label lblHelp = new Label("Tip: install the receipt printer in Windows first, then choose it here and press Test Print.\n"
-                + "If auto print is off, press F9 on the billing screen to print the last bill.");
+        Label lblHelp = new Label("Tip: install your receipt printer in Windows or macOS first, select it once above, and click Save Printer Settings.\n"
+                + "When 'Pay & Print' is clicked on Billing, it will print directly to this saved printer (or press F9 for the last bill).");
         lblHelp.getStyleClass().add("points-hint");
 
         grid.add(new Label("Receipt printer:"), 0, 0); grid.add(comboPrinter, 1, 0);
@@ -469,7 +474,7 @@ public class SettingsView {
         uRole.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getRole()));
         uRole.setPrefWidth(140);
 
-        tableUsers.getColumns().addAll(uName, uFull, uRole);
+        tableUsers.getColumns().addAll(java.util.List.of(uName, uFull, uRole));
         tableUsers.getItems().setAll(userRepository.findAll());
         VBox.setVgrow(tableUsers, Priority.ALWAYS);
 
@@ -478,40 +483,199 @@ public class SettingsView {
     }
 
     private Node createBackupRestoreTab() {
-        VBox box = new VBox(16);
-        box.setPadding(new Insets(20));
+        VBox root = new VBox(16);
+        root.setPadding(new Insets(20));
 
-        Label lblTitle = new Label("DATABASE BACKUP & DATA SAFETY");
-        lblTitle.setStyle("-fx-font-weight: 700; -fx-font-size: 14px; -fx-text-fill: #0F172A;");
+        // 1. Database Backup & Upload (.db)
+        VBox dbCard = new VBox(12);
+        dbCard.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #E2E8F0; -fx-border-radius: 10px; -fx-background-radius: 10px; -fx-padding: 16px;");
 
-        Label lblDesc = new Label("Perform one-click backups of your supermarket sales, inventory, and billing records.");
-        lblDesc.setStyle("-fx-text-fill: #64748B;");
+        Label lblTitle = new Label("Database & Product Images Backup (.zip / .db)");
+        lblTitle.setStyle("-fx-font-weight: 800; -fx-font-size: 14px; -fx-text-fill: #0F172A;");
 
-        Button btnBackup = new Button("⬇ CREATE IMMEDIATE BACKUP");
+        Label lblDesc = new Label("Create an instant backup (includes database, product images, and shop logo) or upload a .zip / .db backup to restore. A safety snapshot is always saved first.");
+        lblDesc.setWrapText(true);
+        lblDesc.setStyle("-fx-text-fill: #64748B; -fx-font-size: 12px;");
+
+        VBox recentBackupsBox = new VBox(6);
+        Runnable refreshRecentBackups = () -> {
+            recentBackupsBox.getChildren().clear();
+            File dir = new File(AppConfig.getBackupDirectory());
+            File[] files = dir.exists()
+                    ? dir.listFiles((d, name) -> {
+                        String low = name.toLowerCase();
+                        return low.endsWith(".zip") || low.endsWith(".db");
+                    })
+                    : null;
+            if (files == null || files.length == 0) {
+                Label none = new Label("No local backups found yet in " + AppConfig.getBackupDirectory());
+                none.setStyle("-fx-text-fill: #94A3B8; -fx-font-size: 11.5px;");
+                recentBackupsBox.getChildren().add(none);
+                return;
+            }
+            java.util.Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+            int limit = Math.min(4, files.length);
+            for (int i = 0; i < limit; i++) {
+                File f = files[i];
+                HBox row = new HBox(10);
+                row.setAlignment(Pos.CENTER_LEFT);
+                row.setStyle("-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-padding: 6px 10px;");
+
+                Label lblName = new Label(f.getName());
+                lblName.setStyle("-fx-font-weight: 700; -fx-font-size: 12px; -fx-text-fill: #1E293B;");
+                Label lblMeta = new Label(String.format("%.1f KB", f.length() / 1024.0));
+                lblMeta.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
+
+                Region sp = new Region();
+                HBox.setHgrow(sp, Priority.ALWAYS);
+
+                Button btnQuickRestore = new Button("Restore");
+                btnQuickRestore.getStyleClass().add("btn-subtle");
+                btnQuickRestore.setStyle("-fx-font-size: 11px; -fx-padding: 3px 10px;");
+                btnQuickRestore.setOnAction(ev -> {
+                    if (AlertUtils.showConfirmation("Restore Backup",
+                            "Restore database & data from:\n" + f.getName() + "\n\nA safety snapshot of your current database will be created first.")) {
+                        boolean ok = f.getName().toLowerCase().endsWith(".zip")
+                                ? BackupService.importPortableBundle(f)
+                                : BackupService.restoreBackup(f);
+                        if (ok) {
+                            AlertUtils.showSuccess("Backup Restored", "Restored successfully from " + f.getName() + ".\nPlease restart the app to reload all screens.");
+                        } else {
+                            AlertUtils.showError("Restore Failed", "The selected file could not be restored.");
+                        }
+                    }
+                });
+
+                row.getChildren().addAll(lblName, lblMeta, sp, btnQuickRestore);
+                recentBackupsBox.getChildren().add(row);
+            }
+        };
+
+        HBox dbActions = new HBox(10);
+        dbActions.setAlignment(Pos.CENTER_LEFT);
+
+        Button btnBackup = new Button("Create Full Backup (.zip)");
+        btnBackup.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("download", "#FFFFFF"));
         btnBackup.getStyleClass().add("btn-primary");
         btnBackup.setOnAction(e -> {
             try {
-                java.io.File backup = BackupService.createBackup(null);
+                File backup = BackupService.createFullBackup(null);
                 if (backup != null && backup.exists()) {
-                    AlertUtils.showSuccess("Backup Completed", "Database backup saved successfully to:\n" + backup.getAbsolutePath());
+                    refreshRecentBackups.run();
+                    AlertUtils.showSuccess("Backup Completed", "Full backup (database + product images) saved to:\n" + backup.getAbsolutePath());
                 } else {
-                    AlertUtils.showError("Backup Error", "Unable to create database backup.");
+                    AlertUtils.showError("Backup Error", "Unable to create backup.");
                 }
             } catch (Exception ex) {
                 AlertUtils.showError("Error", "Backup failed: " + ex.getMessage());
             }
         });
 
-        Separator sep = new Separator();
-        sep.setPadding(new Insets(8, 0, 4, 0));
+        Button btnUploadDb = new Button("Upload / Restore (.zip / .db)");
+        btnUploadDb.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("upload", "#1E293B"));
+        btnUploadDb.getStyleClass().add("btn-subtle");
+        btnUploadDb.setOnAction(e -> {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Select Backup (.zip or .db) to Upload & Restore");
+            fc.getExtensionFilters().addAll(
+                    new FileChooser.ExtensionFilter("Backup Files (*.zip, *.db)", "*.zip", "*.db"),
+                    new FileChooser.ExtensionFilter("Full Backup (*.zip)", "*.zip"),
+                    new FileChooser.ExtensionFilter("SQLite Database (*.db)", "*.db"));
+            File selected = fc.showOpenDialog(root.getScene() != null ? root.getScene().getWindow() : null);
+            if (selected == null) return;
+            boolean isZip = selected.getName().toLowerCase().endsWith(".zip");
+            if (!isZip && !BackupService.isValidSqliteFile(selected)) {
+                AlertUtils.showError("Invalid Backup File", "The selected file is not a valid SQLite database (.db) or store backup (.zip).");
+                return;
+            }
+            if (AlertUtils.showConfirmation("Upload & Restore Backup",
+                    "Replace current store data with:\n" + selected.getName() + "\n\nAn automatic backup of your current data will be saved first.")) {
+                boolean ok = isZip
+                        ? BackupService.importPortableBundle(selected)
+                        : BackupService.restoreBackup(selected);
+                if (ok) {
+                    refreshRecentBackups.run();
+                    AlertUtils.showSuccess("Backup Restored", "Uploaded and restored from:\n" + selected.getName() + "\n\nPlease restart the app so all screens reflect the restored data.");
+                } else {
+                    AlertUtils.showError("Restore Failed", "Could not restore the uploaded backup file.");
+                }
+            }
+        });
 
-        Label lblResetTitle = new Label("FRESH START / CLEAR DUMMY DATA");
+        dbActions.getChildren().addAll(btnBackup, btnUploadDb);
+
+        Label lblRecent = new Label("Recent Local Backups");
+        lblRecent.setStyle("-fx-font-weight: 700; -fx-font-size: 12px; -fx-text-fill: #475569;");
+        refreshRecentBackups.run();
+
+        dbCard.getChildren().addAll(lblTitle, lblDesc, dbActions, lblRecent, recentBackupsBox);
+
+        // 2. Transfer Data Between Computers (.zip Portable Bundle)
+        VBox transferCard = new VBox(12);
+        transferCard.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #E2E8F0; -fx-border-radius: 10px; -fx-background-radius: 10px; -fx-padding: 16px;");
+
+        Label lblTransferTitle = new Label("Transfer Store Data Between Computers (.zip)");
+        lblTransferTitle.setStyle("-fx-font-weight: 800; -fx-font-size: 14px; -fx-text-fill: #0F172A;");
+
+        Label lblTransferDesc = new Label("Move your entire store (database, product photos, and shop logo) to another Mac or Windows PC in a single portable .zip file.");
+        lblTransferDesc.setWrapText(true);
+        lblTransferDesc.setStyle("-fx-text-fill: #64748B; -fx-font-size: 12px;");
+
+        HBox transferActions = new HBox(10);
+        transferActions.setAlignment(Pos.CENTER_LEFT);
+
+        Button btnExportZip = new Button("Export Store Data (.zip)");
+        btnExportZip.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("download", "#FFFFFF"));
+        btnExportZip.getStyleClass().add("btn-success");
+        btnExportZip.setOnAction(e -> {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Export Portable Store Bundle (.zip)");
+            String stamp = java.time.LocalDate.now().toString();
+            fc.setInitialFileName("anachi_store_backup_" + stamp + ".zip");
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Portable Store Bundle (*.zip)", "*.zip"));
+            File dest = fc.showSaveDialog(root.getScene() != null ? root.getScene().getWindow() : null);
+            if (dest == null) return;
+            try {
+                File out = BackupService.exportPortableBundle(dest);
+                AlertUtils.showSuccess("Export Complete", "Portable store bundle saved to:\n" + out.getAbsolutePath() + "\n\nCopy this .zip to the other computer and click 'Import Store Data (.zip)'.");
+            } catch (Exception ex) {
+                AlertUtils.showError("Export Failed", "Could not export store bundle: " + ex.getMessage());
+            }
+        });
+
+        Button btnImportZip = new Button("Import Store Data (.zip)");
+        btnImportZip.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("upload", "#1E293B"));
+        btnImportZip.getStyleClass().add("btn-subtle");
+        btnImportZip.setOnAction(e -> {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Import Portable Store Bundle (.zip)");
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Portable Store Bundle (*.zip)", "*.zip"));
+            File src = fc.showOpenDialog(root.getScene() != null ? root.getScene().getWindow() : null);
+            if (src == null) return;
+            if (AlertUtils.showConfirmation("Import Store Data",
+                    "Import database, product photos, and shop logo from:\n" + src.getName() + "\n\nA safety snapshot of your current data will be saved first.")) {
+                if (BackupService.importPortableBundle(src)) {
+                    refreshRecentBackups.run();
+                    AlertUtils.showSuccess("Import Complete", "Store data imported from " + src.getName() + ".\nPlease restart the app to reload all screens.");
+                } else {
+                    AlertUtils.showError("Import Failed", "The selected .zip file did not contain a valid SQLite database.");
+                }
+            }
+        });
+
+        transferActions.getChildren().addAll(btnExportZip, btnImportZip);
+        transferCard.getChildren().addAll(lblTransferTitle, lblTransferDesc, transferActions);
+
+        // 3. Fresh Start / Clear Dummy Data
+        VBox resetCard = new VBox(10);
+        resetCard.setStyle("-fx-background-color: #FEF2F2; -fx-border-color: #FECACA; -fx-border-radius: 10px; -fx-background-radius: 10px; -fx-padding: 16px;");
+
+        Label lblResetTitle = new Label("Fresh Start / Clear Dummy Data");
         lblResetTitle.setStyle("-fx-font-weight: 800; -fx-font-size: 13px; -fx-text-fill: #DC2626;");
 
-        Label lblResetDesc = new Label("Clears all bills, purchases, products, customers, suppliers, and expenses to start live billing fresh.\n"
-                + "Keeps Shop Settings, Admin Login, and Categories intact (an automatic backup is created first).");
+        Label lblResetDesc = new Label("Clears all bills, purchases, products, customers, suppliers, and expenses to start live billing fresh. Keeps Shop Settings, Admin Login, and Categories intact (an automatic backup is created first).");
         lblResetDesc.setWrapText(true);
-        lblResetDesc.setStyle("-fx-text-fill: #64748B;");
+        lblResetDesc.setStyle("-fx-text-fill: #7F1D1D; -fx-font-size: 12px;");
 
         Button btnReset = new Button("Clear Dummy Data (Start Fresh Billing)");
         btnReset.getStyleClass().add("btn-danger");
@@ -521,6 +685,7 @@ public class SettingsView {
                     + "Shop Details, Categories, and Admin login will be kept.\n\nCreate a backup and reset now?")) {
                 try {
                     BackupService.createBackup(null);
+                    refreshRecentBackups.run();
                 } catch (Exception ignored) {}
                 if (com.cooldrinks.erp.database.DatabaseInitializer.resetDatabaseToFreshState(true)) {
                     AlertUtils.showSuccess("Database Cleared", "All dummy data cleared! Starting invoice number reset to 1.\nPlease add your real Suppliers & Products to begin live billing.");
@@ -530,7 +695,13 @@ public class SettingsView {
             }
         });
 
-        box.getChildren().addAll(lblTitle, lblDesc, btnBackup, sep, lblResetTitle, lblResetDesc, btnReset);
-        return box;
+        resetCard.getChildren().addAll(lblResetTitle, lblResetDesc, btnReset);
+
+        root.getChildren().addAll(dbCard, transferCard, resetCard);
+        ScrollPane scroll = new ScrollPane(root);
+        scroll.setFitToWidth(true);
+        scroll.getStyleClass().add("hidden-scroll");
+        scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        return scroll;
     }
 }

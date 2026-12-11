@@ -70,10 +70,7 @@ public class PurchaseEntryView {
     private ToggleButton btnBoxMode;
     private ToggleButton btnPieceMode;
     private boolean isBoxMode = false; // Default Piece (EA) matches supplier invoices cleanly; switch to Box anytime
-    private Spinner<Integer> spinDefaultQty;
-    private TextField txtDefaultBatch;
-    private DatePicker dateDefaultExpiry;
-    private FlowPane categoryPillsBar;
+    private HBox categoryPillsBar;
     private String selectedCategory = "ALL";
     private ListView<Product> listCatalogProducts;
     private Label lblCatalogStatus;
@@ -91,7 +88,10 @@ public class PurchaseEntryView {
     private TextField txtTcsAmount;
     private Label lblGrandTotal;
     private TextField txtPaidAmount;
+    private Label lblBalTag;
     private Label lblBalanceAmount;
+    private boolean manualPaidOverride = false;
+    private boolean programmaticPaidUpdate = false;
     private CheckBox chkUpdateBuyPrice;
 
     public PurchaseEntryView(MainLayout mainLayout) {
@@ -117,8 +117,10 @@ public class PurchaseEntryView {
         VBox leftCatalog = createCategoryCatalogPanel();
         VBox rightWorkspace = createPurchaseWorkspacePanel();
 
-        leftCatalog.prefWidthProperty().bind(centerSplit.widthProperty().multiply(0.38));
-        leftCatalog.setMinWidth(375);
+        leftCatalog.prefWidthProperty().bind(centerSplit.widthProperty().multiply(0.35));
+        leftCatalog.setMinWidth(300);
+        leftCatalog.setMaxWidth(430);
+        rightWorkspace.setMinWidth(0);
         HBox.setHgrow(rightWorkspace, Priority.ALWAYS);
 
         centerSplit.getChildren().addAll(leftCatalog, rightWorkspace);
@@ -142,20 +144,20 @@ public class PurchaseEntryView {
         bar.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 10px 16px; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
 
         Label lblTitle = new Label(isEditMode
-                ? "EDIT PURCHASE INVOICE: " + editingPurchase.getInvoiceNo()
-                : "PURCHASE TAX INVOICE ENTRY (SUPPLIER BILL)");
+                ? "Edit Purchase: " + editingPurchase.getInvoiceNo()
+                : "Purchase Entry");
         lblTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: " + (isEditMode ? "#D97706;" : "#0F172A;"));
-        lblTitle.setMinWidth(Region.USE_PREF_SIZE);
+        lblTitle.setMinWidth(0);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Button btnNewProdTop = new Button("+ New Product");
-        btnNewProdTop.setStyle("-fx-background-color: #ECFDF5; -fx-text-fill: #059669; -fx-border-color: #A7F3D0; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-weight: 700; -fx-cursor: hand; -fx-padding: 6px 12px;");
+        btnNewProdTop.setStyle("-fx-background-color: #ECFDF5; -fx-text-fill: #059669; -fx-border-color: #A7F3D0; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-font-weight: 700; -fx-cursor: hand; -fx-padding: 6px 12px;");
         btnNewProdTop.setMinWidth(Region.USE_PREF_SIZE);
         btnNewProdTop.setOnAction(e -> showQuickAddProductDialog());
 
-        Button btnRefreshCatalog = new Button("Refresh Products");
+        Button btnRefreshCatalog = new Button("Refresh");
         btnRefreshCatalog.getStyleClass().add("btn-subtle");
         btnRefreshCatalog.setStyle("-fx-font-weight: 700; -fx-cursor: hand; -fx-padding: 6px 12px;");
         btnRefreshCatalog.setMinWidth(Region.USE_PREF_SIZE);
@@ -164,8 +166,8 @@ public class PurchaseEntryView {
             lblCatalogStatus.setText("Catalog refreshed (" + allProductsCache.size() + " active products)");
         });
 
-        Button btnAllPurchases = new Button("All Purchases & Category Report");
-        btnAllPurchases.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #2563EB; -fx-border-color: #BFDBFE; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-weight: 700; -fx-cursor: hand; -fx-padding: 6px 14px;");
+        Button btnAllPurchases = new Button("All Purchases");
+        btnAllPurchases.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #2563EB; -fx-border-color: #BFDBFE; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-font-weight: 700; -fx-cursor: hand; -fx-padding: 6px 12px;");
         btnAllPurchases.setMinWidth(Region.USE_PREF_SIZE);
         btnAllPurchases.setOnAction(e -> showAllPurchasesDialog());
 
@@ -241,57 +243,44 @@ public class PurchaseEntryView {
             }
         });
 
-        // Default Qty / Batch / Expiry Strip (FlowPane so controls never clip on smaller screens)
-        FlowPane defaultsRow = new FlowPane();
-        defaultsRow.setHgap(6);
-        defaultsRow.setVgap(5);
-        defaultsRow.setAlignment(Pos.CENTER_LEFT);
-        defaultsRow.setStyle("-fx-background-color: #F8FAFC; -fx-padding: 5px 7px; -fx-background-radius: 6px; -fx-border-color: #E2E8F0; -fx-border-radius: 6px;");
+        // Category Pills (single-row horizontal scroll, no vertical clipping)
+        categoryPillsBar = new HBox(6);
+        categoryPillsBar.setAlignment(Pos.CENTER_LEFT);
+        categoryPillsBar.setPadding(new Insets(2, 2, 2, 2));
 
-        Label lblQtyTag = new Label("Qty:");
-        lblQtyTag.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #475569;");
-        lblQtyTag.setMinWidth(Region.USE_PREF_SIZE);
-
-        spinDefaultQty = new Spinner<>(1, 10000, 1);
-        spinDefaultQty.setEditable(true);
-        spinDefaultQty.setPrefWidth(68);
-        spinDefaultQty.setMinWidth(64);
-
-        Label lblBatTag = new Label("Batch:");
-        lblBatTag.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #475569;");
-        lblBatTag.setMinWidth(Region.USE_PREF_SIZE);
-
-        txtDefaultBatch = new TextField("BAT-" + String.format("%03d", (int) (Math.random() * 900) + 100));
-        txtDefaultBatch.setPrefWidth(76);
-        txtDefaultBatch.setMinWidth(70);
-
-        Label lblExpTag = new Label("Exp:");
-        lblExpTag.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #475569;");
-        lblExpTag.setMinWidth(Region.USE_PREF_SIZE);
-
-        dateDefaultExpiry = new DatePicker(LocalDate.now().plusMonths(12));
-        dateDefaultExpiry.setPrefWidth(108);
-        dateDefaultExpiry.setMinWidth(104);
-
-        HBox qtyGrp = new HBox(4, lblQtyTag, spinDefaultQty);
-        qtyGrp.setAlignment(Pos.CENTER_LEFT);
-        HBox batGrp = new HBox(4, lblBatTag, txtDefaultBatch);
-        batGrp.setAlignment(Pos.CENTER_LEFT);
-        HBox expGrp = new HBox(4, lblExpTag, dateDefaultExpiry);
-        expGrp.setAlignment(Pos.CENTER_LEFT);
-        defaultsRow.getChildren().addAll(qtyGrp, batGrp, expGrp);
-
-        // Category Pills
-        categoryPillsBar = new FlowPane();
-        categoryPillsBar.setHgap(5);
-        categoryPillsBar.setVgap(5);
         ScrollPane catScroll = new ScrollPane(categoryPillsBar);
-        catScroll.setFitToWidth(true);
+        catScroll.setFitToHeight(true);
         catScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        catScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        catScroll.setMaxHeight(86);
-        catScroll.setMinHeight(34);
+        catScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        catScroll.getStyleClass().add("hidden-scroll");
+        catScroll.setMinHeight(Region.USE_PREF_SIZE);
+        catScroll.setPrefHeight(Region.USE_COMPUTED_SIZE);
         catScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;");
+        catScroll.addEventFilter(javafx.scene.input.ScrollEvent.SCROLL, ev -> {
+            double delta = Math.abs(ev.getDeltaX()) > Math.abs(ev.getDeltaY()) ? ev.getDeltaX() : ev.getDeltaY();
+            if (delta != 0) {
+                double contentW = categoryPillsBar.getWidth() - catScroll.getViewportBounds().getWidth();
+                if (contentW > 0) {
+                    catScroll.setHvalue(Math.max(0, Math.min(1, catScroll.getHvalue() - delta / contentW)));
+                }
+                ev.consume();
+            }
+        });
+
+        Button btnCatLeft = new Button("<");
+        btnCatLeft.getStyleClass().add("cat-scroll-btn");
+        btnCatLeft.setFocusTraversable(false);
+        btnCatLeft.setOnAction(e -> catScroll.setHvalue(Math.max(0, catScroll.getHvalue() - 0.35)));
+
+        Button btnCatRight = new Button(">");
+        btnCatRight.getStyleClass().add("cat-scroll-btn");
+        btnCatRight.setFocusTraversable(false);
+        btnCatRight.setOnAction(e -> catScroll.setHvalue(Math.min(1, catScroll.getHvalue() + 0.35)));
+
+        HBox catBarWrapper = new HBox(4, btnCatLeft, catScroll, btnCatRight);
+        catBarWrapper.setAlignment(Pos.CENTER_LEFT);
+        catBarWrapper.setMinHeight(Region.USE_PREF_SIZE);
+        HBox.setHgrow(catScroll, Priority.ALWAYS);
 
         // Catalog Product List
         listCatalogProducts = new ListView<>();
@@ -325,7 +314,7 @@ public class PurchaseEntryView {
         lblCatalogStatus.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
         lblCatalogStatus.setWrapText(true);
 
-        panel.getChildren().addAll(headerRow, txtCatalogSearch, defaultsRow, catScroll, listCatalogProducts, lblCatalogStatus);
+        panel.getChildren().addAll(headerRow, txtCatalogSearch, catBarWrapper, listCatalogProducts, lblCatalogStatus);
         return panel;
     }
 
@@ -341,9 +330,9 @@ public class PurchaseEntryView {
     }
 
     private VBox buildCatalogCell(Product item) {
-        VBox card = new VBox(4);
-        card.setPadding(new Insets(5, 4, 5, 4));
-        card.prefWidthProperty().bind(listCatalogProducts.widthProperty().subtract(24));
+        VBox card = new VBox(6);
+        card.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #E2E8F0; -fx-border-width: 1px; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 8px 10px;");
+        card.prefWidthProperty().bind(listCatalogProducts.widthProperty().subtract(30));
         card.setMaxWidth(Region.USE_PREF_SIZE);
 
         // Line 1: Code badge + full English Product Name (never squished!)
@@ -427,9 +416,10 @@ public class PurchaseEntryView {
             txtCatalogSearch.requestFocus();
         });
 
-        Button btnEditProd = new Button("Edit");
-        btnEditProd.setStyle("-fx-background-color: #FEF3C7; -fx-text-fill: #B45309; -fx-border-color: #FDE68A; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-padding: 3px 8px; -fx-cursor: hand;");
-        btnEditProd.setMinWidth(Region.USE_PREF_SIZE);
+        Button btnEditProd = new Button();
+        btnEditProd.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("edit", "#475569", 0.54));
+        btnEditProd.getStyleClass().add("btn-action-icon");
+        btnEditProd.setTooltip(new Tooltip("Edit Product Details"));
         btnEditProd.setOnAction(ev -> showQuickEditProductDialog(item));
 
         bottomRow.getChildren().addAll(lblPieceRate, lblSep, lblBoxRate, spacer, btnAddPc, btnAddBox, btnEditProd);
@@ -473,94 +463,125 @@ public class PurchaseEntryView {
     }
 
     private VBox createSupplierHeaderCard() {
-        VBox card = new VBox(6);
-        card.setStyle("-fx-background-color: #F8FAFC; -fx-padding: 8px 10px; -fx-background-radius: 6px; -fx-border-color: #E2E8F0; -fx-border-radius: 6px;");
+        VBox card = new VBox(8);
+        card.setStyle("-fx-background-color: #F8FAFC; -fx-padding: 10px 12px; -fx-background-radius: 8px; -fx-border-color: #E2E8F0; -fx-border-radius: 8px;");
 
-        // Row 1: Supplier (+ Quick Add), Outstanding, Invoice No, Invoice Date
-        HBox row1 = new HBox(8);
-        row1.setAlignment(Pos.CENTER_LEFT);
+        // Row 1: Responsive GridPane (Supplier + Due | Invoice No | Date)
+        GridPane row1 = new GridPane();
+        row1.setHgap(8);
+        row1.setVgap(3);
+        for (double pct : new double[]{46, 27, 27}) {
+            ColumnConstraints cc = new ColumnConstraints();
+            cc.setPercentWidth(pct);
+            cc.setMinWidth(0);
+            row1.getColumnConstraints().add(cc);
+        }
 
-        Label lblSup = mkHdrLbl("Supplier:");
         comboSupplier = new ComboBox<>();
         comboSupplier.setPromptText("Choose Supplier...");
-        comboSupplier.setPrefWidth(175);
-        comboSupplier.setMinWidth(120);
-        HBox.setHgrow(comboSupplier, Priority.SOMETIMES);
+        comboSupplier.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(comboSupplier, Priority.ALWAYS);
         comboSupplier.setOnAction(e -> updateSupplierOutstandingLabel());
 
-        Button btnAddSup = new Button("+");
-        btnAddSup.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #2563EB; -fx-border-color: #BFDBFE; -fx-font-weight: 800; -fx-padding: 3px 8px; -fx-cursor: hand;");
-        btnAddSup.setMinWidth(Region.USE_PREF_SIZE);
+        Button btnAddSup = new Button();
+        btnAddSup.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("add", "#2563EB", 0.62));
+        btnAddSup.getStyleClass().add("btn-action-icon");
         btnAddSup.setTooltip(new Tooltip("Quick Add New Supplier"));
         btnAddSup.setOnAction(e -> showQuickAddSupplierDialog());
 
         lblSupplierOutstanding = new Label("Due: ₹ 0.00");
-        lblSupplierOutstanding.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #DC2626; -fx-background-color: #FEF2F2; -fx-padding: 3px 7px; -fx-background-radius: 4px;");
+        lblSupplierOutstanding.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #DC2626; -fx-background-color: #FEF2F2; -fx-padding: 2px 7px; -fx-background-radius: 6px;");
         lblSupplierOutstanding.setMinWidth(Region.USE_PREF_SIZE);
 
-        Label lblInv = mkHdrLbl("Invoice No:");
+        HBox supHead = new HBox(6, mkHdrLbl("Supplier"), lblSupplierOutstanding);
+        supHead.setAlignment(Pos.CENTER_LEFT);
+        HBox supInput = new HBox(6, comboSupplier, btnAddSup);
+        supInput.setAlignment(Pos.CENTER_LEFT);
+
         txtInvoiceNo = new TextField("PINV-" + String.format("%04d", (int) (Math.random() * 9000) + 1000));
-        txtInvoiceNo.setPrefWidth(115);
-        txtInvoiceNo.setMinWidth(95);
+        txtInvoiceNo.setMaxWidth(Double.MAX_VALUE);
 
-        Label lblDate = mkHdrLbl("Date:");
         datePicker = new DatePicker(LocalDate.now());
-        datePicker.setPrefWidth(124);
-        datePicker.setMinWidth(118);
+        datePicker.setMaxWidth(Double.MAX_VALUE);
 
-        row1.getChildren().addAll(lblSup, comboSupplier, btnAddSup, lblSupplierOutstanding, lblInv, txtInvoiceNo, lblDate, datePicker);
+        row1.add(supHead, 0, 0);
+        row1.add(mkHdrLbl("Invoice No"), 1, 0);
+        row1.add(mkHdrLbl("Date"), 2, 0);
+        row1.add(supInput, 0, 1);
+        row1.add(txtInvoiceNo, 1, 1);
+        row1.add(datePicker, 2, 1);
 
-        // Row 2: Payment Mode, Due Date, PO No, PO Date
-        HBox row2 = new HBox(8);
-        row2.setAlignment(Pos.CENTER_LEFT);
+        // Row 2: Responsive GridPane (Payment | Due Date | Notes)
+        GridPane row2 = new GridPane();
+        row2.setHgap(8);
+        row2.setVgap(3);
+        for (double pct : new double[]{24, 28, 48}) {
+            ColumnConstraints cc = new ColumnConstraints();
+            cc.setPercentWidth(pct);
+            cc.setMinWidth(0);
+            row2.getColumnConstraints().add(cc);
+        }
 
-        Label lblPay = mkHdrLbl("Payment:");
         comboPaymentType = new ComboBox<>();
         comboPaymentType.getItems().addAll("CREDIT", "CASH", "BANK", "UPI");
         comboPaymentType.getSelectionModel().select("CREDIT");
-        comboPaymentType.setPrefWidth(110);
-        comboPaymentType.setMinWidth(105);
+        comboPaymentType.setMaxWidth(Double.MAX_VALUE);
         comboPaymentType.setOnAction(e -> handlePaymentTypeChange());
 
-        Label lblDue = mkHdrLbl("Due Date:");
         dueDateState = new DatePicker(LocalDate.now().plusDays(30));
-        dueDateState.setPrefWidth(124);
-        dueDateState.setMinWidth(118);
+        dueDateState.setMaxWidth(Double.MAX_VALUE);
 
-        Label lblPoNo = mkHdrLbl("PO No:");
+        txtNotes = new TextField();
+        txtNotes.setPromptText("Remarks / note (optional)");
+        txtNotes.setMaxWidth(Double.MAX_VALUE);
+
+        row2.add(mkHdrLbl("Payment"), 0, 0);
+        row2.add(mkHdrLbl("Due Date"), 1, 0);
+        row2.add(mkHdrLbl("Notes"), 2, 0);
+        row2.add(comboPaymentType, 0, 1);
+        row2.add(dueDateState, 1, 1);
+        row2.add(txtNotes, 2, 1);
+
+        // Collapsible Optional Details (PO No, PO Date, Vehicle No, E-Way Bill)
+        GridPane optRow = new GridPane();
+        optRow.setHgap(8);
+        optRow.setVgap(4);
+        for (int i = 0; i < 4; i++) {
+            ColumnConstraints cc = new ColumnConstraints();
+            cc.setPercentWidth(25);
+            cc.setMinWidth(0);
+            optRow.getColumnConstraints().add(cc);
+        }
+
         txtPoNo = new TextField();
-        txtPoNo.setPromptText("e.g. MDUJ2617963");
-        txtPoNo.setPrefWidth(120);
+        txtPoNo.setPromptText("PO No");
+        txtPoNo.setMaxWidth(Double.MAX_VALUE);
 
-        Label lblPoDt = mkHdrLbl("PO Date:");
         dpPoDate = new DatePicker(LocalDate.now());
-        dpPoDate.setPrefWidth(124);
-        dpPoDate.setMinWidth(118);
+        dpPoDate.setMaxWidth(Double.MAX_VALUE);
 
-        row2.getChildren().addAll(lblPay, comboPaymentType, lblDue, dueDateState, lblPoNo, txtPoNo, lblPoDt, dpPoDate);
-
-        // Row 3: Vehicle No, E-Way Bill No, Notes
-        HBox row3 = new HBox(8);
-        row3.setAlignment(Pos.CENTER_LEFT);
-
-        Label lblVeh = mkHdrLbl("Vehicle No:");
         txtVehicleNo = new TextField();
-        txtVehicleNo.setPromptText("Lorry / Van No");
-        txtVehicleNo.setPrefWidth(120);
+        txtVehicleNo.setPromptText("Vehicle No");
+        txtVehicleNo.setMaxWidth(Double.MAX_VALUE);
 
-        Label lblEway = mkHdrLbl("E-Way Bill:");
         txtEwayBillNo = new TextField();
         txtEwayBillNo.setPromptText("E-Way Bill No");
-        txtEwayBillNo.setPrefWidth(130);
+        txtEwayBillNo.setMaxWidth(Double.MAX_VALUE);
 
-        Label lblNotes = mkHdrLbl("Notes:");
-        txtNotes = new TextField();
-        txtNotes.setPromptText("Despatch / Ack / Supplier remarks...");
-        HBox.setHgrow(txtNotes, Priority.ALWAYS);
+        optRow.add(mkHdrLbl("PO No"), 0, 0);
+        optRow.add(mkHdrLbl("PO Date"), 1, 0);
+        optRow.add(mkHdrLbl("Vehicle"), 2, 0);
+        optRow.add(mkHdrLbl("E-Way Bill"), 3, 0);
+        optRow.add(txtPoNo, 0, 1);
+        optRow.add(dpPoDate, 1, 1);
+        optRow.add(txtVehicleNo, 2, 1);
+        optRow.add(txtEwayBillNo, 3, 1);
 
-        row3.getChildren().addAll(lblVeh, txtVehicleNo, lblEway, txtEwayBillNo, lblNotes, txtNotes);
+        TitledPane morePane = new TitledPane("More Details (PO, Vehicle, E-Way Bill)", optRow);
+        morePane.setExpanded(isEditMode);
+        morePane.setStyle("-fx-font-size: 11px;");
 
-        card.getChildren().addAll(row1, row2, row3);
+        card.getChildren().addAll(row1, row2, morePane);
         return card;
     }
 
@@ -574,17 +595,19 @@ public class PurchaseEntryView {
     private TableView<PurchaseItem> createPurchaseItemsTable() {
         TableView<PurchaseItem> table = new TableView<>(itemList);
         table.setEditable(true);
+        table.setFixedCellSize(64);
         table.setPlaceholder(new Label("No items in supplier invoice yet.\nSelect a Category on the left and click + Pc or + Box (or click + New Product above)."));
 
         TableColumn<PurchaseItem, Integer> colIndex = new TableColumn<>("#");
         colIndex.setCellValueFactory(cell -> new SimpleIntegerProperty(itemList.indexOf(cell.getValue()) + 1).asObject());
-        colIndex.setPrefWidth(28);
-        colIndex.setMinWidth(26);
+        colIndex.setPrefWidth(30);
+        colIndex.setMinWidth(28);
+        colIndex.setMaxWidth(38);
         colIndex.setStyle("-fx-alignment: CENTER;");
 
         TableColumn<PurchaseItem, String> colProd = new TableColumn<>("Item Description");
-        colProd.setPrefWidth(155);
-        colProd.setMinWidth(130);
+        colProd.setPrefWidth(165);
+        colProd.setMinWidth(145);
         colProd.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getProductName()));
         colProd.setCellFactory(param -> new TableCell<>() {
             @Override
@@ -619,9 +642,10 @@ public class PurchaseEntryView {
                 (itm, val) -> itm.setMrp(Math.max(0, val)));
 
         // Interactive Unit (Box / Pc) Toggle
-        TableColumn<PurchaseItem, Void> colUnit = new TableColumn<>("UOM");
-        colUnit.setPrefWidth(52);
-        colUnit.setMinWidth(48);
+        TableColumn<PurchaseItem, Void> colUnit = new TableColumn<>("Unit");
+        colUnit.setPrefWidth(50);
+        colUnit.setMinWidth(46);
+        colUnit.setMaxWidth(60);
         colUnit.setStyle("-fx-alignment: CENTER;");
         colUnit.setCellFactory(param -> new TableCell<>() {
             private final Button btnToggle = new Button();
@@ -651,9 +675,10 @@ public class PurchaseEntryView {
         });
 
         // Inline Editable Pcs/Box
-        TableColumn<PurchaseItem, Integer> colPack = new TableColumn<>("Pcs/Box");
-        colPack.setPrefWidth(54);
-        colPack.setMinWidth(50);
+        TableColumn<PurchaseItem, Integer> colPack = new TableColumn<>("Pack");
+        colPack.setPrefWidth(52);
+        colPack.setMinWidth(48);
+        colPack.setMaxWidth(62);
         colPack.setStyle("-fx-alignment: CENTER;");
         colPack.setCellValueFactory(cell -> new SimpleIntegerProperty(cell.getValue().getPackSize()).asObject());
         colPack.setCellFactory(param -> new TableCell<>() {
@@ -699,8 +724,8 @@ public class PurchaseEntryView {
 
         // Inline Qty (- [qty] +) with Total Pcs
         TableColumn<PurchaseItem, Integer> colQty = new TableColumn<>("Qty");
-        colQty.setPrefWidth(92);
-        colQty.setMinWidth(86);
+        colQty.setPrefWidth(112);
+        colQty.setMinWidth(104);
         colQty.setStyle("-fx-alignment: CENTER;");
         colQty.setCellValueFactory(cell -> new SimpleIntegerProperty(cell.getValue().getQty()).asObject());
         colQty.setCellFactory(param -> new TableCell<>() {
@@ -782,9 +807,9 @@ public class PurchaseEntryView {
         });
 
         // Inline Editable Buy Price / Landed Cost (with GST) -> auto-computes Basic Rate ex-GST
-        TableColumn<PurchaseItem, Double> colLanded = new TableColumn<>("Buy Price (₹)");
-        colLanded.setPrefWidth(82);
-        colLanded.setMinWidth(74);
+        TableColumn<PurchaseItem, Double> colLanded = new TableColumn<>("Buy (₹)");
+        colLanded.setPrefWidth(84);
+        colLanded.setMinWidth(78);
         colLanded.setCellValueFactory(cell -> new SimpleDoubleProperty(cell.getValue().getLandedCost()).asObject());
         colLanded.setCellFactory(param -> new TableCell<>() {
             private final TextField tf = new TextField();
@@ -907,9 +932,9 @@ public class PurchaseEntryView {
         colTaxable.setStyle("-fx-alignment: CENTER-RIGHT;");
 
         // Inline Editable GST % (shows SGST+CGST half breakdown)
-        TableColumn<PurchaseItem, Double> colGst = new TableColumn<>("GST %");
-        colGst.setPrefWidth(54);
-        colGst.setMinWidth(50);
+        TableColumn<PurchaseItem, Double> colGst = new TableColumn<>("GST%");
+        colGst.setPrefWidth(68);
+        colGst.setMinWidth(64);
         colGst.setStyle("-fx-alignment: CENTER;");
         colGst.setCellValueFactory(cell -> new SimpleDoubleProperty(cell.getValue().getGstPercent()).asObject());
         colGst.setCellFactory(param -> new TableCell<>() {
@@ -957,22 +982,24 @@ public class PurchaseEntryView {
 
         TableColumn<PurchaseItem, String> colTot = new TableColumn<>("Total (₹)");
         colTot.setCellValueFactory(cell -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(cell.getValue().getTotal())));
-        colTot.setPrefWidth(74);
-        colTot.setMinWidth(66);
+        colTot.setPrefWidth(84);
+        colTot.setMinWidth(78);
         colTot.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 800;");
 
-        TableColumn<PurchaseItem, Void> colAct = new TableColumn<>("Act");
-        colAct.setPrefWidth(74);
-        colAct.setMinWidth(70);
+        TableColumn<PurchaseItem, Void> colAct = new TableColumn<>("Actions");
+        colAct.setPrefWidth(76);
+        colAct.setMinWidth(72);
+        colAct.setMaxWidth(86);
         colAct.setStyle("-fx-alignment: CENTER;");
         colAct.setCellFactory(param -> new TableCell<>() {
-            private final Button btnEdit = new Button("Edit");
-            private final Button btnDel = new Button("X");
-            private final HBox box = new HBox(3, btnEdit, btnDel);
+            private final Button btnEdit = new Button();
+            private final Button btnDel = new Button();
+            private final HBox box = new HBox(4, btnEdit, btnDel);
             {
                 box.setAlignment(Pos.CENTER);
-                btnEdit.setStyle("-fx-background-color: #FEF3C7; -fx-text-fill: #B45309; -fx-border-color: #FDE68A; -fx-border-radius: 4px; -fx-font-size: 10px; -fx-font-weight: 700; -fx-padding: 2px 5px; -fx-cursor: hand;");
-                btnEdit.setMinWidth(Region.USE_PREF_SIZE);
+                btnEdit.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("edit", "#334155", 0.58));
+                btnEdit.getStyleClass().add("btn-action-icon");
+                btnEdit.setTooltip(new Tooltip("Edit Product Details"));
                 btnEdit.setOnAction(e -> {
                     if (getIndex() >= 0 && getIndex() < getTableView().getItems().size()) {
                         PurchaseItem itm = getTableView().getItems().get(getIndex());
@@ -980,8 +1007,9 @@ public class PurchaseEntryView {
                     }
                 });
 
-                btnDel.setStyle("-fx-background-color: #FEF2F2; -fx-text-fill: #DC2626; -fx-border-color: #FECACA; -fx-border-radius: 4px; -fx-font-weight: bold; -fx-font-size: 10px; -fx-padding: 2px 6px; -fx-cursor: hand;");
-                btnDel.setMinWidth(Region.USE_PREF_SIZE);
+                btnDel.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("delete", "#DC2626", 0.58));
+                btnDel.getStyleClass().add("btn-action-icon");
+                btnDel.setTooltip(new Tooltip("Remove Item"));
                 btnDel.setOnAction(e -> {
                     if (getIndex() >= 0 && getIndex() < getTableView().getItems().size()) {
                         itemList.remove(getTableView().getItems().get(getIndex()));
@@ -997,7 +1025,12 @@ public class PurchaseEntryView {
             }
         });
 
-        table.getColumns().addAll(colIndex, colProd, colHsn, colMrp, colUnit, colPack, colQty, colLanded, colRate, colDis, colTaxable, colGst, colTot, colAct);
+        TableColumn<PurchaseItem, String> colExpiry = makeTextEditCol("Expiry", 108,
+                PurchaseItem::getExpiryDate, PurchaseItem::setExpiryDate, Pos.CENTER);
+        colExpiry.setMinWidth(104);
+
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        table.getColumns().addAll(java.util.List.of(colIndex, colProd, colUnit, colPack, colQty, colLanded, colGst, colExpiry, colTot, colAct));
         return table;
     }
 
@@ -1086,7 +1119,8 @@ public class PurchaseEntryView {
         topSummaryRow.setAlignment(Pos.CENTER_LEFT);
 
         VBox taxStats = new VBox(2);
-        taxStats.setMinWidth(Region.USE_PREF_SIZE);
+        taxStats.setMinWidth(0);
+        HBox.setHgrow(taxStats, Priority.SOMETIMES);
 
         HBox line1 = new HBox(10);
         lblSubtotal = new Label("Taxable: ₹ 0.00");
@@ -1123,25 +1157,40 @@ public class PurchaseEntryView {
         lblTcsTag.setMinWidth(Region.USE_PREF_SIZE);
 
         txtTcsAmount = new TextField("0.00");
-        txtTcsAmount.setPrefWidth(64);
+        txtTcsAmount.setPrefWidth(56);
         txtTcsAmount.setAlignment(Pos.CENTER_RIGHT);
         txtTcsAmount.setStyle("-fx-font-weight: bold; -fx-font-size: 11.5px;");
         txtTcsAmount.textProperty().addListener((obs, o, n) -> recalculateTotals());
 
-        Label lblPaidTag = new Label("Paid (₹):");
+        Label lblPaidTag = new Label("Pay / Given (₹):");
         lblPaidTag.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #1E293B;");
         lblPaidTag.setMinWidth(Region.USE_PREF_SIZE);
 
         txtPaidAmount = new TextField("0.00");
-        txtPaidAmount.setPrefWidth(82);
+        txtPaidAmount.setPrefWidth(88);
         txtPaidAmount.setAlignment(Pos.CENTER_RIGHT);
         txtPaidAmount.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
-        txtPaidAmount.textProperty().addListener((obs, oldVal, newVal) -> updateBalanceCalculation());
+        txtPaidAmount.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (!programmaticPaidUpdate) {
+                manualPaidOverride = true;
+            }
+            updateBalanceCalculation();
+        });
+
+        Button btnPayFull = new Button("Full");
+        btnPayFull.setTooltip(new Tooltip("Fill full invoice total as Paid / Amount Given"));
+        btnPayFull.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #1D4ED8; -fx-border-color: #BFDBFE; -fx-border-radius: 5px; -fx-background-radius: 5px; -fx-font-size: 10.5px; -fx-font-weight: 700; -fx-padding: 4px 8px; -fx-cursor: hand;");
+        btnPayFull.setMinWidth(Region.USE_PREF_SIZE);
+        btnPayFull.setOnAction(e -> {
+            manualPaidOverride = false;
+            setPaidAmountProgrammatically(computeGrandTotal());
+            updateBalanceCalculation();
+        });
 
         VBox balBox = new VBox(0);
         balBox.setAlignment(Pos.CENTER_RIGHT);
         balBox.setMinWidth(Region.USE_PREF_SIZE);
-        Label lblBalTag = new Label("OUTSTANDING");
+        lblBalTag = new Label("OUTSTANDING");
         lblBalTag.setStyle("-fx-font-size: 9px; -fx-font-weight: 700; -fx-text-fill: #DC2626;");
         lblBalTag.setMinWidth(Region.USE_PREF_SIZE);
         lblBalanceAmount = new Label("₹ 0.00");
@@ -1149,53 +1198,50 @@ public class PurchaseEntryView {
         lblBalanceAmount.setMinWidth(Region.USE_PREF_SIZE);
         balBox.getChildren().addAll(lblBalTag, lblBalanceAmount);
 
-        payInputs.getChildren().addAll(lblTcsTag, txtTcsAmount, lblPaidTag, txtPaidAmount, balBox);
+        payInputs.getChildren().addAll(lblTcsTag, txtTcsAmount, lblPaidTag, txtPaidAmount, btnPayFull, balBox);
 
         VBox grandBox = new VBox(0);
         grandBox.setAlignment(Pos.CENTER_RIGHT);
         grandBox.setMinWidth(Region.USE_PREF_SIZE);
-        Label lblGrandTag = new Label("TOTAL INVOICE VALUE");
+        Label lblGrandTag = new Label("TOTAL INVOICE");
         lblGrandTag.setStyle("-fx-font-size: 9.5px; -fx-font-weight: 700; -fx-text-fill: #64748B;");
         lblGrandTag.setMinWidth(Region.USE_PREF_SIZE);
         lblGrandTotal = new Label("₹ 0.00");
-        lblGrandTotal.setStyle("-fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: #059669;");
+        lblGrandTotal.setStyle("-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #059669;");
         lblGrandTotal.setMinWidth(Region.USE_PREF_SIZE);
         grandBox.getChildren().addAll(lblGrandTag, lblGrandTotal);
 
         topSummaryRow.getChildren().addAll(taxStats, spacer, payInputs, grandBox);
 
-        HBox actionRow = new HBox(10);
+        HBox actionRow = new HBox(8);
         actionRow.setAlignment(Pos.CENTER_RIGHT);
 
         chkUpdateBuyPrice = new CheckBox("Update Master Buy Price");
         chkUpdateBuyPrice.setSelected(true);
         chkUpdateBuyPrice.setStyle("-fx-font-size: 11.5px; -fx-font-weight: 700; -fx-text-fill: #2563EB;");
         chkUpdateBuyPrice.setTooltip(new Tooltip("When checked, modified buy prices in this bill also update each product's master buy price."));
-        chkUpdateBuyPrice.setMinWidth(Region.USE_PREF_SIZE);
+        chkUpdateBuyPrice.setMinWidth(0);
 
-        Label lblShortcuts = new Label("F2: Search  |  F6: Save  |  F7: Save & PDF  |  Esc: Cancel");
-        lblShortcuts.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
         Region actSpacer = new Region();
         HBox.setHgrow(actSpacer, Priority.ALWAYS);
 
-        Button btnCancel = new Button("Cancel (Esc)");
+        Button btnCancel = new Button("Cancel");
         btnCancel.getStyleClass().add("btn-danger");
         btnCancel.setMinWidth(Region.USE_PREF_SIZE);
         btnCancel.setOnAction(e -> confirmLeaveScreen());
 
-        Button btnSave = new Button(isEditMode ? "Update Purchase (F6)" : "Save Purchase (F6)");
+        Button btnSave = new Button(isEditMode ? "Update (F6)" : "Save (F6)");
         btnSave.getStyleClass().add("btn-primary");
-        btnSave.setStyle("-fx-background-color: #2563EB; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 7px 15px; -fx-cursor: hand;");
         btnSave.setMinWidth(Region.USE_PREF_SIZE);
         btnSave.setOnAction(e -> savePurchase(false));
 
-        Button btnSavePdf = new Button("Save & Open PDF (F7)");
+        Button btnSavePdf = new Button("Save & PDF (F7)");
+        btnSavePdf.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("file", "#059669"));
         btnSavePdf.getStyleClass().add("btn-success");
-        btnSavePdf.setStyle("-fx-background-color: #10B981; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 7px 15px; -fx-cursor: hand;");
         btnSavePdf.setMinWidth(Region.USE_PREF_SIZE);
         btnSavePdf.setOnAction(e -> savePurchase(true));
 
-        actionRow.getChildren().addAll(chkUpdateBuyPrice, lblShortcuts, actSpacer, btnCancel, btnSave, btnSavePdf);
+        actionRow.getChildren().addAll(chkUpdateBuyPrice, actSpacer, btnCancel, btnSave, btnSavePdf);
         box.getChildren().addAll(topSummaryRow, actionRow);
         return box;
     }
@@ -1223,7 +1269,8 @@ public class PurchaseEntryView {
             if (editingPurchase.getEwayBillNo() != null) txtEwayBillNo.setText(editingPurchase.getEwayBillNo());
             if (editingPurchase.getNotes() != null) txtNotes.setText(editingPurchase.getNotes());
             txtTcsAmount.setText(String.format("%.2f", editingPurchase.getTcsAmount()));
-            txtPaidAmount.setText(String.format("%.2f", editingPurchase.getPaidAmount()));
+            manualPaidOverride = true;
+            setPaidAmountProgrammatically(editingPurchase.getPaidAmount());
 
             List<PurchaseItem> items = purchaseRepository.findPurchaseItems(editingPurchase.getId());
             for (PurchaseItem itm : items) {
@@ -1274,9 +1321,10 @@ public class PurchaseEntryView {
             Button pill = new Button(cat + " (" + count + ")");
             boolean selected = cat.equalsIgnoreCase(selectedCategory);
             pill.setStyle(selected
-                    ? "-fx-background-color: #2563EB; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 10.5px; -fx-padding: 3px 8px; -fx-background-radius: 12px; -fx-cursor: hand;"
-                    : "-fx-background-color: #F1F5F9; -fx-text-fill: #475569; -fx-font-size: 10.5px; -fx-padding: 3px 8px; -fx-background-radius: 12px; -fx-cursor: hand;");
+                    ? "-fx-background-color: #2563EB; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 11px; -fx-padding: 4px 10px; -fx-background-radius: 14px; -fx-cursor: hand;"
+                    : "-fx-background-color: #FFFFFF; -fx-text-fill: #334155; -fx-border-color: #E2E8F0; -fx-border-radius: 14px; -fx-font-size: 11px; -fx-padding: 4px 10px; -fx-background-radius: 14px; -fx-cursor: hand;");
             pill.setMinWidth(Region.USE_PREF_SIZE);
+            pill.setMinHeight(Region.USE_PREF_SIZE);
             pill.setOnAction(e -> {
                 selectedCategory = cat;
                 buildCategoryPills();
@@ -1323,20 +1371,10 @@ public class PurchaseEntryView {
         if (p == null) return;
 
         int qty = 1;
-        try {
-            if (spinDefaultQty.getEditor() != null && !spinDefaultQty.getEditor().getText().isBlank()) {
-                qty = Math.max(1, Integer.parseInt(spinDefaultQty.getEditor().getText().trim()));
-            } else if (spinDefaultQty.getValue() != null) {
-                qty = Math.max(1, spinDefaultQty.getValue());
-            }
-        } catch (Exception ignored) {
-            qty = 1;
-        }
-
-        String batch = txtDefaultBatch != null && !txtDefaultBatch.getText().trim().isEmpty()
-                ? txtDefaultBatch.getText().trim() : "BAT-AUTO";
-        String expiry = (dateDefaultExpiry != null && dateDefaultExpiry.getValue() != null)
-                ? dateDefaultExpiry.getValue().toString() : LocalDate.now().plusMonths(12).toString();
+        String batch = "BAT-AUTO";
+        String expiry = (p.getExpiryDate() != null && !p.getExpiryDate().isBlank())
+                ? p.getExpiryDate().trim()
+                : LocalDate.now().plusMonths(12).toString();
         String unit = asBox ? UNIT_BOX : UNIT_PIECE;
         int pack = p.getPackSize() > 0 ? p.getPackSize() : 1;
         double landed = asBox ? p.getBoxBuyPrice() : p.getPurchaseRate();
@@ -1470,8 +1508,8 @@ public class PurchaseEntryView {
         lblGrandTotal.setText(FormatUtils.formatCurrency(grandTotal));
 
         String payment = comboPaymentType.getSelectionModel().getSelectedItem();
-        if ("CASH".equalsIgnoreCase(payment) || "UPI".equalsIgnoreCase(payment) || "BANK".equalsIgnoreCase(payment)) {
-            txtPaidAmount.setText(String.format("%.2f", grandTotal));
+        if (!manualPaidOverride && ("CASH".equalsIgnoreCase(payment) || "UPI".equalsIgnoreCase(payment) || "BANK".equalsIgnoreCase(payment))) {
+            setPaidAmountProgrammatically(grandTotal);
         }
         updateBalanceCalculation();
         refreshCategoryBreakdownBar();
@@ -1529,13 +1567,24 @@ public class PurchaseEntryView {
         }
     }
 
+    private void setPaidAmountProgrammatically(double amount) {
+        if (txtPaidAmount == null) return;
+        programmaticPaidUpdate = true;
+        try {
+            txtPaidAmount.setText(String.format("%.2f", Math.max(0.0, amount)));
+        } finally {
+            programmaticPaidUpdate = false;
+        }
+    }
+
     private void handlePaymentTypeChange() {
+        manualPaidOverride = false;
         String payment = comboPaymentType.getSelectionModel().getSelectedItem();
         double grandTotal = computeGrandTotal();
         if ("CASH".equalsIgnoreCase(payment) || "UPI".equalsIgnoreCase(payment) || "BANK".equalsIgnoreCase(payment)) {
-            txtPaidAmount.setText(String.format("%.2f", grandTotal));
+            setPaidAmountProgrammatically(grandTotal);
         } else if ("CREDIT".equalsIgnoreCase(payment)) {
-            txtPaidAmount.setText("0.00");
+            setPaidAmountProgrammatically(0.0);
         }
         updateBalanceCalculation();
     }
@@ -1545,13 +1594,27 @@ public class PurchaseEntryView {
         double paid = 0.0;
         try {
             if (txtPaidAmount != null && !txtPaidAmount.getText().trim().isEmpty()) {
-                paid = Double.parseDouble(txtPaidAmount.getText().trim());
+                paid = Math.max(0.0, Double.parseDouble(txtPaidAmount.getText().trim()));
             }
         } catch (Exception ignored) {}
 
-        double balance = Math.max(0.0, grandTotal - paid);
-        if (lblBalanceAmount != null) {
-            lblBalanceAmount.setText(FormatUtils.formatCurrency(balance));
+        if (lblBalanceAmount != null && lblBalTag != null) {
+            if (grandTotal > 0 && paid > grandTotal + 0.009) {
+                lblBalTag.setText("CHANGE / EXCESS");
+                lblBalTag.setStyle("-fx-font-size: 9px; -fx-font-weight: 700; -fx-text-fill: #2563EB;");
+                lblBalanceAmount.setText(FormatUtils.formatCurrency(paid - grandTotal));
+                lblBalanceAmount.setStyle("-fx-font-size: 13px; -fx-font-weight: 800; -fx-text-fill: #2563EB;");
+            } else if (grandTotal > 0 && Math.abs(grandTotal - paid) < 0.01) {
+                lblBalTag.setText("SETTLED");
+                lblBalTag.setStyle("-fx-font-size: 9px; -fx-font-weight: 700; -fx-text-fill: #059669;");
+                lblBalanceAmount.setText("₹ 0.00");
+                lblBalanceAmount.setStyle("-fx-font-size: 13px; -fx-font-weight: 800; -fx-text-fill: #059669;");
+            } else {
+                lblBalTag.setText("OUTSTANDING");
+                lblBalTag.setStyle("-fx-font-size: 9px; -fx-font-weight: 700; -fx-text-fill: #DC2626;");
+                lblBalanceAmount.setText(FormatUtils.formatCurrency(Math.max(0.0, grandTotal - paid)));
+                lblBalanceAmount.setStyle("-fx-font-size: 13px; -fx-font-weight: 800; -fx-text-fill: #DC2626;");
+            }
         }
     }
 
@@ -1727,6 +1790,17 @@ public class PurchaseEntryView {
 
     // ---- Quick Add Product right inside Purchase (with HSN, MRP, Landed Cost, Pcs/Box, GST%) ----
     private void showQuickAddProductDialog() {
+        javafx.stage.Window owner = txtCatalogSearch != null && txtCatalogSearch.getScene() != null
+                ? txtCatalogSearch.getScene().getWindow() : null;
+        ProductMasterView.showProductFormDialog(owner, null, savedProd -> {
+            reloadProductCatalog();
+            if (savedProd != null) {
+                addProductToPurchase(savedProd, isBoxMode);
+            }
+        });
+    }
+
+    private void showLegacyQuickAddUnused() {
         Stage dialog = new Stage();
         dialog.initModality(Modality.APPLICATION_MODAL);
         dialog.setTitle("Quick Add Product & Add to Purchase");
@@ -1930,7 +2004,7 @@ public class PurchaseEntryView {
             }
         });
 
-        table.getColumns().addAll(colInv, colDate, colSupp, colTot, colPaid, colBal, colStatus, colActions);
+        table.getColumns().addAll(java.util.List.of(colInv, colDate, colSupp, colTot, colPaid, colBal, colStatus, colActions));
         refreshInvoicesTable(table, "", "ALL CATEGORIES");
         txtSearch.textProperty().addListener((obs, oldVal, newVal) -> refreshInvoicesTable(table, newVal, comboCatFilter.getValue()));
         comboCatFilter.setOnAction(e -> refreshInvoicesTable(table, txtSearch.getText(), comboCatFilter.getValue()));
@@ -2001,7 +2075,7 @@ public class PurchaseEntryView {
         cTotAmt.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatCurrency(c.getValue().getTotalAmount())));
         cTotAmt.setPrefWidth(150);
 
-        catTable.getColumns().addAll(cCat, cInv, cItems, cBox, cPcs, cTotPcs, cTaxable, cTotAmt);
+        catTable.getColumns().addAll(java.util.List.of(cCat, cInv, cItems, cBox, cPcs, cTotPcs, cTaxable, cTotAmt));
 
         Label lblCatTotalFooter = new Label("Total: ₹ 0.00");
         lblCatTotalFooter.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1D4ED8;");
@@ -2111,7 +2185,7 @@ public class PurchaseEntryView {
         colTot.setCellValueFactory(cell -> new SimpleStringProperty(FormatUtils.formatCurrency(cell.getValue().getTotal())));
         colTot.setPrefWidth(95);
 
-        detailTable.getColumns().addAll(colProd, colHsn, colMrp, colLanded, colQty, colRate, colTax, colTot);
+        detailTable.getColumns().addAll(java.util.List.of(colProd, colHsn, colMrp, colLanded, colQty, colRate, colTax, colTot));
         List<PurchaseItem> loadedItems = purchaseRepository.findPurchaseItems(purchase.getId());
         detailTable.getItems().setAll(loadedItems);
         purchase.setItems(loadedItems);
@@ -2139,6 +2213,35 @@ public class PurchaseEntryView {
     }
 
     private void showQuickEditProductDialog(Product p) {
+        if (p == null) return;
+        javafx.stage.Window owner = txtCatalogSearch != null && txtCatalogSearch.getScene() != null
+                ? txtCatalogSearch.getScene().getWindow() : null;
+        Product fresh = productRepository.findById(p.getId()).orElse(p);
+        ProductMasterView.showProductFormDialog(owner, fresh, updated -> {
+            reloadProductCatalog();
+            if (updated != null) {
+                int pack = Math.max(1, updated.getPackSize());
+                for (PurchaseItem itm : itemList) {
+                    if (itm.getProductId() == updated.getId()) {
+                        itm.setProductName(updated.getName());
+                        itm.setHsn(updated.getHsnCode() != null ? updated.getHsnCode() : itm.getHsn());
+                        itm.setPackSize(pack);
+                        itm.setGstPercent(updated.getGstPercent());
+                        boolean isBox = isBoxUnit(itm.getUnit());
+                        double landed = isBox ? updated.getBoxBuyPrice() : updated.getPurchaseRate();
+                        double mrp = isBox ? (updated.getMrp() * pack) : updated.getMrp();
+                        itm.setMrp(Math.round(mrp * 100.0) / 100.0);
+                        setRateFromLanded(itm, landed);
+                        updateItemCalculations(itm);
+                    }
+                }
+                if (tableItems != null) tableItems.refresh();
+                recalculateTotals();
+            }
+        });
+    }
+
+    private void showLegacyQuickEditUnused(Product p) {
         if (p == null) return;
 
         Stage dialog = new Stage();

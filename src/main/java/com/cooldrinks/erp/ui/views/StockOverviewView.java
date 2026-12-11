@@ -71,42 +71,53 @@ public class StockOverviewView {
         VBox root = new VBox(12);
         root.setPadding(new Insets(10));
 
-        // 1. Top Header & Summary Banner
-        HBox headerBar = new HBox(15);
+        // 1. Modern Header Bar
+        HBox headerBar = new HBox(12);
         headerBar.setAlignment(Pos.CENTER_LEFT);
         headerBar.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 12px 18px; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
 
-        Label lblTitle = new Label("📊 STOCK OVERVIEW & CASE-WISE INVENTORY");
+        StackPane iconBadge = new StackPane(com.cooldrinks.erp.ui.IconFactory.createCardIcon("inventory", "#2563EB"));
+        iconBadge.setPrefSize(36, 36);
+        iconBadge.setStyle("-fx-background-color: #EFF6FF; -fx-background-radius: 8px; -fx-border-color: #BFDBFE; -fx-border-radius: 8px;");
+
+        Label lblTitle = new Label("Stock Overview");
         lblTitle.setStyle("-fx-font-size: 17px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
+        Label lblSub = new Label("Case-wise inventory, low stock alerts & batch expiry");
+        lblSub.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #64748B;");
+        VBox titleBox = new VBox(1, lblTitle, lblSub);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button btnExportExcel = new Button("📥 EXPORT STOCK REPORT");
-        btnExportExcel.setStyle("-fx-background-color: #059669; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 8px 16px;");
+        Button btnExportExcel = new Button("Export Stock");
+        btnExportExcel.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("reports", "#059669"));
+        btnExportExcel.getStyleClass().add("btn-success");
+        btnExportExcel.setMinWidth(Region.USE_PREF_SIZE);
         btnExportExcel.setOnAction(e -> exportStockReport());
 
-        Button btnAdjust = new Button("⚠️ STOCK ADJUSTMENT");
-        btnAdjust.setStyle("-fx-background-color: #F59E0B; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 8px 16px;");
+        Button btnAdjust = new Button("Stock Adjustment");
+        btnAdjust.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("edit", "#334155"));
+        btnAdjust.getStyleClass().add("btn-subtle");
+        btnAdjust.setMinWidth(Region.USE_PREF_SIZE);
         btnAdjust.setOnAction(e -> showStockAdjustmentDialog());
 
-        headerBar.getChildren().addAll(lblTitle, spacer, btnExportExcel, btnAdjust);
+        headerBar.getChildren().addAll(iconBadge, titleBox, spacer, btnExportExcel, btnAdjust);
 
-        // Summary KPI Cards Row
-        HBox kpiBar = new HBox(15);
+        // Summary KPI Cards Row (Modern Light Gradient Banner)
+        HBox kpiBar = new HBox(14);
         kpiBar.setAlignment(Pos.CENTER);
 
         lblTotalItemsCount = new Label("Total Products: 0");
-        lblTotalItemsCount.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
-        VBox card1 = createKpiCard("📦 TOTAL PRODUCTS", lblTotalItemsCount, "#E0F2FE", "#0284C7");
+        lblTotalItemsCount.setStyle("-fx-font-size: 18px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
+        VBox card1 = createGradientKpiCard("TOTAL PRODUCTS", lblTotalItemsCount, "products", "#2563EB", "#EFF6FF", "#BFDBFE");
 
         lblTotalStockUnits = new Label("Total Stock: 0 Cases");
-        lblTotalStockUnits.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #16A34A;");
-        VBox card2 = createKpiCard("📊 CASE-WISE TOTAL STOCK", lblTotalStockUnits, "#DCFCE7", "#16A34A");
+        lblTotalStockUnits.setStyle("-fx-font-size: 18px; -fx-font-weight: 800; -fx-text-fill: #059669;");
+        VBox card2 = createGradientKpiCard("CASE-WISE TOTAL STOCK", lblTotalStockUnits, "inventory", "#059669", "#ECFDF5", "#A7F3D0");
 
         lblTotalValuation = new Label("₹ 0.00");
-        lblTotalValuation.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #2563EB;");
-        VBox card3 = createKpiCard("💰 TOTAL STOCK VALUATION", lblTotalValuation, "#FEF3C7", "#D97706");
+        lblTotalValuation.setStyle("-fx-font-size: 18px; -fx-font-weight: 800; -fx-text-fill: #D97706;");
+        VBox card3 = createGradientKpiCard("TOTAL STOCK VALUATION", lblTotalValuation, "sales_card", "#D97706", "#FFFBEB", "#FDE68A");
 
         HBox.setHgrow(card1, Priority.ALWAYS);
         HBox.setHgrow(card2, Priority.ALWAYS);
@@ -118,10 +129,10 @@ public class StockOverviewView {
         tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabPane, Priority.ALWAYS);
 
-        Tab tabMaster = new Tab("📦 All Stock Overview (Case & Pcs)", buildMasterStockView());
-        Tab tabLowStock = new Tab("⚠️ Low Stock Alerts", buildLowStockView());
-        Tab tabExpiry = new Tab("⌛ Expiry & Batch Management", buildExpiryView());
-        Tab tabCategory = new Tab("📂 Category-wise Summary", buildCategorySummaryView());
+        Tab tabMaster = new Tab("All Stock Overview (Case & Pcs)", buildMasterStockView());
+        Tab tabLowStock = new Tab("Low Stock Alerts", buildLowStockView());
+        Tab tabExpiry = new Tab("Expiry & Batch Management", buildExpiryView());
+        Tab tabCategory = new Tab("Category-wise Summary", buildCategorySummaryView());
 
         tabPane.getTabs().addAll(tabMaster, tabLowStock, tabExpiry, tabCategory);
 
@@ -133,13 +144,21 @@ public class StockOverviewView {
         return root;
     }
 
-    private VBox createKpiCard(String title, Label valueLabel, String bgColor, String borderColor) {
-        VBox box = new VBox(4);
-        box.setPadding(new Insets(10, 15, 10, 15));
-        box.setStyle(String.format("-fx-background-color: %s; -fx-border-color: %s; -fx-border-radius: 8px; -fx-background-radius: 8px;", bgColor, borderColor));
+    private VBox createGradientKpiCard(String title, Label valueLabel, String iconName, String accentHex, String tintHex, String borderHex) {
+        VBox box = new VBox(6);
+        box.setPadding(new Insets(14, 18, 14, 18));
+        box.setStyle(String.format(
+                "-fx-background-color: linear-gradient(to bottom right, #FFFFFF, %s); -fx-border-color: %s; -fx-border-radius: 10px; -fx-background-radius: 10px;",
+                tintHex, borderHex));
+        HBox head = new HBox(8);
+        head.setAlignment(Pos.CENTER_LEFT);
+        StackPane iconPill = new StackPane(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon(iconName, accentHex));
+        iconPill.setPrefSize(26, 26);
+        iconPill.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 6px; -fx-border-color: " + borderHex + "; -fx-border-radius: 6px;");
         Label lblT = new Label(title);
-        lblT.setStyle(String.format("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: %s;", borderColor));
-        box.getChildren().addAll(lblT, valueLabel);
+        lblT.setStyle(String.format("-fx-font-size: 11px; -fx-font-weight: 800; -fx-text-fill: %s; -fx-letter-spacing: 0.4px;", accentHex));
+        head.getChildren().addAll(iconPill, lblT);
+        box.getChildren().addAll(head, valueLabel);
         return box;
     }
 
@@ -243,22 +262,27 @@ public class StockOverviewView {
         TableColumn<Product, Void> colActions = new TableColumn<>("Actions");
         colActions.setPrefWidth(150);
         colActions.setCellFactory(param -> new TableCell<>() {
-            private final Button btnEdit = new Button("✏️ Edit");
-            private final Button btnInward = new Button("➕ Inward");
+            private final Button btnEdit = new Button();
+            private final Button btnInward = new Button();
             private final HBox container = new HBox(6, btnEdit, btnInward);
 
             {
-                btnEdit.setStyle("-fx-background-color: #3B82F6; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 4px 8px; -fx-font-size: 11px; -fx-cursor: hand;");
+                btnEdit.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("edit", "#334155", 0.62));
+                btnEdit.getStyleClass().add("btn-action-icon");
+                btnEdit.setTooltip(new Tooltip("Edit Stock"));
                 btnEdit.setOnAction(e -> {
                     Product p = getTableView().getItems().get(getIndex());
                     showQuickStockEditDialog(p);
                 });
 
-                btnInward.setStyle("-fx-background-color: #10B981; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 4px 8px; -fx-font-size: 11px; -fx-cursor: hand;");
+                btnInward.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("add", "#059669", 0.62));
+                btnInward.getStyleClass().add("btn-action-icon");
+                btnInward.setTooltip(new Tooltip("Add Stock Inward"));
                 btnInward.setOnAction(e -> {
                     Product p = getTableView().getItems().get(getIndex());
                     showStockInwardDialog(p);
                 });
+                container.setAlignment(Pos.CENTER);
             }
 
             @Override
@@ -269,7 +293,7 @@ public class StockOverviewView {
             }
         });
 
-        tableMasterStock.getColumns().addAll(colCode, colName, colCat, colPack, colCaseStock, colTotalPcs, colMin, colRate, colSell, colVal, colStatus, colActions);
+        tableMasterStock.getColumns().addAll(java.util.List.of(colCode, colName, colCat, colPack, colCaseStock, colTotalPcs, colMin, colRate, colSell, colVal, colStatus, colActions));
         box.getChildren().addAll(filterBar, tableMasterStock);
         return box;
     }
@@ -279,7 +303,8 @@ public class StockOverviewView {
         VBox box = new VBox(10);
         box.setPadding(new Insets(10, 0, 0, 0));
 
-        Label lblInfo = new Label("⚠️ Products currently running below minimum safety stock levels:");
+        Label lblInfo = new Label("Products currently running below minimum safety stock levels:");
+        lblInfo.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("alert", "#D97706"));
         lblInfo.setStyle("-fx-font-weight: bold; -fx-text-fill: #DC2626;");
 
         tableLowStock = new TableView<>();
@@ -306,7 +331,7 @@ public class StockOverviewView {
         TableColumn<Product, Integer> colMin = new TableColumn<>("Min Stock");
         colMin.setCellValueFactory(cell -> new SimpleIntegerProperty(cell.getValue().getMinStock()).asObject());
 
-        tableLowStock.getColumns().addAll(colCode, colName, colCat, colCaseStock, colTotalPcs, colMin);
+        tableLowStock.getColumns().addAll(java.util.List.of(colCode, colName, colCat, colCaseStock, colTotalPcs, colMin));
         box.getChildren().addAll(lblInfo, tableLowStock);
         return box;
     }
@@ -350,7 +375,7 @@ public class StockOverviewView {
             }
         });
 
-        tableBatches.getColumns().addAll(colCode, colName, colBatch, colQty, colExp, colStatus);
+        tableBatches.getColumns().addAll(java.util.List.of(colCode, colName, colBatch, colQty, colExp, colStatus));
         box.getChildren().addAll(lblInfo, tableBatches);
         return box;
     }
@@ -382,7 +407,7 @@ public class StockOverviewView {
         colVal.setCellValueFactory(cell -> new SimpleStringProperty(FormatUtils.formatCurrency(cell.getValue().getTotalValuation())));
         colVal.setPrefWidth(160);
 
-        tableCategorySummary.getColumns().addAll(colCat, colProds, colCases, colQty, colVal);
+        tableCategorySummary.getColumns().addAll(java.util.List.of(colCat, colProds, colCases, colQty, colVal));
         box.getChildren().add(tableCategorySummary);
         return box;
     }
@@ -535,7 +560,8 @@ public class StockOverviewView {
             }
         });
 
-        Button btnSave = new Button("💾 SAVE NEW STOCK");
+        Button btnSave = new Button("SAVE NEW STOCK");
+        btnSave.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("check", "#FFFFFF"));
         btnSave.getStyleClass().add("btn-primary");
         btnSave.setOnAction(e -> {
             int newQty = spinStock.getValue();
@@ -591,7 +617,8 @@ public class StockOverviewView {
         spinCases.valueProperty().addListener((obs, o, n) -> calcTotal.run());
         spinLoose.valueProperty().addListener((obs, o, n) -> calcTotal.run());
 
-        Button btnSave = new Button("📥 ADD STOCK INWARD");
+        Button btnSave = new Button("ADD STOCK INWARD");
+        btnSave.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("add", "#FFFFFF"));
         btnSave.setStyle("-fx-background-color: #10B981; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8px 16px; -fx-cursor: hand;");
         btnSave.setOnAction(e -> {
             int totalInwardPcs = (spinCases.getValue() * packSize) + spinLoose.getValue();
@@ -685,7 +712,8 @@ public class StockOverviewView {
         grid.add(new Label("6. Adjustment Loose Pcs:"), 0, 5); grid.add(spinLoose, 1, 5);
         grid.add(lblAdjustCalc, 1, 6);
 
-        Button btnSave = new Button("💾 CONFIRM STOCK ADJUSTMENT");
+        Button btnSave = new Button("CONFIRM STOCK ADJUSTMENT");
+        btnSave.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("check", "#FFFFFF"));
         btnSave.getStyleClass().add("btn-primary");
         btnSave.setOnAction(e -> {
             Product p = comboProd.getSelectedProduct();

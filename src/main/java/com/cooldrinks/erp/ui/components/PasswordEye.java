@@ -33,7 +33,8 @@ public final class PasswordEye {
         pf.setMaxWidth(Double.MAX_VALUE);
         shown.setMaxWidth(Double.MAX_VALUE);
 
-        Button eye = new Button("👁");
+        Button eye = new Button();
+        eye.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("eye", "#475569"));
         eye.getStyleClass().addAll("btn-subtle", "btn-eye", "no-translate");
         eye.setFocusTraversable(false);
         eye.setTooltip(new Tooltip("Show / hide password"));
@@ -41,7 +42,7 @@ public final class PasswordEye {
             boolean show = !shown.isVisible();
             shown.setVisible(show); shown.setManaged(show);
             pf.setVisible(!show); pf.setManaged(!show);
-            eye.setText(show ? "🙈" : "👁");
+            eye.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("eye", show ? "#2563EB" : "#475569"));
             (show ? shown : pf).requestFocus();
             (show ? shown : pf).positionCaret(pf.getText().length());
         });

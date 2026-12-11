@@ -48,7 +48,7 @@ public class DashboardView {
         Node cardSales = createPremiumCard(
                 "TODAY'S SALES",
                 FormatUtils.formatCurrency(metrics.getTodaySales()),
-                "⚡ Click to Open Billing",
+                "Click to Open Billing",
                 "sales_card",
                 "linear-gradient(to bottom right, #FFFFFF 40%, #EFF6FF 100%)",
                 "#BFDBFE",
@@ -60,7 +60,7 @@ public class DashboardView {
         Node cardBills = createPremiumCard(
                 "TODAY'S INVOICES",
                 todayBills + " Bills",
-                "📄 View Bill History",
+                "View Bill History",
                 "receipt",
                 "linear-gradient(to bottom right, #FFFFFF 40%, #ECFDF5 100%)",
                 "#A7F3D0",
@@ -72,7 +72,7 @@ public class DashboardView {
         Node cardProducts = createPremiumCard(
                 "TOTAL PRODUCTS",
                 totalProducts + " Items",
-                "📦 Manage Catalog",
+                "Manage Catalog",
                 "products",
                 "linear-gradient(to bottom right, #FFFFFF 40%, #EEF2FF 100%)",
                 "#C7D2FE",
@@ -84,7 +84,7 @@ public class DashboardView {
         Node cardAlerts = createPremiumCard(
                 "LOW STOCK ALERTS",
                 lowStockCount + " Items Low",
-                lowStockCount > 0 ? "⚠️ Immediate Reorder" : "✓ All In Stock",
+                lowStockCount > 0 ? "Immediate Reorder" : "All In Stock",
                 "alert",
                 lowStockCount > 0
                         ? "linear-gradient(to bottom right, #FFFFFF 40%, #FFF1F2 100%)"
@@ -115,30 +115,38 @@ public class DashboardView {
         Label lblQuick = new Label("QUICK POS ACTIONS:");
         lblQuick.setStyle("-fx-font-size: 11px; -fx-font-weight: 800; -fx-text-fill: #475569; -fx-letter-spacing: 0.5px;");
 
-        Button btnNewBill = new Button("⚡ NEW BILL (F5)");
-        btnNewBill.setStyle("-fx-background-color: #2563EB; -fx-text-fill: white; -fx-font-weight: 800; -fx-font-size: 11px; -fx-padding: 7px 14px; -fx-background-radius: 6px; -fx-cursor: hand;");
+        Button btnNewBill = new Button("NEW BILL (F5)");
+        btnNewBill.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("billing", "#FFFFFF"));
+        btnNewBill.setStyle("-fx-background-color: #2563EB; -fx-text-fill: white; -fx-font-weight: 800; -fx-font-size: 11.5px; -fx-padding: 7px 14px; -fx-background-radius: 6px; -fx-cursor: hand;");
         btnNewBill.setOnAction(e -> mainLayout.loadSalesBillingView());
 
-        Button btnAddProduct = new Button("📦 + ADD PRODUCT");
-        btnAddProduct.setStyle("-fx-background-color: #059669; -fx-text-fill: white; -fx-font-weight: 800; -fx-font-size: 11px; -fx-padding: 7px 14px; -fx-background-radius: 6px; -fx-cursor: hand;");
+        String secBtn = "-fx-background-color: #F8FAFC; -fx-text-fill: #1E293B; -fx-border-color: #CBD5E1; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-weight: 700; -fx-font-size: 11.5px; -fx-padding: 7px 12px; -fx-cursor: hand;";
+
+        Button btnAddProduct = new Button("ADD PRODUCT");
+        btnAddProduct.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("add", "#059669"));
+        btnAddProduct.setStyle(secBtn);
         btnAddProduct.setOnAction(e -> mainLayout.loadProductsView());
 
-        Button btnCustomers = new Button("👥 CUSTOMERS");
-        btnCustomers.setStyle("-fx-background-color: #7C3AED; -fx-text-fill: white; -fx-font-weight: 800; -fx-font-size: 11px; -fx-padding: 7px 14px; -fx-background-radius: 6px; -fx-cursor: hand;");
+        Button btnCustomers = new Button("CUSTOMERS");
+        btnCustomers.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("customers", "#2563EB"));
+        btnCustomers.setStyle(secBtn);
         btnCustomers.setOnAction(e -> mainLayout.loadCustomersView());
 
-        Button btnReports = new Button("📊 SALES REPORTS");
-        btnReports.setStyle("-fx-background-color: #D97706; -fx-text-fill: white; -fx-font-weight: 800; -fx-font-size: 11px; -fx-padding: 7px 14px; -fx-background-radius: 6px; -fx-cursor: hand;");
+        Button btnReports = new Button("SALES REPORTS");
+        btnReports.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("reports", "#D97706"));
+        btnReports.setStyle(secBtn);
         btnReports.setOnAction(e -> mainLayout.loadReportsView());
 
-        Button btnHistory = new Button("📋 BILL HISTORY");
-        btnHistory.setStyle("-fx-background-color: #0891B2; -fx-text-fill: white; -fx-font-weight: 800; -fx-font-size: 11px; -fx-padding: 7px 14px; -fx-background-radius: 6px; -fx-cursor: hand;");
+        Button btnHistory = new Button("BILL HISTORY");
+        btnHistory.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("history", "#475569"));
+        btnHistory.setStyle(secBtn);
         btnHistory.setOnAction(e -> mainLayout.loadSalesListView());
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button btnRefresh = new Button("🔄 Refresh");
+        Button btnRefresh = new Button("Refresh");
+        btnRefresh.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("refresh", "#334155"));
         btnRefresh.setStyle("-fx-background-color: #F8FAFC; -fx-text-fill: #334155; -fx-font-weight: 700; -fx-font-size: 11px; -fx-padding: 6px 12px; -fx-border-color: #CBD5E1; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-cursor: hand;");
         btnRefresh.setOnAction(e -> mainLayout.loadDashboardView());
 
@@ -217,8 +225,18 @@ public class DashboardView {
         cTotal.setPrefWidth(110);
         cTotal.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
 
-        tableRecent.getColumns().addAll(cInv, cCust, cType, cTotal);
+        tableRecent.getColumns().addAll(java.util.List.of(cInv, cCust, cType, cTotal));
         tableRecent.getItems().setAll(salesRepository.findRecentSales(10));
+        tableRecent.setRowFactory(tv -> {
+            TableRow<Sale> row = new TableRow<>();
+            row.setStyle("-fx-cursor: hand;");
+            row.setOnMouseClicked(ev -> {
+                if (!row.isEmpty() && row.getItem() != null) {
+                    SalesListView.showBillViewer(row.getItem());
+                }
+            });
+            return row;
+        });
 
         leftCol.getChildren().addAll(recentHeader, tableRecent);
 
@@ -245,7 +263,7 @@ public class DashboardView {
         lowHeader.getChildren().addAll(lblLowTitle, sp2, btnViewStock);
 
         TableView<Product> tableLow = new TableView<>();
-        tableLow.setPlaceholder(new Label("✓ All products are adequately stocked!"));
+        tableLow.setPlaceholder(new Label("All products are adequately stocked!"));
         tableLow.setPrefHeight(150);
 
         TableColumn<Product, String> clProd = new TableColumn<>("Product");
@@ -257,45 +275,125 @@ public class DashboardView {
         clQty.setPrefWidth(100);
         clQty.setStyle("-fx-alignment: CENTER; -fx-text-fill: #DC2626; -fx-font-weight: bold;");
 
-        tableLow.getColumns().addAll(clProd, clQty);
+        tableLow.getColumns().addAll(java.util.List.of(clProd, clQty));
         tableLow.getItems().setAll(lowStockItems);
 
         lowStockCard.getChildren().addAll(lowHeader, tableLow);
 
-        // Simple Sales Bar Chart
-        VBox chartCard = new VBox(8);
+        // Live Weekly Sales Graphic Card (Last 7 Days from Database)
+        VBox chartCard = new VBox(10);
         chartCard.setPadding(new Insets(14));
         chartCard.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
         VBox.setVgrow(chartCard, Priority.ALWAYS);
 
+        java.time.LocalDate weekEnd = java.time.LocalDate.now();
+        java.time.LocalDate weekStart = weekEnd.minusDays(6);
+        List<ReportRepository.WeeklyDayRow> weekRows = reportRepository.getWeeklyReportRows(weekStart, weekEnd);
+
+        double weekTotalSales = weekRows.stream().mapToDouble(ReportRepository.WeeklyDayRow::getSalesTurnover).sum();
+        int weekTotalBills = weekRows.stream().mapToInt(ReportRepository.WeeklyDayRow::getInvoiceCount).sum();
+        double maxDaySales = weekRows.stream().mapToDouble(ReportRepository.WeeklyDayRow::getSalesTurnover).max().orElse(0.0);
+        double scaleMax = maxDaySales > 0 ? maxDaySales : 1.0;
+
+        VBox chartTitleBox = new VBox(1);
         Label lblChart = new Label("Weekly Sales Overview");
         lblChart.setStyle("-fx-font-size: 13px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
+        Label lblChartSub = new Label("Last 7 Days (" + weekTotalBills + " bills)");
+        lblChartSub.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
+        chartTitleBox.getChildren().addAll(lblChart, lblChartSub);
 
-        CategoryAxis xAxis = new CategoryAxis();
-        NumberAxis yAxis = new NumberAxis();
-        BarChart<String, Number> barChart = new BarChart<>(xAxis, yAxis);
-        barChart.setLegendVisible(false);
-        barChart.setPrefHeight(180);
+        Region chartHeadSpacer = new Region();
+        HBox.setHgrow(chartHeadSpacer, Priority.ALWAYS);
 
-        XYChart.Series<String, Number> series = new XYChart.Series<>();
-        series.getData().add(new XYChart.Data<>("Mon", 4500));
-        series.getData().add(new XYChart.Data<>("Tue", 6200));
-        series.getData().add(new XYChart.Data<>("Wed", 5100));
-        series.getData().add(new XYChart.Data<>("Thu", 7800));
-        series.getData().add(new XYChart.Data<>("Fri", 9200));
-        series.getData().add(new XYChart.Data<>("Sat", 12500));
-        series.getData().add(new XYChart.Data<>("Today", Math.max(metrics.getTodaySales(), 1500)));
-        barChart.getData().add(series);
+        Label lblWeekTotal = new Label(FormatUtils.formatCurrency(weekTotalSales));
+        lblWeekTotal.setStyle("-fx-font-size: 14px; -fx-font-weight: 800; -fx-text-fill: #2563EB; -fx-background-color: #EFF6FF; -fx-padding: 3px 9px; -fx-background-radius: 999px;");
+        lblWeekTotal.setMinWidth(Region.USE_PREF_SIZE);
 
-        for (XYChart.Data<String, Number> data : series.getData()) {
-            data.nodeProperty().addListener((obs, oldNode, newNode) -> {
-                if (newNode != null) {
-                    newNode.setStyle("-fx-bar-fill: linear-gradient(to top, #2563EB, #60A5FA); -fx-background-radius: 4px 4px 0 0;");
-                }
-            });
+        HBox chartHeader = new HBox(8, chartTitleBox, chartHeadSpacer, lblWeekTotal);
+        chartHeader.setAlignment(Pos.CENTER_LEFT);
+
+        // Layered Graphic: subtle dashed horizontal gridlines + 7 rounded gradient bars
+        StackPane graphicCanvas = new StackPane();
+        graphicCanvas.setMinHeight(145);
+        graphicCanvas.setPrefHeight(165);
+        VBox.setVgrow(graphicCanvas, Priority.ALWAYS);
+
+        VBox gridLines = new VBox();
+        gridLines.setAlignment(Pos.BOTTOM_CENTER);
+        gridLines.setPadding(new Insets(18, 4, 22, 4));
+        for (int g = 0; g < 3; g++) {
+            Region line = new Region();
+            line.setPrefHeight(1);
+            line.setMaxWidth(Double.MAX_VALUE);
+            line.setStyle("-fx-border-color: #F1F5F9 transparent transparent transparent; -fx-border-style: dashed;");
+            Region sp = new Region();
+            VBox.setVgrow(sp, Priority.ALWAYS);
+            gridLines.getChildren().addAll(line, sp);
         }
 
-        chartCard.getChildren().addAll(lblChart, barChart);
+        HBox barsRow = new HBox(8);
+        barsRow.setAlignment(Pos.BOTTOM_CENTER);
+        barsRow.setPadding(new Insets(4, 4, 0, 4));
+
+        final double maxBarPx = 104.0;
+        String todayStr = weekEnd.toString();
+
+        for (ReportRepository.WeeklyDayRow row : weekRows) {
+            boolean isToday = todayStr.equals(row.getDate());
+            double val = row.getSalesTurnover();
+            double barH = val > 0 ? Math.max(8.0, (val / scaleMax) * maxBarPx) : 4.0;
+
+            VBox col = new VBox(4);
+            col.setAlignment(Pos.BOTTOM_CENTER);
+            HBox.setHgrow(col, Priority.ALWAYS);
+            col.setMaxWidth(Double.MAX_VALUE);
+
+            String shortVal = val >= 1000
+                    ? String.format("₹%.1fk", val / 1000.0)
+                    : (val > 0 ? String.format("₹%.0f", val) : "₹0");
+            Label lblVal = new Label(shortVal);
+            lblVal.setStyle(isToday
+                    ? "-fx-font-size: 10px; -fx-font-weight: 800; -fx-text-fill: #1D4ED8;"
+                    : "-fx-font-size: 9.5px; -fx-font-weight: 600; -fx-text-fill: " + (val > 0 ? "#475569;" : "#94A3B8;"));
+
+            Region bar = new Region();
+            bar.setPrefHeight(barH);
+            bar.setMinHeight(barH);
+            bar.setMaxHeight(barH);
+            bar.setPrefWidth(24);
+            bar.setMaxWidth(30);
+
+            String defaultBarStyle = isToday
+                    ? "-fx-background-color: linear-gradient(to top, #1D4ED8, #3B82F6); -fx-background-radius: 6px 6px 3px 3px; -fx-effect: dropshadow(three-pass-box, rgba(37,99,235,0.28), 6, 0, 0, 2); -fx-cursor: hand;"
+                    : (val > 0
+                        ? "-fx-background-color: linear-gradient(to top, #60A5FA, #93C5FD); -fx-background-radius: 6px 6px 3px 3px; -fx-cursor: hand;"
+                        : "-fx-background-color: #E2E8F0; -fx-background-radius: 4px; -fx-cursor: hand;");
+            String hoverBarStyle = "-fx-background-color: linear-gradient(to top, #1E40AF, #2563EB); -fx-background-radius: 6px 6px 3px 3px; -fx-cursor: hand;";
+            bar.setStyle(defaultBarStyle);
+
+            col.setOnMouseEntered(ev -> bar.setStyle(hoverBarStyle));
+            col.setOnMouseExited(ev -> bar.setStyle(defaultBarStyle));
+
+            String shortDay = isToday ? "Today" : row.getDayOfWeek().substring(0, 1) + row.getDayOfWeek().substring(1, 3).toLowerCase();
+            Label lblDay = new Label(shortDay);
+            lblDay.setStyle(isToday
+                    ? "-fx-font-size: 10.5px; -fx-font-weight: 800; -fx-text-fill: #2563EB;"
+                    : "-fx-font-size: 10.5px; -fx-font-weight: 600; -fx-text-fill: #64748B;");
+
+            Tooltip tip = new Tooltip(String.format("%s (%s)\nSales: %s\nBills: %d\nCollections: %s",
+                    row.getDate(),
+                    row.getDayOfWeek().substring(0, 1) + row.getDayOfWeek().substring(1).toLowerCase(),
+                    FormatUtils.formatCurrency(val),
+                    row.getInvoiceCount(),
+                    FormatUtils.formatCurrency(row.getCollections())));
+            Tooltip.install(col, tip);
+
+            col.getChildren().addAll(lblVal, bar, lblDay);
+            barsRow.getChildren().add(col);
+        }
+
+        graphicCanvas.getChildren().addAll(gridLines, barsRow);
+        chartCard.getChildren().addAll(chartHeader, graphicCanvas);
 
         rightCol.getChildren().addAll(lowStockCard, chartCard);
         contentRow.getChildren().addAll(leftCol, rightCol);

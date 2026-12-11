@@ -333,8 +333,8 @@ public class ProductRepository {
             INSERT INTO products (
                 code, barcode, name, name_tamil, brand_id, category_id, sub_category, size, unit_id, pack_size,
                 purchase_rate, selling_rate, box_selling_price, wholesale_rate, retail_rate, mrp, gst_percent, hsn_code,
-                cess_percent, min_stock, max_stock, reorder_level, opening_stock, opening_stock_value, current_stock, active, image_path, tags
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                cess_percent, min_stock, max_stock, reorder_level, opening_stock, opening_stock_value, current_stock, active, image_path, tags, expiry_date
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """;
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -360,13 +360,13 @@ public class ProductRepository {
                 code = ?, barcode = ?, name = ?, name_tamil = ?, brand_id = ?, category_id = ?, sub_category = ?, size = ?,
                 unit_id = ?, pack_size = ?, purchase_rate = ?, selling_rate = ?, box_selling_price = ?, wholesale_rate = ?,
                 retail_rate = ?, mrp = ?, gst_percent = ?, hsn_code = ?, cess_percent = ?, min_stock = ?,
-                max_stock = ?, reorder_level = ?, opening_stock = ?, opening_stock_value = ?, current_stock = ?, active = ?, image_path = ?, tags = ?
+                max_stock = ?, reorder_level = ?, opening_stock = ?, opening_stock_value = ?, current_stock = ?, active = ?, image_path = ?, tags = ?, expiry_date = ?
             WHERE id = ?;
         """;
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             setProductParameters(pstmt, p);
-            pstmt.setInt(29, p.getId());
+            pstmt.setInt(30, p.getId());
             return pstmt.executeUpdate() > 0;
         } catch (SQLException e) {
             logger.error("Error updating product ID: {}", p.getId(), e);
@@ -515,6 +515,7 @@ public class ProductRepository {
         pstmt.setInt(26, p.isActive() ? 1 : 0);
         pstmt.setString(27, p.getImagePath());
         pstmt.setString(28, normalizeTags(p.getTags()));
+        pstmt.setString(29, p.getExpiryDate());
     }
 
     /** Lower-case, single-space separated tags (commas allowed on input). */
@@ -551,6 +552,9 @@ public class ProductRepository {
         } catch (SQLException ignored) {}
         try {
             p.setTags(rs.getString("tags"));
+        } catch (SQLException ignored) {}
+        try {
+            p.setExpiryDate(rs.getString("expiry_date"));
         } catch (SQLException ignored) {}
         int bId = rs.getInt("brand_id"); if (!rs.wasNull()) p.setBrandId(bId);
         p.setBrandName(rs.getString("brand_name"));

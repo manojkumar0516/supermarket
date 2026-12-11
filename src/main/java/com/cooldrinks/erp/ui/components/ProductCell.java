@@ -110,12 +110,28 @@ public class ProductCell extends ListCell<Product> {
         return row;
     }
 
+    private static final java.util.Map<String, Image> IMAGE_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+
     public static ImageView thumbnail(Product item, double size) {
-        if (item.getImagePath() == null || item.getImagePath().isBlank()) return null;
+        if (item == null || item.getImagePath() == null || item.getImagePath().isBlank()) return null;
         try {
-            File f = new File(item.getImagePath());
-            if (!f.exists()) return null;
-            ImageView iv = new ImageView(new Image(f.toURI().toString(), size, size, true, true, true));
+            File f = new File(item.getImagePath().trim());
+            if (!f.exists()) {
+                // Fallback to app images directory by filename (handles moved/cross-OS Windows<->Mac paths)
+                String raw = item.getImagePath().trim().replace("\\", "/");
+                String baseName = raw.substring(raw.lastIndexOf('/') + 1);
+                File inAppDir = new File(com.cooldrinks.erp.config.AppConfig.getImagesDirectory(), baseName);
+                if (inAppDir.exists()) f = inAppDir;
+                else return null;
+            }
+            String key = f.getAbsolutePath() + "@" + (int) size;
+            Image img = IMAGE_CACHE.get(key);
+            if (img == null) {
+                img = new Image(f.toURI().toString(), size, size, true, true, false);
+                if (img.isError()) return null;
+                IMAGE_CACHE.put(key, img);
+            }
+            ImageView iv = new ImageView(img);
             iv.setFitWidth(size);
             iv.setFitHeight(size);
             iv.setPreserveRatio(true);

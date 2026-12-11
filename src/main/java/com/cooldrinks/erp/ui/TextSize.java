@@ -5,6 +5,7 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.stage.Stage;
 import javafx.stage.Window;
 
 import java.util.ArrayList;
@@ -86,10 +87,53 @@ public final class TextSize {
         scene.addPostLayoutPulseListener(() -> {
             // A text-size problem must never stop the screen from drawing.
             try {
-                if (scene.getRoot() != null) walk(scene.getRoot());
+                if (scene.getRoot() != null) {
+                    walk(scene.getRoot());
+                    ensureModalFits(scene);
+                }
             } catch (RuntimeException ex) {
                 org.slf4j.LoggerFactory.getLogger(TextSize.class).error("Text size failed", ex);
             }
+        });
+    }
+
+    private static void ensureModalFits(Scene scene) {
+        if (!(scene.getWindow() instanceof Stage stage)) return;
+        if (stage.getModality() == javafx.stage.Modality.NONE || stage.isMaximized()) return;
+        Parent root = scene.getRoot();
+        if (root == null) return;
+
+        Object key = stage.getProperties().get("ts.lastFitLevel");
+        if (current.equals(key) && Boolean.TRUE.equals(stage.getProperties().get("ts.fitted"))) return;
+
+        stage.setResizable(true);
+        javafx.application.Platform.runLater(() -> {
+            try {
+                root.applyCss();
+                root.layout();
+                var bounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+                double maxW = bounds.getWidth() * 0.94;
+                double maxH = bounds.getHeight() * 0.92;
+                double curW = scene.getWidth() > 0 ? scene.getWidth() : stage.getWidth();
+                double prefW = Math.max(curW, root.prefWidth(-1));
+                double prefH = root.prefHeight(Math.min(maxW, prefW));
+                double neededW = Math.min(maxW, prefW + 24);
+                double neededH = Math.min(maxH, prefH + 44);
+                boolean changed = false;
+                if (neededW > stage.getWidth() + 4) {
+                    stage.setWidth(neededW);
+                    changed = true;
+                }
+                if (neededH > stage.getHeight() + 4) {
+                    stage.setHeight(neededH);
+                    changed = true;
+                }
+                if (changed) {
+                    stage.centerOnScreen();
+                }
+                stage.getProperties().put("ts.lastFitLevel", current);
+                stage.getProperties().put("ts.fitted", Boolean.TRUE);
+            } catch (Exception ignored) {}
         });
     }
 
@@ -103,7 +147,12 @@ public final class TextSize {
         }
         if (node instanceof ScrollPane sp) walk(sp.getContent());
         if (node instanceof Labeled l && l.getGraphic() != null) walk(l.getGraphic());
-        if (node instanceof TableView<?> tv) walk(tv.getPlaceholder());
+        if (node instanceof TableView<?> tv) {
+            if (tv.getColumnResizePolicy() == TableView.UNCONSTRAINED_RESIZE_POLICY) {
+                tv.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+            }
+            walk(tv.getPlaceholder());
+        }
         if (node instanceof ListView<?> lv) walk(lv.getPlaceholder());
         if (node instanceof Parent p) {
             for (Node child : p.getChildrenUnmodifiable()) walk(child);
@@ -141,7 +190,42 @@ public final class TextSize {
             String sep = orig.isBlank() || orig.trim().endsWith(";") ? "" : ";";
             wanted = orig + sep + " -fx-font-size: " + (int) size + "px;";
         }
+        String text = c instanceof Labeled l ? l.getText()
+                : c instanceof TextInputControl t ? t.getText() : null;
+        if (containsTamil(text) && !wanted.contains("-fx-font-family")) {
+            String tf = tamilFontFamily();
+            if (tf != null) {
+                String sep = wanted.isBlank() || wanted.trim().endsWith(";") ? "" : ";";
+                wanted = wanted + sep + " -fx-font-family: '" + tf + "';";
+            }
+        }
         if (!wanted.equals(style)) c.setStyle(wanted);
         props.put(APPLIED, wanted);
+    }
+
+    private static String cachedTamilFont = null;
+    private static boolean tamilFontChecked = false;
+
+    private static String tamilFontFamily() {
+        if (!tamilFontChecked) {
+            tamilFontChecked = true;
+            var families = javafx.scene.text.Font.getFamilies();
+            for (String f : List.of("Nirmala UI", "Tamil Sangam MN", "Kohinoor Tamil", "Tamil MN", "Noto Sans Tamil", "Latha")) {
+                if (families.contains(f)) {
+                    cachedTamilFont = f;
+                    break;
+                }
+            }
+        }
+        return cachedTamilFont;
+    }
+
+    private static boolean containsTamil(String s) {
+        if (s == null || s.isEmpty()) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch >= '\u0B80' && ch <= '\u0BFF') return true;
+        }
+        return false;
     }
 }

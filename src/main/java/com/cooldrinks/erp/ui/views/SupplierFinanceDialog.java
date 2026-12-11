@@ -131,10 +131,10 @@ public class SupplierFinanceDialog {
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabs, Priority.ALWAYS);
 
-        Tab tabBreakdown = new Tab("📅 Day / Week / Month", buildPeriodBreakdownTab());
-        Tab tabBills = new Tab("🧾 Purchase Bills", buildPurchaseBillsTab());
-        Tab tabLedger = new Tab("📒 Supplier Ledger", buildLedgerTab());
-        Tab tabPayments = new Tab("💵 Payments Made", buildPaymentsTab());
+        Tab tabBreakdown = new Tab("Day / Week / Month", buildPeriodBreakdownTab());
+        Tab tabBills = new Tab("Purchase Bills", buildPurchaseBillsTab());
+        Tab tabLedger = new Tab("Supplier Ledger", buildLedgerTab());
+        Tab tabPayments = new Tab("Payments Made", buildPaymentsTab());
 
         tabs.getTabs().addAll(tabBreakdown, tabBills, tabLedger, tabPayments);
 
@@ -269,7 +269,7 @@ public class SupplierFinanceDialog {
             }
         });
 
-        table.getColumns().addAll(colPeriod, colBills, colPur, colBillPaid, colPayMade, colTotalPaid, colNetDue);
+        table.getColumns().addAll(java.util.List.of(colPeriod, colBills, colPur, colBillPaid, colPayMade, colTotalPaid, colNetDue));
         box.getChildren().addAll(filterBar, table);
         return box;
     }
@@ -338,7 +338,7 @@ public class SupplierFinanceDialog {
         colStatus.setPrefWidth(110);
         colStatus.setStyle("-fx-alignment: CENTER;");
 
-        table.getColumns().addAll(colInv, colDate, colTotal, colPaid, colDue, colStatus);
+        table.getColumns().addAll(java.util.List.of(colInv, colDate, colTotal, colPaid, colDue, colStatus));
         box.getChildren().addAll(filterBar, table);
         return box;
     }
@@ -383,7 +383,7 @@ public class SupplierFinanceDialog {
         colBal.setPrefWidth(130);
         colBal.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 800;");
 
-        table.getColumns().addAll(colDate, colPart, colType, colVNo, colCredit, colDebit, colBal);
+        table.getColumns().addAll(java.util.List.of(colDate, colPart, colType, colVNo, colCredit, colDebit, colBal));
         box.getChildren().add(table);
         return box;
     }
@@ -424,7 +424,7 @@ public class SupplierFinanceDialog {
         colRem.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getRemarks() != null ? c.getValue().getRemarks() : "-"));
         colRem.setPrefWidth(245);
 
-        table.getColumns().addAll(colNo, colDate, colMode, colAmt, colRef, colRem);
+        table.getColumns().addAll(java.util.List.of(colNo, colDate, colMode, colAmt, colRef, colRem));
         box.getChildren().add(table);
         return box;
     }

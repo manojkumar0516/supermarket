@@ -15,7 +15,16 @@ public class MainApp extends Application {
         try {
             logger.info("Starting COOLDRINKS ERP application...");
 
-            // Step 1: Initialize local SQLite Database and schema tables
+            // Step 1: Load bundled static Tamil fonts so English & Tamil render cleanly on both macOS and Windows
+            for (String fontPath : new String[]{"/fonts/NotoSansTamil-Regular.ttf", "/fonts/NotoSansTamil-Bold.ttf"}) {
+                try (var fontStream = MainApp.class.getResourceAsStream(fontPath)) {
+                    if (fontStream != null) {
+                        javafx.scene.text.Font.loadFont(fontStream, 13);
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            // Step 2: Initialize local SQLite Database and schema tables
             DatabaseInitializer.initialize();
 
             // Step 2: English / Tamil switch for every window

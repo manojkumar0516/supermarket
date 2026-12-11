@@ -30,6 +30,7 @@ public class MainLayout {
     private VBox sidebar;
     private boolean isSidebarCollapsed = false;
     private final Map<String, Button> navButtons = new HashMap<>();
+    private final java.util.List<Label> sectionLabels = new java.util.ArrayList<>();
 
     public MainLayout(Stage stage) {
         this.stage = stage;
@@ -56,6 +57,16 @@ public class MainLayout {
             scene.getStylesheets().add(getClass().getResource("/css/styles.css").toExternalForm());
         } catch (Exception ignored) {}
 
+        // Auto-shrink sidebar on narrower windows / smaller screens for more workspace
+        scene.widthProperty().addListener((obs, oldW, newW) -> {
+            double w = newW.doubleValue();
+            if (w < 1180 && !isSidebarCollapsed) {
+                setSidebarCollapsed(true);
+            } else if (w >= 1240 && isSidebarCollapsed) {
+                setSidebarCollapsed(false);
+            }
+        });
+
         stage.setTitle(AppConfig.APP_NAME + " - " + AppConfig.APP_SUBTITLE);
         stage.setScene(scene);
         stage.setMinWidth(1100);
@@ -67,6 +78,7 @@ public class MainLayout {
     private VBox buildSidebar() {
         VBox side = new VBox();
         side.getStyleClass().add("sidebar");
+        side.getStyleClass().add(TextSize.SKIP_CLASS);
 
         // Header branding
         javafx.scene.image.ImageView sideLogo = com.cooldrinks.erp.config.AppConfig.createLogoView(null, 28, 28);
@@ -120,13 +132,16 @@ public class MainLayout {
         menuBox.getChildren().addAll(
                 btnDashboard,
                 btnBilling,
+                createSectionHeader("Inventory"),
                 btnProducts,
                 btnInventory,
                 btnPurchases,
+                createSectionHeader("Records"),
                 btnCustomers,
                 btnSuppliers,
                 btnExpenses,
                 btnSalesHistory,
+                createSectionHeader("Intelligence"),
                 btnReports,
                 btnSettings
         );
@@ -149,6 +164,13 @@ public class MainLayout {
 
         side.getChildren().addAll(brandBox, scroll, footerBox);
         return side;
+    }
+
+    private Label createSectionHeader(String title) {
+        Label lbl = new Label(title);
+        lbl.getStyleClass().add("sidebar-section-label");
+        sectionLabels.add(lbl);
+        return lbl;
     }
 
     private Button createNavItem(String text, String iconName, javafx.event.EventHandler<javafx.event.ActionEvent> handler) {
@@ -189,18 +211,21 @@ public class MainLayout {
     }
 
     private Node buildHeaderBar() {
-        HBox header = new HBox(12);
+        HBox header = new HBox(10);
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("header-bar");
+        header.setPadding(new Insets(10, 18, 10, 18));
 
-        Button btnToggle = new Button("MENU");
-        btnToggle.getStyleClass().add("btn-subtle");
-        btnToggle.setStyle("-fx-padding: 6px 12px; -fx-font-size: 12px; -fx-font-weight: bold; -fx-cursor: hand;");
+        Button btnToggle = new Button();
+        btnToggle.setGraphic(IconFactory.createSidebarIcon("menu", "#334155"));
+        btnToggle.getStyleClass().add("btn-action-icon");
         btnToggle.setTooltip(new Tooltip("Toggle Sidebar"));
+        btnToggle.setMinWidth(Region.USE_PREF_SIZE);
         btnToggle.setOnAction(e -> toggleSidebar());
 
         lblPageTitle = new Label("BILLING COUNTER");
         lblPageTitle.getStyleClass().add("page-title");
+        lblPageTitle.setMinWidth(0);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -209,15 +234,19 @@ public class MainLayout {
         String userRole = cur != null ? cur.getRole() : "CASHIER";
         String userName = cur != null ? cur.getFullName() : "Cashier";
 
-        Label userBadge = new Label(userName + " (" + userRole + ")");
+        Label userBadge = new Label(userName);
+        userBadge.setGraphic(IconFactory.createIcon("user", "#2563EB", 0.65));
+        userBadge.setGraphicTextGap(6);
         userBadge.getStyleClass().add("header-user-badge");
+        userBadge.setMinWidth(Region.USE_PREF_SIZE);
 
         Label timeLabel = new Label();
         timeLabel.getStyleClass().add("header-clock-label");
-        DateTimeFormatter dtf = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy  hh:mm:ss a");
+        timeLabel.setMinWidth(Region.USE_PREF_SIZE);
+        DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd MMM yyyy • hh:mm a");
         timeLabel.setText(LocalDateTime.now().format(dtf));
 
-        Timeline clock = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
+        Timeline clock = new Timeline(new KeyFrame(Duration.seconds(10), e -> {
             timeLabel.setText(LocalDateTime.now().format(dtf));
         }));
         clock.setCycleCount(Animation.INDEFINITE);
@@ -225,11 +254,10 @@ public class MainLayout {
 
         timeLabel.getStyleClass().add("no-translate");
         userBadge.getStyleClass().add("no-translate");
-        // Click your name for: Change Password / Sign Out
         userBadge.setStyle("-fx-cursor: hand;");
-        userBadge.setTooltip(new Tooltip("Click for Change Password / Sign Out"));
+        userBadge.setTooltip(new Tooltip(userName + " (" + userRole + ") — Click to change password"));
         ContextMenu userMenu = new ContextMenu();
-        MenuItem miPassword = new MenuItem("🔑 Change Password");
+        MenuItem miPassword = new MenuItem("Change Password", IconFactory.createSidebarIcon("settings", "#475569"));
         miPassword.setOnAction(e -> {
             if (com.cooldrinks.erp.ui.views.ChangePasswordDialog.change(stage)) {
                 com.cooldrinks.erp.utils.AlertUtils.showSuccess("Password Changed", "Your new password is saved. Use it next time you sign in.");
@@ -242,11 +270,19 @@ public class MainLayout {
     }
 
     private void toggleSidebar() {
-        isSidebarCollapsed = !isSidebarCollapsed;
+        setSidebarCollapsed(!isSidebarCollapsed);
+    }
+
+    private void setSidebarCollapsed(boolean collapse) {
+        isSidebarCollapsed = collapse;
         if (isSidebarCollapsed) {
             sidebar.getStyleClass().add("sidebar-collapsed");
             sidebar.setPrefWidth(68);
             sidebar.setMinWidth(68);
+            for (Label sl : sectionLabels) {
+                sl.setVisible(false);
+                sl.setManaged(false);
+            }
             for (Button b : navButtons.values()) {
                 String title = (String) b.getUserData();
                 b.setText("");
@@ -257,6 +293,10 @@ public class MainLayout {
             sidebar.getStyleClass().remove("sidebar-collapsed");
             sidebar.setPrefWidth(230);
             sidebar.setMinWidth(230);
+            for (Label sl : sectionLabels) {
+                sl.setVisible(true);
+                sl.setManaged(true);
+            }
             for (Button b : navButtons.values()) {
                 String title = (String) b.getUserData();
                 b.setText(title);

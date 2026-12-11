@@ -243,6 +243,9 @@ public class DatabaseInitializer {
             try {
                 stmt.execute("ALTER TABLE products ADD COLUMN tags TEXT;");
             } catch (SQLException ignored) {}
+            try {
+                stmt.execute("ALTER TABLE products ADD COLUMN expiry_date TEXT;");
+            } catch (SQLException ignored) {}
 
             // Backfill Tamil names & box prices for standard supermarket catalog if missing
             try {
@@ -848,9 +851,9 @@ public class DatabaseInitializer {
                         bank_name, account_number, ifsc, upi_id, invoice_prefix, starting_invoice_no, financial_year
                     ) VALUES (
                         'ANNACHI SUPERMARKET', '2/89, South Street, Saluppapillayarnatham', 'Madurai', 'Madurai',
-                        'Tamil Nadu', '625706', '+91 7871745188', '', '33OCTPK5827E1Z2',
+                        'Tamil Nadu', '625706', '+91 9585150200', '', '33OCTPK5827E1Z2',
                         'AAACD1234F', '12423001000555', '', '', '',
-                        '', 'CD/', 1, '2026-27'
+                        'SBIBHIM.INSTANT96394965002781410@sbipay', 'CD/', 1, '2026-27'
                     );
                 """);
                 logger.info("Default company settings seeded.");
@@ -861,11 +864,13 @@ public class DatabaseInitializer {
                         address = CASE WHEN address IS NULL OR address = '' OR address LIKE '%Rajapalayam%' THEN '2/89, South Street, Saluppapillayarnatham' ELSE address END,
                         city = CASE WHEN city IS NULL OR city = '' OR city LIKE '%Rajapalayam%' OR city LIKE '%VIRUDHUNAGAR%' THEN 'Madurai' ELSE city END,
                         pin_code = CASE WHEN pin_code IS NULL OR pin_code = '' OR pin_code = '626117' OR pin_code = '626001' THEN '625706' ELSE pin_code END,
-                        phone = CASE WHEN phone IS NULL OR phone = '' OR phone = '9876543210' THEN '+91 7871745188' ELSE phone END,
+                        phone = CASE WHEN phone IS NULL OR phone = '' OR phone = '9876543210' OR phone = '+91 7871745188' THEN '+91 9585150200' ELSE phone END,
+                        upi_id = CASE WHEN upi_id IS NULL OR TRIM(upi_id) = '' THEN 'SBIBHIM.INSTANT96394965002781410@sbipay' ELSE upi_id END,
                         gstin = CASE WHEN gstin IS NULL OR gstin = '' OR gstin = '33AAACD1234F1Z5' THEN '33OCTPK5827E1Z2' ELSE gstin END
                     WHERE UPPER(company_name) LIKE '%COOLDRINKS%'
                        OR UPPER(company_name) LIKE '%MALLIKA%'
-                       OR UPPER(company_name) = 'MY SUPERMARKET';
+                       OR UPPER(company_name) = 'MY SUPERMARKET'
+                       OR UPPER(company_name) LIKE '%ANNACHI%';
                 """);
             }
 
