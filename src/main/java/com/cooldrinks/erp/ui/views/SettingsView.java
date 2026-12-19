@@ -357,7 +357,7 @@ public class SettingsView {
         comboPrinter.setPrefWidth(320);
 
         ComboBox<String> comboPaper = new ComboBox<>();
-        comboPaper.getItems().addAll("80 mm (3 inch) roll", "58 mm (2 inch) roll");
+        comboPaper.getItems().addAll("76 mm / 80 mm (3 inch) roll", "58 mm (2 inch) roll");
         comboPaper.getSelectionModel().select(company.getReceiptWidthMm() == 58 ? 1 : 0);
 
         ComboBox<String> comboBillLang = new ComboBox<>();
@@ -370,19 +370,24 @@ public class SettingsView {
         CheckBox chkAuto = new CheckBox("Print receipt automatically after every bill");
         chkAuto.setSelected(company.isAutoPrint());
 
+        CheckBox chkEscPos = new CheckBox("Direct ESC/POS Mode (sharp 203 DPI raw thermal mode for TVS RP / Epson)");
+        chkEscPos.setSelected(ReceiptPrinter.isEscPosDirect());
+
         Label lblHelp = new Label("Tip: install your receipt printer in Windows or macOS first, select it once above, and click Save Printer Settings.\n"
-                + "When 'Pay & Print' is clicked on Billing, it will print directly to this saved printer (or press F9 for the last bill).");
+                + "If text still looks light on your TVS RP thermal printer, tick 'Direct ESC/POS Mode' above and click Test Print.");
         lblHelp.getStyleClass().add("points-hint");
 
         grid.add(new Label("Receipt printer:"), 0, 0); grid.add(comboPrinter, 1, 0);
         grid.add(new Label("Paper width:"), 0, 1);     grid.add(comboPaper, 1, 1);
         grid.add(new Label("Bill language:"), 0, 2);   grid.add(comboBillLang, 1, 2);
         grid.add(chkAuto, 0, 3, 2, 1);
+        grid.add(chkEscPos, 0, 4, 2, 1);
 
         java.util.function.Supplier<CompanySettings> collect = () -> {
             int langIdx = comboBillLang.getSelectionModel().getSelectedIndex();
             ReceiptPrinter.setBillLanguage(langIdx == 1 ? ReceiptPrinter.BillLanguage.BILINGUAL
                     : (langIdx == 2 ? ReceiptPrinter.BillLanguage.EN : ReceiptPrinter.BillLanguage.TA));
+            ReceiptPrinter.setEscPosDirect(chkEscPos.isSelected());
             CompanySettings fresh = settingsRepository.getCompanySettings();
             fresh.setReceiptPrinter(DEFAULT.equals(comboPrinter.getValue()) ? null : comboPrinter.getValue());
             fresh.setReceiptWidthMm(comboPaper.getSelectionModel().getSelectedIndex() == 1 ? 58 : 80);

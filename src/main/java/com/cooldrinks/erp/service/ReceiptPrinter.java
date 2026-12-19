@@ -92,6 +92,14 @@ public class ReceiptPrinter {
         return getBillLanguage() != BillLanguage.EN;
     }
 
+    public static boolean isEscPosDirect() {
+        return prefs().getBoolean("escposDirect", false);
+    }
+
+    public static void setEscPosDirect(boolean enabled) {
+        prefs().putBoolean("escposDirect", enabled);
+    }
+
     // ------------------------------------------------------------------ public API
 
     /** Prints to the saved receipt printer, or opens as PDF if No Printer mode / virtual printer is active. */
@@ -111,7 +119,7 @@ public class ReceiptPrinter {
                 return openPdf(sale, owner, lang);
             }
         }
-        return print(buildReceipt(sale, company, widthPoints(company), lang), company, owner, askPrinter);
+        return printVectorOrEscPos(sale, company, lang, owner, askPrinter);
     }
 
     private static boolean isVirtualPrinter(String name) {
@@ -332,18 +340,20 @@ public class ReceiptPrinter {
             }
         }
         sb.append(line);
-        double total = sale.getGrandTotal();
-        double saved = Math.round((totalMrp - total) * 100.0) / 100.0;
+        double grossTotal = sale.getGrandTotal();
+        double pointsDisc = Math.max(0, sale.getPointsValue());
+        double total = Math.max(0, Math.round((grossTotal - pointsDisc) * 100.0) / 100.0);
+        double saved = Math.round((totalMrp - grossTotal) * 100.0) / 100.0;
         if (saved > 0.005) {
             sb.append(w.totalMrp()).append(": ").append(money(totalMrp)).append("\n");
             sb.append(w.discount()).append(": ").append(money(saved)).append("\n");
         }
+        if (pointsDisc > 0.005) {
+            sb.append(w.paidByPoints()).append(" (").append(sale.getPointsRedeemed()).append("): -").append(money(pointsDisc)).append("\n");
+        }
         sb.append("*").append(w.total()).append(": ").append(money(total)).append("*\n");
         if (saved > 0.005) sb.append("🎉 ").append(w.saved()).append(" ").append(money(saved)).append("\n");
         sb.append(line);
-        if (sale.getPointsValue() > 0.005) {
-            sb.append(w.paidByPoints()).append(" (").append(sale.getPointsRedeemed()).append("): -").append(money(sale.getPointsValue())).append("\n");
-        }
         double moneyPaid = Math.max(0, sale.getPaidAmount() - sale.getPointsValue());
         double received = sale.getCashReceived() > 0 ? sale.getCashReceived() : moneyPaid;
         sb.append(w.payment()).append(" ").append(payModeName(sale.getPaymentType(), lang)).append("\n");
@@ -403,14 +413,15 @@ public class ReceiptPrinter {
     // ------------------------------------------------------------------ building
 
     static double widthPoints(CompanySettings company) {
-        int mm = company.getReceiptWidthMm() == 58 ? 58 : 80;
-        return (mm - (mm == 58 ? 10 : 8)) * POINTS_PER_MM;
+        int mm = company.getReceiptWidthMm() == 58 ? 58 : 76;
+        // 76mm paper (often labeled 80mm) has ~66mm safe printable width; 58mm has ~48mm.
+        return (mm == 58 ? 48 : 66) * POINTS_PER_MM;
     }
 
-    private record Words(String billNo, String date, String time, String sno, String item, String qtyCol, String amount,
-                         String rate, String qty, String box, String totalMrp, String discount, String total, String saved,
-                         String payment, String received, String change, String due, String paidByPoints, String points,
-                         String balance, String customer, String wholesale, String taxable, String thanks) {
+    record Words(String billNo, String date, String time, String sno, String item, String qtyCol, String amount,
+                 String rate, String qty, String box, String totalMrp, String discount, String total, String saved,
+                 String payment, String received, String change, String due, String paidByPoints, String points,
+                 String balance, String customer, String wholesale, String taxable, String thanks) {
         static Words of(BillLanguage lang) {
             return lang != BillLanguage.EN
                     ? new Words("பில் எண்:", "தேதி:", "நேரம்:", "S.No", "பொருள்", "Qty", "தொகை",
@@ -426,7 +437,7 @@ public class ReceiptPrinter {
         }
     }
 
-    private static String payModeName(String mode, BillLanguage lang) {
+    static String payModeName(String mode, BillLanguage lang) {
         String m = nz(mode).toUpperCase();
         if (lang == BillLanguage.EN) {
             return switch (m) { case "CASH" -> "Cash"; case "CARD" -> "Card"; case "SPLIT" -> "Split"; case "" -> "-"; default -> m; };
@@ -454,15 +465,15 @@ public class ReceiptPrinter {
     public static VBox buildReceipt(Sale sale, CompanySettings company, double width, BillLanguage lang) {
         boolean narrow = width < 150;
         boolean ta = lang != BillLanguage.EN;
-        double base = narrow ? 7.5 : 8.5;
+        double base = narrow ? 7.0 : 7.8;
         String family = pickFont();
         Words w = Words.of(lang);
 
-        VBox box = new VBox(3);
+        VBox box = new VBox(2);
         box.setPrefWidth(width);
         box.setMinWidth(width);
         box.setMaxWidth(width);
-        box.setPadding(new Insets(4, 2, 8, 2));
+        box.setPadding(new Insets(2, 2, 6, 2));
         box.setStyle("-fx-background-color: white;");
         // Already in the right language and sized for paper: keep Tamil translation and Text-size away.
         box.getStyleClass().addAll("no-translate", com.cooldrinks.erp.ui.TextSize.SKIP_CLASS);
@@ -470,17 +481,17 @@ public class ReceiptPrinter {
         double contentW = width - 4;
 
         // ---- Logo + Shop ----
-        double logoSize = narrow ? 40 : 50;
-        ImageView logoView = AppConfig.createLogoView(company != null ? company.getLogoPath() : null, logoSize, logoSize);
+        double logoSize = narrow ? 34 : 42;
+        ImageView logoView = AppConfig.createBillLogoView(company != null ? company.getLogoPath() : null, logoSize, logoSize);
         if (logoView != null) {
             StackPane logoHolder = new StackPane(logoView);
             logoHolder.setAlignment(Pos.CENTER);
             logoHolder.setPrefWidth(contentW);
             logoHolder.setMaxWidth(contentW);
-            logoHolder.setPadding(new Insets(0, 0, 2, 0));
+            logoHolder.setPadding(new Insets(0, 0, 1, 0));
             box.getChildren().add(logoHolder);
         }
-        box.getChildren().add(center(shopDisplayName(company, lang), family, base + 5, true, contentW));
+        box.getChildren().add(center(shopDisplayName(company, lang), family, base + 3.5, true, contentW));
         String place = joinNonEmpty("  |  ",
                 joinNonEmpty(", ", company != null ? company.getAddress() : "", company != null ? company.getCity() : ""),
                 company != null ? company.getPhone() : "");
@@ -529,9 +540,9 @@ public class ReceiptPrinter {
         framedBill.getChildren().add(metaBox);
 
         // Table column widths (sum == innerW)
-        double snoW = narrow ? 20 : 25;
-        double qtyW = narrow ? 19 : 23;
-        double amtW = narrow ? 42 : 50;
+        double snoW = narrow ? 18 : 22;
+        double qtyW = narrow ? 18 : 22;
+        double amtW = narrow ? 40 : 46;
         double itemW = Math.max(40, innerW - snoW - qtyW - amtW);
 
         Label hSno = label(w.sno(), family, base - 0.5, true);
@@ -593,29 +604,31 @@ public class ReceiptPrinter {
         box.getChildren().add(framedBill);
 
         // ---- Totals ----
-        double total = sale.getGrandTotal();
-        double saved = Math.round((totalMrp - total) * 100.0) / 100.0;
+        double grossTotal = sale.getGrandTotal();
+        double pointsDisc = Math.max(0, sale.getPointsValue());
+        double total = Math.max(0, Math.round((grossTotal - pointsDisc) * 100.0) / 100.0);
+        double saved = Math.round((totalMrp - grossTotal) * 100.0) / 100.0;
         if (saved > 0.005) {
-            box.getChildren().add(lr(w.totalMrp(), money(totalMrp), family, base + 0.5, false, contentW));
-            Node disc = lr(w.discount(), money(saved), family, base + 0.5, false, contentW);
+            box.getChildren().add(lr(w.totalMrp(), money(totalMrp), family, base + 0.3, false, contentW));
+            Node disc = lr(w.discount(), money(saved), family, base + 0.3, false, contentW);
             Label discValue = (Label) ((HBox) disc).getChildren().get(2);
             discValue.setTextFill(SAVING_GREEN);
-            discValue.setStyle(fontCss(family, base + 0.5, true));
+            discValue.setStyle(fontCss(family, base + 0.3, true));
             box.getChildren().add(disc);
             box.getChildren().add(solid(contentW));
         }
-        box.getChildren().add(lr(w.total(), money(total), family, base + 6, true, contentW));
+        if (pointsDisc > 0.005) {
+            box.getChildren().add(lr(w.paidByPoints() + " (" + sale.getPointsRedeemed() + ")", "-" + money(pointsDisc), family, base, false, contentW));
+        }
+        box.getChildren().add(lr(w.total(), money(total), family, base + 4.5, true, contentW));
         if (saved > 0.005) {
-            Label s = (Label) center(w.saved() + " " + money(saved), family, base + 2, true, contentW);
+            Label s = (Label) center(w.saved() + " " + money(saved), family, base + 1.2, true, contentW);
             s.setTextFill(SAVING_GREEN);
             box.getChildren().add(s);
         }
         box.getChildren().add(solid(contentW));
 
         // ---- Payment ----
-        if (sale.getPointsValue() > 0.005) {
-            box.getChildren().add(lr(w.paidByPoints() + " (" + sale.getPointsRedeemed() + ")", "-" + money(sale.getPointsValue()), family, base, false, contentW));
-        }
         double moneyPaid = Math.max(0, sale.getPaidAmount() - sale.getPointsValue());
         double received = sale.getCashReceived() > 0 ? sale.getCashReceived() : moneyPaid;
         box.getChildren().add(left(w.payment() + " " + payModeName(sale.getPaymentType(), lang), family, base - 0.5, false, contentW));
@@ -647,21 +660,21 @@ public class ReceiptPrinter {
         if (shopPhoneDigits.isEmpty()) shopPhoneDigits = "91" + DEFAULT_WHATSAPP_NUMBER;
         else if (shopPhoneDigits.length() == 10) shopPhoneDigits = "91" + shopPhoneDigits;
 
-        double colW = Math.floor(width / 2.0) - 2;
-        double qrSize = Math.max(36, Math.round(width * 0.30));
+        double colW = Math.floor(contentW / 2.0) - 2;
+        double qrSize = Math.max(54, Math.round(contentW * 0.42));
         HBox qrRow = new HBox(4);
         qrRow.setAlignment(Pos.TOP_CENTER);
         qrRow.getChildren().add(buildQrColumn("WhatsApp", "https://wa.me/" + shopPhoneDigits, qrSize, colW,
-                ta ? "ஆர்டர் செய்ய ஸ்கேன் செய்யவும்" : "Scan to order on WhatsApp", family, base - 1.8));
+                ta ? "ஆர்டர் செய்ய ஸ்கேன் செய்யவும்" : "Scan to order on WhatsApp", family, base - 1.2));
 
         String upiPayload = buildUpiPayload(company, total);
         qrRow.getChildren().add(buildQrColumn("UPI", upiPayload, qrSize, colW,
-                ta ? "UPI மூலம் பணம் செலுத்த ஸ்கேன் செய்யவும்" : "Scan to pay by UPI", family, base - 1.8));
+                ta ? "UPI மூலம் பணம் செலுத்த ஸ்கேன் செய்யவும்" : "Scan to pay by UPI", family, base - 1.2));
 
         box.getChildren().add(qrRow);
-        box.getChildren().add(solid(width));
+        box.getChildren().add(solid(contentW));
 
-        box.getChildren().add(center(w.thanks(), family, base + 1.5, true, width));
+        box.getChildren().add(center(w.thanks(), family, base + 1.0, true, contentW));
         return box;
     }
     private static VBox buildQrColumn(String title, String payload, double qrSize, double colW,
@@ -696,20 +709,33 @@ public class ReceiptPrinter {
 
     public static ImageView generateQrView(String payload, double sizePx) {
         try {
-            int px = (int) Math.max(96, Math.round(sizePx * 3));
             Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
-            hints.put(EncodeHintType.MARGIN, 1);
-            BitMatrix matrix = new QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, px, px, hints);
-            BufferedImage img = new BufferedImage(px, px, BufferedImage.TYPE_INT_RGB);
-            for (int y = 0; y < px; y++) {
-                for (int x = 0; x < px; x++) {
-                    img.setRGB(x, y, matrix.get(x, y) ? 0x000000 : 0xFFFFFF);
+            hints.put(EncodeHintType.MARGIN, 2);
+            BitMatrix matrix = new QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 0, 0, hints);
+            int mw = matrix.getWidth();
+            int mh = matrix.getHeight();
+            int scale = Math.max(3, (int) Math.ceil((sizePx * 3.0) / Math.max(1, mw)));
+            int pxW = mw * scale;
+            int pxH = mh * scale;
+            BufferedImage img = new BufferedImage(pxW, pxH, BufferedImage.TYPE_INT_RGB);
+            for (int my = 0; my < mh; my++) {
+                int color = 0xFFFFFF;
+                for (int mx = 0; mx < mw; mx++) {
+                    color = matrix.get(mx, my) ? 0x000000 : 0xFFFFFF;
+                    int x0 = mx * scale;
+                    int y0 = my * scale;
+                    for (int dy = 0; dy < scale; dy++) {
+                        for (int dx = 0; dx < scale; dx++) {
+                            img.setRGB(x0 + dx, y0 + dy, color);
+                        }
+                    }
                 }
             }
             ImageView iv = new ImageView(SwingFXUtils.toFXImage(img, null));
             iv.setFitWidth(sizePx);
             iv.setFitHeight(sizePx);
             iv.setPreserveRatio(true);
+            iv.setSmooth(false);
             return iv;
         } catch (Exception e) {
             logger.warn("Could not generate QR code for {}", payload, e);
@@ -721,7 +747,7 @@ public class ReceiptPrinter {
         return URLEncoder.encode(s == null ? "" : s, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
-    private static String shopDisplayName(CompanySettings company, BillLanguage lang) {
+    static String shopDisplayName(CompanySettings company, BillLanguage lang) {
         String raw = company != null ? nz(company.getCompanyName()) : "";
         boolean isAnnachi = raw.isEmpty()
                 || raw.toLowerCase().contains("annachi")
@@ -734,7 +760,7 @@ public class ReceiptPrinter {
         return isAnnachi ? "ANNACHI SUPERMARKET" : raw;
     }
 
-    private static String customerDisplay(Sale sale) {
+    static String customerDisplay(Sale sale) {
         if (sale.getCustomerId() > 0) {
             Optional<Customer> c = new CustomerRepository().findById(sale.getCustomerId());
             if (c.isPresent() && !"WALK-IN".equalsIgnoreCase(c.get().getCode())) {
@@ -747,7 +773,7 @@ public class ReceiptPrinter {
     }
 
     /** Formats item name: Tamil name in TA mode (fallback to English), English (Tamil) in Bilingual mode. */
-    private static String itemName(SaleItem it, BillLanguage lang) {
+    static String itemName(SaleItem it, BillLanguage lang) {
         String name = nz(it.getProductName());
         String ta = nz(it.getProductNameTamil());
         int slash = name.indexOf(" / ");
@@ -766,7 +792,7 @@ public class ReceiptPrinter {
     }
 
     /** 2026-11-17 -> 17-11-2026 */
-    private static String billDate(String iso) {
+    static String billDate(String iso) {
         try {
             return java.time.LocalDate.parse(nz(iso).substring(0, 10)).format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
         } catch (Exception e) {
@@ -775,7 +801,7 @@ public class ReceiptPrinter {
     }
 
     /** Formats billing time in local timezone (e.g. 01:35 PM) from Sale.createdAt (SQLite UTC) or current time. */
-    private static String billTime(Sale sale) {
+    static String billTime(Sale sale) {
         DateTimeFormatter outFmt = DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH);
         String raw = sale != null ? nz(sale.getCreatedAt()) : "";
         if (!raw.isEmpty()) {
@@ -856,72 +882,57 @@ public class ReceiptPrinter {
 
     // ------------------------------------------------------------------ printing
 
-    private static Result print(VBox receipt, CompanySettings company, Window owner, boolean askPrinter) {
+    private static Result printVectorOrEscPos(Sale sale, CompanySettings company, BillLanguage lang,
+                                                Window owner, boolean askPrinter) {
         javax.print.PrintService printService = findAwtPrintService(company.getReceiptPrinter());
         if (printService == null) {
             return new Result(false, "No printer found. Install the receipt printer in your OS, then choose it in Settings > Printer.");
         }
-        try {
-            // Render receipt at 4x resolution (~288 DPI) with boosted black contrast for razor-sharp thermal output
-            final double renderScale = 4.0;
-            boostContrastForThermal(receipt);
-            StackPane paperNode = new StackPane(receipt);
-            paperNode.setPadding(new Insets(8, 8, 12, 8));
-            paperNode.setStyle("-fx-background-color: white;");
-            Scene offscreen = new Scene(new Group(paperNode));
+
+        double baseWidthPt = widthPoints(company);
+        // Optional RAW ESC/POS 203 DPI direct raster path (when enabled in Settings > Printer)
+        if (!askPrinter && isEscPosDirect()
+                && printService.isDocFlavorSupported(javax.print.DocFlavor.BYTE_ARRAY.AUTOSENSE)) {
             try {
-                offscreen.getStylesheets().add(ReceiptPrinter.class.getResource("/css/styles.css").toExternalForm());
-            } catch (Exception ignored) {}
-            paperNode.applyCss();
-            paperNode.layout();
+                if (VectorReceiptRenderer.printEscPosDirect(printService, sale, company, baseWidthPt, lang)) {
+                    return new Result(true, "Printed (ESC/POS 203 DPI) on " + printService.getName());
+                }
+            } catch (Exception ex) {
+                logger.warn("Direct ESC/POS print failed on {}, falling back to vector driver print", printService.getName(), ex);
+            }
+        }
 
-            javafx.scene.SnapshotParameters sp = new javafx.scene.SnapshotParameters();
-            sp.setFill(Color.WHITE);
-            sp.setTransform(javafx.scene.transform.Transform.scale(renderScale, renderScale));
-            javafx.scene.image.WritableImage fxImg = paperNode.snapshot(sp, null);
-            java.awt.image.BufferedImage rawBuffered = javafx.embed.swing.SwingFXUtils.fromFXImage(fxImg, null);
-            java.awt.image.BufferedImage buffered = toSharpThermalImage(rawBuffered);
-
-            double receiptWidthPt = Math.max(120.0, buffered.getWidth() / renderScale);
-            double receiptHeightPt = Math.max(100.0, buffered.getHeight() / renderScale);
-
+        try {
             java.awt.print.PrinterJob awtJob = java.awt.print.PrinterJob.getPrinterJob();
             awtJob.setJobName("Annachi POS Bill");
             awtJob.setPrintService(printService);
 
             java.awt.print.PageFormat pf = awtJob.defaultPage();
-            java.awt.print.Paper paper = new java.awt.print.Paper();
-            paper.setSize(receiptWidthPt, receiptHeightPt);
-            paper.setImageableArea(0, 0, receiptWidthPt, receiptHeightPt);
-            pf.setPaper(paper);
+            java.awt.print.Paper initialPaper = new java.awt.print.Paper();
+            initialPaper.setSize(baseWidthPt, 842.0);
+            initialPaper.setImageableArea(0, 0, baseWidthPt, 842.0);
+            pf.setPaper(initialPaper);
             pf.setOrientation(java.awt.print.PageFormat.PORTRAIT);
             java.awt.print.PageFormat validatedPf = awtJob.validatePage(pf);
 
-            // Re-apply full receipt height if the driver kept a short roll default, while respecting printable width
-            double targetW = validatedPf.getImageableWidth() > 40 ? validatedPf.getImageableWidth() : receiptWidthPt;
-            double scaleToFit = Math.min(1.0, targetW / receiptWidthPt);
-            double drawW = receiptWidthPt * scaleToFit;
-            double drawH = receiptHeightPt * scaleToFit;
-            if (validatedPf.getImageableHeight() < drawH) {
-                java.awt.print.Paper fullRoll = new java.awt.print.Paper();
-                fullRoll.setSize(Math.max(validatedPf.getWidth(), drawW), drawH + 10);
-                fullRoll.setImageableArea(0, 0, Math.max(validatedPf.getWidth(), drawW), drawH + 10);
-                validatedPf.setPaper(fullRoll);
-            }
+            double targetW = validatedPf.getImageableWidth() > 40
+                    ? Math.min(baseWidthPt, validatedPf.getImageableWidth())
+                    : baseWidthPt;
+            double receiptHeightPt = VectorReceiptRenderer.measureHeight(sale, company, targetW, lang);
+
+            java.awt.print.Paper exactPaper = new java.awt.print.Paper();
+            double paperW = Math.max(validatedPf.getWidth(), targetW + validatedPf.getImageableX() * 2);
+            double paperH = Math.max(receiptHeightPt + 8, validatedPf.getImageableY() + receiptHeightPt + 8);
+            exactPaper.setSize(paperW, paperH);
+            exactPaper.setImageableArea(0, 0, paperW, paperH);
+            validatedPf.setPaper(exactPaper);
 
             java.awt.print.Book book = new java.awt.print.Book();
             book.append((graphics, pageFormat, pageIndex) -> {
                 if (pageIndex > 0) return java.awt.print.Printable.NO_SUCH_PAGE;
                 java.awt.Graphics2D g2d = (java.awt.Graphics2D) graphics;
-                g2d.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-                g2d.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
-                double imgW = pageFormat.getImageableWidth() > 40 ? pageFormat.getImageableWidth() : drawW;
-                double fit = Math.min(1.0, imgW / receiptWidthPt);
-                double w = receiptWidthPt * fit;
-                double h = receiptHeightPt * fit;
-                int x = (int) Math.round(pageFormat.getImageableX());
-                int y = (int) Math.round(pageFormat.getImageableY());
-                g2d.drawImage(buffered, x, y, (int) Math.round(w), (int) Math.round(h), null);
+                g2d.translate(pageFormat.getImageableX(), pageFormat.getImageableY());
+                VectorReceiptRenderer.render(g2d, sale, company, targetW, lang);
                 return java.awt.print.Printable.PAGE_EXISTS;
             }, validatedPf);
 
@@ -954,39 +965,6 @@ public class ReceiptPrinter {
         javax.print.PrintService def = javax.print.PrintServiceLookup.lookupDefaultPrintService();
         if (def != null) return def;
         return (services != null && services.length > 0) ? services[0] : null;
-    }
-
-    /** Forces all receipt text and divider lines to pure black so thermal drivers don't dither muted grays. */
-    private static void boostContrastForThermal(javafx.scene.Node node) {
-        if (node instanceof Label lbl) {
-            lbl.setTextFill(Color.BLACK);
-        } else if (node instanceof javafx.scene.text.Text txt) {
-            txt.setFill(Color.BLACK);
-        } else if (node instanceof javafx.scene.shape.Line line) {
-            line.setStroke(Color.BLACK);
-        } else if (node instanceof javafx.scene.Parent parent) {
-            for (javafx.scene.Node child : parent.getChildrenUnmodifiable()) {
-                boostContrastForThermal(child);
-            }
-        }
-    }
-
-    /** Thresholds antialiased pixels to pure black/white for razor-sharp 203 DPI thermal printing. */
-    private static java.awt.image.BufferedImage toSharpThermalImage(java.awt.image.BufferedImage src) {
-        int w = src.getWidth();
-        int h = src.getHeight();
-        java.awt.image.BufferedImage mono = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_BYTE_BINARY);
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
-                int argb = src.getRGB(x, y);
-                int r = (argb >> 16) & 0xFF;
-                int g = (argb >> 8) & 0xFF;
-                int b = argb & 0xFF;
-                int lum = (r * 299 + g * 587 + b * 114) / 1000;
-                mono.setRGB(x, y, lum < 210 ? 0xFF000000 : 0xFFFFFFFF);
-            }
-        }
-        return mono;
     }
 
     static Printer findPrinter(String name) {
@@ -1073,9 +1051,9 @@ public class ReceiptPrinter {
         return it;
     }
 
-    private static String nz(String s) { return s == null ? "" : s.trim(); }
+    static String nz(String s) { return s == null ? "" : s.trim(); }
 
-    private static String joinNonEmpty(String sep, String... parts) {
+    static String joinNonEmpty(String sep, String... parts) {
         StringBuilder b = new StringBuilder();
         for (String p : parts) {
             if (p != null && !p.isBlank()) {

@@ -100,6 +100,37 @@ public class AppConfig {
         return iv;
     }
 
+    /** Loads the outlined monochrome logo for thermal/PDF bills (falls back to the color logo if missing). */
+    public static Image loadBillLogoImage(String customLogoPath) {
+        if (customLogoPath != null && !customLogoPath.trim().isEmpty()) {
+            try {
+                File f = new File(customLogoPath.trim());
+                if (f.exists()) {
+                    Image img = new Image(f.toURI().toString());
+                    if (!img.isError()) return img;
+                }
+            } catch (Exception ignored) {}
+        }
+        try (InputStream is = AppConfig.class.getResourceAsStream("/images/annachi_logo_outline.png")) {
+            if (is != null) {
+                Image img = new Image(is);
+                if (!img.isError()) return img;
+            }
+        } catch (Exception ignored) {}
+        return loadLogoImage(null);
+    }
+
+    public static ImageView createBillLogoView(String customLogoPath, double maxW, double maxH) {
+        Image img = loadBillLogoImage(customLogoPath);
+        if (img == null) return null;
+        ImageView iv = new ImageView(img);
+        iv.setFitWidth(maxW);
+        iv.setFitHeight(maxH);
+        iv.setPreserveRatio(true);
+        iv.setSmooth(true);
+        return iv;
+    }
+
     private static void ensureDir(String path) {
         File dir = new File(path);
         if (!dir.exists()) {
