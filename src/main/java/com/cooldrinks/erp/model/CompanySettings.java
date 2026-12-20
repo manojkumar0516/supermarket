@@ -91,4 +91,34 @@ public class CompanySettings {
 
     public String getLogoPath() { return logoPath; }
     public void setLogoPath(String logoPath) { this.logoPath = logoPath; }
+
+    // ---- Loyalty points ----
+    private boolean loyaltyEnabled = true;
+    private double loyaltySpendPerPoint = 100.0;
+    private double loyaltyPointValue = 1.0;
+    private int loyaltyMinRedeem = 100;
+    public boolean isLoyaltyEnabled() { return loyaltyEnabled; }
+    public void setLoyaltyEnabled(boolean loyaltyEnabled) { this.loyaltyEnabled = loyaltyEnabled; }
+    public double getLoyaltySpendPerPoint() { return loyaltySpendPerPoint; }
+    public void setLoyaltySpendPerPoint(double loyaltySpendPerPoint) { this.loyaltySpendPerPoint = loyaltySpendPerPoint; }
+    public double getLoyaltyPointValue() { return loyaltyPointValue; }
+    public void setLoyaltyPointValue(double loyaltyPointValue) { this.loyaltyPointValue = loyaltyPointValue; }
+    public int getLoyaltyMinRedeem() { return loyaltyMinRedeem; }
+    public void setLoyaltyMinRedeem(int loyaltyMinRedeem) { this.loyaltyMinRedeem = loyaltyMinRedeem; }
+
+    // ---- Receipt printing ----
+    private String receiptPrinter;          // printer name; null/empty = Windows default printer
+    private int receiptWidthMm = 80;        // 58 or 80 mm thermal roll
+    private boolean autoPrint = false;      // print receipt automatically after each bill (off until a printer is chosen)
+    public String getReceiptPrinter() { return receiptPrinter; }
+    public void setReceiptPrinter(String receiptPrinter) { this.receiptPrinter = receiptPrinter; }
+    public int getReceiptWidthMm() { return receiptWidthMm; }
+    public void setReceiptWidthMm(int receiptWidthMm) { this.receiptWidthMm = receiptWidthMm; }
+    public boolean isAutoPrint() { return autoPrint; }
+    public void setAutoPrint(boolean autoPrint) { this.autoPrint = autoPrint; }
+
+    // ---- Billing rules ----
+    private boolean mobileRequired = true;   // every bill must have a valid customer mobile number
+    public boolean isMobileRequired() { return mobileRequired; }
+    public void setMobileRequired(boolean mobileRequired) { this.mobileRequired = mobileRequired; }
 }

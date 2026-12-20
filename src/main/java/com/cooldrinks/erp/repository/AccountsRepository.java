@@ -167,6 +167,99 @@ public class AccountsRepository {
         return list;
     }
 
+    /** A new unique voucher number like EXP-2612031530221. */
+    public static String newVoucherNo(String prefix) {
+        return prefix + "-" + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyMMddHHmmssSSS"));
+    }
+
+    public List<String> findExpenseCategoryNames() {
+        List<String> list = new ArrayList<>();
+        try (Connection conn = DatabaseManager.getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT name FROM expense_categories WHERE active = 1 ORDER BY name;")) {
+            while (rs.next()) list.add(rs.getString(1));
+        } catch (SQLException e) {
+            logger.error("Error listing expense categories", e);
+        }
+        return list;
+    }
+
+    /** Adds a new expense head (e.g. "Water Can") if it is not there yet. */
+    public void addExpenseCategory(String name) {
+        if (name == null || name.isBlank()) return;
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement("INSERT OR IGNORE INTO expense_categories (name) VALUES (?);")) {
+            ps.setString(1, name.trim());
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            logger.error("Error adding expense category {}", name, e);
+        }
+    }
+
+    public List<Expense> findExpensesBetween(String fromDate, String toDate) {
+        List<Expense> list = new ArrayList<>();
+        String sql = "SELECT * FROM expenses WHERE expense_date BETWEEN ? AND ? ORDER BY expense_date DESC, id DESC;";
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, fromDate);
+            ps.setString(2, toDate);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Expense e = new Expense();
+                    e.setId(rs.getInt("id"));
+                    e.setExpenseNo(rs.getString("expense_no"));
+                    e.setExpenseDate(rs.getString("expense_date"));
+                    e.setCategory(rs.getString("category"));
+                    e.setDescription(rs.getString("description"));
+                    e.setAmount(rs.getDouble("amount"));
+                    e.setPaymentMode(rs.getString("payment_mode"));
+                    e.setCreatedBy(rs.getString("created_by"));
+                    e.setCreatedAt(rs.getString("created_at"));
+                    list.add(e);
+                }
+            }
+        } catch (SQLException e) {
+            logger.error("Error listing expenses", e);
+        }
+        return list;
+    }
+
+    public boolean deleteExpense(int id) {
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement("DELETE FROM expenses WHERE id = ?;")) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            logger.error("Error deleting expense {}", id, e);
+            return false;
+        }
+    }
+
+    /** Money the customer still has to pay (positive) or advance kept with the shop (negative). */
+    public double getCustomerOutstanding(int customerId) {
+        String sql = "SELECT COALESCE((SELECT SUM(debit - credit) FROM customer_ledger WHERE customer_id = c.id), c.opening_balance) FROM customers c WHERE c.id = ?;";
+        return singleAmount(sql, customerId);
+    }
+
+    /** Money the shop still has to pay this supplier. */
+    public double getSupplierOutstanding(int supplierId) {
+        String sql = "SELECT COALESCE((SELECT SUM(credit - debit) FROM supplier_ledger WHERE supplier_id = s.id), s.opening_balance) FROM suppliers s WHERE s.id = ?;";
+        return singleAmount(sql, supplierId);
+    }
+
+    private double singleAmount(String sql, int id) {
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Math.round(rs.getDouble(1) * 100.0) / 100.0 : 0.0;
+            }
+        } catch (SQLException e) {
+            logger.error("Error reading outstanding for id {}", id, e);
+            return 0.0;
+        }
+    }
+
     public List<LedgerEntry> getCustomerLedger(int customerId) {
         List<LedgerEntry> list = new ArrayList<>();
         String sql = "SELECT * FROM customer_ledger WHERE customer_id = ? ORDER BY id ASC;";

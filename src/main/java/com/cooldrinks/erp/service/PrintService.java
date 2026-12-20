@@ -278,8 +278,25 @@ public class PrintService {
             </tr>
         """, grandTotal));
 
-        String companyName = company.getCompanyName() != null ? company.getCompanyName().toUpperCase() : "MALLIKA AGENCY";
-        String companyAddress = company.getAddress() != null ? company.getAddress().toUpperCase() : "4/8, AVAP COMPLEX, WEST PANDIAN COLONY, MADURAI BYE PASS ROAD";
+        String pointsLine = loyaltyLine(sale);
+        if (sale.getPointsValue() > 0.005) {
+            summaryRowsHtml.append(String.format("""
+                <tr class="summary-row">
+                    <td colspan="9" style="border-right: 1px solid #000; padding: 3px 8px; text-align: right; font-weight: bold;">PAID BY POINTS (%d pts):</td>
+                    <td style="padding: 3px 6px; text-align: right; font-weight: bold;">-%.2f</td>
+                </tr>
+            """, sale.getPointsRedeemed(), sale.getPointsValue()));
+        }
+        if (pointsLine != null) {
+            summaryRowsHtml.append(String.format("""
+                <tr class="summary-row">
+                    <td colspan="10" style="padding: 3px 8px; text-align: center; font-weight: bold;">%s</td>
+                </tr>
+            """, pointsLine));
+        }
+
+        String companyName = company.getCompanyName() != null ? company.getCompanyName().toUpperCase() : "ANNACHI SUPERMARKET";
+        String companyAddress = company.getAddress() != null ? company.getAddress().toUpperCase() : "";
         if (company.getCity() != null && !company.getCity().isEmpty()) {
             if (!companyAddress.isEmpty()) companyAddress += ", ";
             companyAddress += company.getCity().toUpperCase();
@@ -288,8 +305,8 @@ public class PrintService {
             companyAddress += "-" + company.getPinCode();
         }
 
-        String companyPhone = company.getPhone() != null ? company.getPhone() : "9080530072";
-        String companyGst = company.getGstin() != null ? company.getGstin() : "33GLQPM1240Q1ZJ";
+        String companyPhone = company.getPhone() != null ? company.getPhone() : "";
+        String companyGst = company.getGstin() != null ? company.getGstin() : "";
 
         String html = String.format("""
             <!DOCTYPE html>
@@ -498,8 +515,8 @@ public class PrintService {
         sale.getInvoiceNo(),
         companyName,
         companyAddress.isEmpty() ? "VIRUDHUNAGAR, TAMIL NADU - 626001" : companyAddress,
-        companyPhone.isEmpty() ? "9080530072" : companyPhone,
-        companyGst.isEmpty() ? "33GLQPM1240Q1ZJ" : companyGst,
+        companyPhone,
+        companyGst,
         custName,
         !custAddress.isEmpty() ? "<div style=\"font-size: 10px; font-weight: bold; text-transform: uppercase; color: #000000; margin-top: 2px;\">" + custAddress + "</div>" : "",
         !custCityPin.isEmpty() ? "<div style=\"font-size: 10px; font-weight: bold; text-transform: uppercase; color: #000000;\">" + custCityPin + "</div>" : "",
@@ -519,7 +536,14 @@ public class PrintService {
         return html;
     }
 
+    /** Bill PDF in the shop's bill format (same as the printed bill). Used by Export PDF and WhatsApp. */
     public boolean generateInvoicePdf(Sale sale, File destinationFile) {
+        ensureSaleItemsLoaded(sale);
+        return ReceiptPrinter.savePdf(sale, destinationFile);
+    }
+
+    /** Full-page A4 GST tax invoice PDF (when "A4 Tax Invoice" is chosen). */
+    public boolean generateA4InvoicePdf(Sale sale, File destinationFile) {
         ensureSaleItemsLoaded(sale);
         CompanySettings company = settingsRepository.getCompanySettings();
         Customer customer = null;
@@ -527,10 +551,10 @@ public class PrintService {
             customer = customerRepository.findById(sale.getCustomerId()).orElse(null);
         }
 
-        String companyName = company.getCompanyName() != null ? company.getCompanyName().toUpperCase() : "MALLIKA AGENCY";
-        String companyAddress = company.getAddress() != null ? company.getAddress().toUpperCase() : "4/8, AVAP COMPLEX, WEST PANDIAN COLONY, MADURAI BYE PASS ROAD, VIRUDHUNAGAR - 626001";
-        String companyPhone = company.getPhone() != null ? company.getPhone() : "9080530072";
-        String companyGst = company.getGstin() != null ? company.getGstin() : "33GLQPM1240Q1ZJ";
+        String companyName = company.getCompanyName() != null ? company.getCompanyName().toUpperCase() : "ANNACHI SUPERMARKET";
+        String companyAddress = company.getAddress() != null ? company.getAddress().toUpperCase() : "";
+        String companyPhone = company.getPhone() != null ? company.getPhone() : "";
+        String companyGst = company.getGstin() != null ? company.getGstin() : "";
 
         String custName = sale.getCustomerName() != null ? sale.getCustomerName().toUpperCase() : "COUNTER CUSTOMER";
         String custAddress = "";
@@ -745,6 +769,14 @@ public class PrintService {
 
             document.add(itemTable);
 
+            String pdfPoints = loyaltyLine(sale);
+            if (sale.getPointsValue() > 0.005) {
+                document.add(new Paragraph("PAID BY POINTS (" + sale.getPointsRedeemed() + " pts): -" + FormatUtils.formatCurrency(sale.getPointsValue()), boldFont));
+            }
+            if (pdfPoints != null) {
+                document.add(new Paragraph(pdfPoints, boldFont));
+            }
+
             // Amount in words & Signatures
             Paragraph wordsPara = new Paragraph("AMOUNT IN WORDS: " + FormatUtils.convertAmountToWords(pdfGrandTotal).toUpperCase(), boldFont);
             wordsPara.setSpacingBefore(6);
@@ -763,6 +795,16 @@ public class PrintService {
             if (document.isOpen()) document.close();
             return false;
         }
+    }
+
+    /** "Points earned: 5 | Points used: 100 | Balance: 230 points", or null when the bill has no points. */
+    private String loyaltyLine(Sale sale) {
+        if (sale.getPointsEarned() <= 0 && sale.getPointsRedeemed() <= 0) return null;
+        StringBuilder b = new StringBuilder();
+        b.append("Points earned: ").append(sale.getPointsEarned());
+        if (sale.getPointsRedeemed() > 0) b.append(" | Points used: ").append(sale.getPointsRedeemed());
+        b.append(" | Balance: ").append(LoyaltyService.getBalance(sale.getCustomerId())).append(" points");
+        return b.toString();
     }
 
     private static class GstTaxSummary {
@@ -807,7 +849,7 @@ public class PrintService {
                  FormatUtils.formatCurrency(entry.getBalance())));
         }
 
-        String companyName = company.getCompanyName() != null ? company.getCompanyName().toUpperCase() : "MALLIKA AGENCY";
+        String companyName = company.getCompanyName() != null ? company.getCompanyName().toUpperCase() : "ANNACHI SUPERMARKET";
 
         return String.format("""
             <!DOCTYPE html>
@@ -882,50 +924,12 @@ public class PrintService {
         rows.toString());
     }
 
+    /** WhatsApp message: the same bill as text (follows Bill Language), with the bill PDF attached separately. */
     public String generateWhatsAppMessage(Sale sale) {
         ensureSaleItemsLoaded(sale);
-        CompanySettings company = settingsRepository.getCompanySettings();
-        Customer customer = null;
-        if (sale.getCustomerId() > 0) {
-            customer = customerRepository.findById(sale.getCustomerId()).orElse(null);
-        }
-
-        String compName = company.getCompanyName() != null ? company.getCompanyName() : "MALLIKA AGENCY";
-        String custName = sale.getCustomerName() != null ? sale.getCustomerName() : "Valuable Customer";
-
-        StringBuilder sb = new StringBuilder();
-        sb.append("🧾 *").append(compName.toUpperCase()).append(" - TAX INVOICE*\n");
-        sb.append("-------------------------------------------\n");
-        sb.append("நன்றி! தங்கள் விற்பனை இன்வாய்ஸ் விவரங்கள்:\n");
-        sb.append("📄 *Bill No / பில் எண்:* ").append(sale.getInvoiceNo()).append("\n");
-        sb.append("📅 *Date / தேதி:* ").append(FormatUtils.formatDate(sale.getInvoiceDate())).append("\n");
-        sb.append("👤 *Customer / வாடிக்கையாளர்:* ").append(custName).append("\n\n");
-
-        sb.append("🛒 *Items List / பொருட்கள்:* \n");
-        int i = 1;
-        if (sale.getItems() != null) {
-            for (SaleItem item : sale.getItems()) {
-                sb.append(String.format("%d. %s x %d = ₹%.2f\n",
-                        i++, item.getProductName() != null ? item.getProductName() : "Item",
-                        item.getQty(), item.getTotal()));
-            }
-        }
-        sb.append("-------------------------------------------\n");
-        sb.append(String.format("💵 *Grand Total / மொத்த தொகை:* ₹%.2f\n", sale.getGrandTotal()));
-        sb.append(String.format("✅ *Paid Amount / செலுத்தியது:* ₹%.2f\n", sale.getPaidAmount()));
-        sb.append(String.format("📌 *Balance / நிலுவை தொகை:* ₹%.2f\n", sale.getBalanceAmount()));
-
-        if (sale.getBottlesIssued() > 0 || sale.getBottlesReturned() > 0 || sale.getCratesIssued() > 0 || sale.getCratesReturned() > 0) {
-            sb.append(String.format("🔄 *Empty Bottles/Crates Status:*\nIssued: %d Btl, %d Crate | Returned: %d Btl, %d Crate\n",
-                    sale.getBottlesIssued(), sale.getCratesIssued(), sale.getBottlesReturned(), sale.getCratesReturned()));
-        }
-
-        sb.append("-------------------------------------------\n");
-        sb.append("📄 *PDF Invoice attached below!*\n");
-        sb.append("மிக்க நன்றி! மீண்டும் வருக! 🙏\n");
-        sb.append("Ph: ").append(company.getPhone() != null ? company.getPhone() : "9080530072");
-
-        return sb.toString();
+        boolean tamil = ReceiptPrinter.isBillTamil();
+        return ReceiptPrinter.textBill(sale, settingsRepository.getCompanySettings(), tamil)
+                + "\n" + (tamil ? "📄 பில் PDF கீழே இணைக்கப்பட்டுள்ளது" : "📄 Bill PDF attached below");
     }
 
     public void sendWhatsApp(Sale sale, String overrideMobile) {

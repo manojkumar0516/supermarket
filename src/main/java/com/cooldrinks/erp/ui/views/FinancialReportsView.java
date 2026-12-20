@@ -51,6 +51,7 @@ public class FinancialReportsView {
     private TableView<MonthlyReportRow> tableMonthly;
 
     // 4. Financial Statements Elements
+    private TableView<ExpenseRow> tablePlExpenses;
     private DatePicker dpFrom;
     private DatePicker dpTo;
     private Label lblPlRevenue;
@@ -76,10 +77,12 @@ public class FinancialReportsView {
         // Top Header Bar
         HBox headerBar = new HBox(15);
         headerBar.setAlignment(Pos.CENTER_LEFT);
-        headerBar.setStyle("-fx-background-color: #0F172A; -fx-padding: 14px 20px; -fx-background-radius: 8px;");
+        headerBar.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 12px 18px; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
 
-        Label lblTitle = new Label("📈 BUSINESS REPORTS & FINANCIAL ANALYTICS");
-        lblTitle.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #FFFFFF;");
+        Label lblTitle = new Label("BUSINESS REPORTS & FINANCIAL ANALYTICS");
+        lblTitle.setGraphic(com.cooldrinks.erp.ui.IconFactory.createCardIcon("reports", "#2563EB"));
+        lblTitle.setGraphicTextGap(8);
+        lblTitle.setStyle("-fx-font-size: 17px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -91,13 +94,14 @@ public class FinancialReportsView {
         tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabPane, Priority.ALWAYS);
 
-        Tab tabDaily = new Tab("📅 Daily Business Report", buildDailyReportView());
-        Tab tabWeekly = new Tab("🗓️ Weekly Performance Report", buildWeeklyReportView());
-        Tab tabMonthly = new Tab("📊 Monthly Wise Report", buildMonthlyReportView());
-        Tab tabPl = new Tab("💼 Profit & Loss (P&L)", buildPlStatementView());
-        Tab tabBs = new Tab("🏢 Balance Sheet Position", buildBalanceSheetView());
+        Tab tabDaily = new Tab("Daily Business Report", buildDailyReportView());
+        Tab tabWeekly = new Tab("Weekly Performance Report", buildWeeklyReportView());
+        Tab tabMonthly = new Tab("Monthly Wise Report", buildMonthlyReportView());
+        Tab tabPl = new Tab("Profit & Loss (P&L)", buildPlStatementView());
+        Tab tabBs = new Tab("Balance Sheet Position", buildBalanceSheetView());
 
         tabPane.getTabs().addAll(tabDaily, tabWeekly, tabMonthly, tabPl, tabBs);
+        loadFinancialStatements();
 
         root.getChildren().addAll(headerBar, tabPane);
 
@@ -121,11 +125,12 @@ public class FinancialReportsView {
         Button btnYesterday = new Button("Yesterday");
         btnYesterday.setOnAction(e -> { dpDaily.setValue(LocalDate.now().minusDays(1)); loadDailyData(); });
 
-        Button btnLoadDaily = new Button("🔍 VIEW DAILY REPORT");
+        Button btnLoadDaily = new Button("VIEW DAILY REPORT");
         btnLoadDaily.getStyleClass().add("btn-primary");
         btnLoadDaily.setOnAction(e -> loadDailyData());
 
-        Button btnExportDaily = new Button("📥 EXPORT DAILY REPORT");
+        Button btnExportDaily = new Button("EXPORT DAILY REPORT");
+        btnExportDaily.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("reports", "#FFFFFF"));
         btnExportDaily.setStyle("-fx-background-color: #059669; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnExportDaily.setOnAction(e -> exportDailyReport());
 
@@ -136,22 +141,22 @@ public class FinancialReportsView {
         kpiBar.setAlignment(Pos.CENTER);
 
         lblDailySales = new Label("₹ 0.00"); lblDailySales.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #0F172A;");
-        VBox c1 = createKpiCard("💰 DAILY SALES", lblDailySales, "#E0F2FE", "#0284C7");
+        VBox c1 = createKpiCard("DAILY SALES", lblDailySales, "#E0F2FE", "#0284C7");
 
         lblDailyInvoices = new Label("0 Bills"); lblDailyInvoices.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #2563EB;");
-        VBox c2 = createKpiCard("📄 INVOICES COUNT", lblDailyInvoices, "#EFF6FF", "#2563EB");
+        VBox c2 = createKpiCard("INVOICES COUNT", lblDailyInvoices, "#EFF6FF", "#2563EB");
 
         lblDailyCollections = new Label("₹ 0.00"); lblDailyCollections.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #16A34A;");
-        VBox c3 = createKpiCard("💵 CASH COLLECTIONS", lblDailyCollections, "#DCFCE7", "#16A34A");
+        VBox c3 = createKpiCard("CASH COLLECTIONS", lblDailyCollections, "#DCFCE7", "#16A34A");
 
         lblDailyPurchases = new Label("₹ 0.00"); lblDailyPurchases.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #D97706;");
-        VBox c4 = createKpiCard("📦 PURCHASES ENTRY", lblDailyPurchases, "#FEF3C7", "#D97706");
+        VBox c4 = createKpiCard("PURCHASES ENTRY", lblDailyPurchases, "#FEF3C7", "#D97706");
 
         lblDailyExpenses = new Label("₹ 0.00"); lblDailyExpenses.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #DC2626;");
-        VBox c5 = createKpiCard("💸 DAILY EXPENSES", lblDailyExpenses, "#FEE2E2", "#DC2626");
+        VBox c5 = createKpiCard("DAILY EXPENSES", lblDailyExpenses, "#FEE2E2", "#DC2626");
 
         lblDailyProfit = new Label("₹ 0.00"); lblDailyProfit.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #7C3AED;");
-        VBox c6 = createKpiCard("📈 EST. DAILY PROFIT", lblDailyProfit, "#F3E8FF", "#7C3AED");
+        VBox c6 = createKpiCard("EST. DAILY PROFIT", lblDailyProfit, "#F3E8FF", "#7C3AED");
 
         HBox.setHgrow(c1, Priority.ALWAYS); HBox.setHgrow(c2, Priority.ALWAYS); HBox.setHgrow(c3, Priority.ALWAYS);
         HBox.setHgrow(c4, Priority.ALWAYS); HBox.setHgrow(c5, Priority.ALWAYS); HBox.setHgrow(c6, Priority.ALWAYS);
@@ -164,7 +169,7 @@ public class FinancialReportsView {
         // Left Table: Daily Invoices Register
         VBox boxInvoices = new VBox(8);
         boxInvoices.setPadding(new Insets(8));
-        Label lblInvHead = new Label("📄 Sales Invoices List for the Selected Day");
+        Label lblInvHead = new Label("Sales Invoices List for the Selected Day");
         lblInvHead.setStyle("-fx-font-weight: bold; -fx-text-fill: #1E293B;");
 
         tableDailyInvoices = new TableView<>();
@@ -183,13 +188,13 @@ public class FinancialReportsView {
         TableColumn<DailyInvoiceRow, String> colMode = new TableColumn<>("Payment");
         colMode.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getPaymentType()));
 
-        tableDailyInvoices.getColumns().addAll(colInvNo, colCust, colNet, colMode);
+        tableDailyInvoices.getColumns().addAll(List.of(colInvNo, colCust, colNet, colMode));
         boxInvoices.getChildren().addAll(lblInvHead, tableDailyInvoices);
 
         // Right Table: Product Sales Summary
         VBox boxItems = new VBox(8);
         boxItems.setPadding(new Insets(8));
-        Label lblItemHead = new Label("🍾 Item-Wise Sales & Quantities Sold");
+        Label lblItemHead = new Label("Item-Wise Sales & Quantities Sold");
         lblItemHead.setStyle("-fx-font-weight: bold; -fx-text-fill: #1E293B;");
 
         tableDailyItems = new TableView<>();
@@ -210,7 +215,7 @@ public class FinancialReportsView {
         TableColumn<DailySalesItemRow, String> colVal = new TableColumn<>("Sales Value (₹)");
         colVal.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatCurrency(c.getValue().getTotalValue())));
 
-        tableDailyItems.getColumns().addAll(colProd, colCat, colCases, colVal);
+        tableDailyItems.getColumns().addAll(List.of(colProd, colCat, colCases, colVal));
         boxItems.getChildren().addAll(lblItemHead, tableDailyItems);
 
         splitPane.getItems().addAll(boxInvoices, boxItems);
@@ -270,11 +275,12 @@ public class FinancialReportsView {
         Button btnCurrentWeek = new Button("Last 7 Days");
         btnCurrentWeek.setOnAction(e -> { dpWeeklyStart.setValue(LocalDate.now().minusDays(6)); loadWeeklyData(); });
 
-        Button btnLoadWeekly = new Button("🔍 VIEW WEEKLY REPORT");
+        Button btnLoadWeekly = new Button("VIEW WEEKLY REPORT");
         btnLoadWeekly.getStyleClass().add("btn-primary");
         btnLoadWeekly.setOnAction(e -> loadWeeklyData());
 
-        Button btnExportWeekly = new Button("📥 EXPORT WEEKLY REPORT");
+        Button btnExportWeekly = new Button("EXPORT WEEKLY REPORT");
+        btnExportWeekly.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("reports", "#FFFFFF"));
         btnExportWeekly.setStyle("-fx-background-color: #059669; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnExportWeekly.setOnAction(e -> exportWeeklyReport());
 
@@ -283,13 +289,13 @@ public class FinancialReportsView {
         // Weekly KPI Summary
         HBox kpiBar = new HBox(15);
         lblWeeklyTotalSales = new Label("₹ 0.00"); lblWeeklyTotalSales.setStyle("-fx-font-weight: bold; -fx-font-size: 15px; -fx-text-fill: #2563EB;");
-        VBox c1 = createKpiCard("💰 7-DAY SALES TURNOVER", lblWeeklyTotalSales, "#E0F2FE", "#0284C7");
+        VBox c1 = createKpiCard("7-DAY SALES TURNOVER", lblWeeklyTotalSales, "#E0F2FE", "#0284C7");
 
         lblWeeklyTotalCol = new Label("₹ 0.00"); lblWeeklyTotalCol.setStyle("-fx-font-weight: bold; -fx-font-size: 15px; -fx-text-fill: #16A34A;");
-        VBox c2 = createKpiCard("💵 7-DAY COLLECTIONS", lblWeeklyTotalCol, "#DCFCE7", "#16A34A");
+        VBox c2 = createKpiCard("7-DAY COLLECTIONS", lblWeeklyTotalCol, "#DCFCE7", "#16A34A");
 
         lblWeeklyTotalProfit = new Label("₹ 0.00"); lblWeeklyTotalProfit.setStyle("-fx-font-weight: bold; -fx-font-size: 15px; -fx-text-fill: #7C3AED;");
-        VBox c3 = createKpiCard("📈 7-DAY EST. PROFIT", lblWeeklyTotalProfit, "#F3E8FF", "#7C3AED");
+        VBox c3 = createKpiCard("7-DAY EST. PROFIT", lblWeeklyTotalProfit, "#F3E8FF", "#7C3AED");
 
         HBox.setHgrow(c1, Priority.ALWAYS); HBox.setHgrow(c2, Priority.ALWAYS); HBox.setHgrow(c3, Priority.ALWAYS);
         kpiBar.getChildren().addAll(c1, c2, c3);
@@ -326,7 +332,7 @@ public class FinancialReportsView {
         colProf.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatCurrency(c.getValue().getEstProfit())));
         colProf.setStyle("-fx-font-weight: bold; -fx-text-fill: #2563EB;");
 
-        tableWeekly.getColumns().addAll(colDate, colDay, colInv, colSales, colPur, colExp, colCol, colProf);
+        tableWeekly.getColumns().addAll(List.of(colDate, colDay, colInv, colSales, colPur, colExp, colCol, colProf));
         box.getChildren().addAll(filterBar, kpiBar, tableWeekly);
         loadWeeklyData();
         return box;
@@ -382,11 +388,12 @@ public class FinancialReportsView {
         comboMonthlyYear.getItems().addAll(curYear - 1, curYear, curYear + 1);
         comboMonthlyYear.setValue(curYear);
 
-        Button btnLoadMonthly = new Button("🔍 VIEW MONTHLY WISE REPORT");
+        Button btnLoadMonthly = new Button("VIEW MONTHLY WISE REPORT");
         btnLoadMonthly.getStyleClass().add("btn-primary");
         btnLoadMonthly.setOnAction(e -> loadMonthlyData());
 
-        Button btnExportMonthly = new Button("📥 EXPORT MONTHLY REPORT");
+        Button btnExportMonthly = new Button("EXPORT MONTHLY REPORT");
+        btnExportMonthly.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("reports", "#FFFFFF"));
         btnExportMonthly.setStyle("-fx-background-color: #059669; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
         btnExportMonthly.setOnAction(e -> exportMonthlyReport());
 
@@ -395,13 +402,13 @@ public class FinancialReportsView {
         // Monthly KPI Summary
         HBox kpiBar = new HBox(15);
         lblMonthlyYearSales = new Label("₹ 0.00"); lblMonthlyYearSales.setStyle("-fx-font-weight: bold; -fx-font-size: 15px; -fx-text-fill: #0F172A;");
-        VBox c1 = createKpiCard("💰 ANNUAL SALES REVENUE", lblMonthlyYearSales, "#E0F2FE", "#0284C7");
+        VBox c1 = createKpiCard("ANNUAL SALES REVENUE", lblMonthlyYearSales, "#E0F2FE", "#0284C7");
 
         lblMonthlyYearExpenses = new Label("₹ 0.00"); lblMonthlyYearExpenses.setStyle("-fx-font-weight: bold; -fx-font-size: 15px; -fx-text-fill: #DC2626;");
-        VBox c2 = createKpiCard("💸 ANNUAL EXPENSES", lblMonthlyYearExpenses, "#FEE2E2", "#DC2626");
+        VBox c2 = createKpiCard("ANNUAL EXPENSES", lblMonthlyYearExpenses, "#FEE2E2", "#DC2626");
 
         lblMonthlyYearProfit = new Label("₹ 0.00"); lblMonthlyYearProfit.setStyle("-fx-font-weight: bold; -fx-font-size: 15px; -fx-text-fill: #2563EB;");
-        VBox c3 = createKpiCard("📈 ANNUAL NET PROFIT", lblMonthlyYearProfit, "#FEF3C7", "#D97706");
+        VBox c3 = createKpiCard("ANNUAL NET PROFIT", lblMonthlyYearProfit, "#FEF3C7", "#D97706");
 
         HBox.setHgrow(c1, Priority.ALWAYS); HBox.setHgrow(c2, Priority.ALWAYS); HBox.setHgrow(c3, Priority.ALWAYS);
         kpiBar.getChildren().addAll(c1, c2, c3);
@@ -440,7 +447,7 @@ public class FinancialReportsView {
         TableColumn<MonthlyReportRow, String> colCol = new TableColumn<>("Collections (₹)");
         colCol.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatCurrency(c.getValue().getCollections())));
 
-        tableMonthly.getColumns().addAll(colMonth, colInv, colSales, colCogs, colGross, colExp, colNet, colCol);
+        tableMonthly.getColumns().addAll(List.of(colMonth, colInv, colSales, colCogs, colGross, colExp, colNet, colCol));
         box.getChildren().addAll(filterBar, kpiBar, tableMonthly);
         loadMonthlyData();
         return box;
@@ -482,15 +489,63 @@ public class FinancialReportsView {
 
     // --- TAB 4: PROFIT & LOSS STATEMENT ---
     private Node buildPlStatementView() {
-        VBox box = new VBox(15);
+        VBox box = new VBox(14);
         box.setPadding(new Insets(15));
         box.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 8px; -fx-border-color: #E2E8F0;");
 
-        Label lblHead = new Label("MALLIKA AGENCY - TRADING AND PROFIT & LOSS STATEMENT");
+        HBox filterBar = new HBox(10);
+        filterBar.setAlignment(Pos.CENTER_LEFT);
+        filterBar.setStyle("-fx-background-color: #F8FAFC; -fx-padding: 10px 12px; -fx-background-radius: 8px; -fx-border-color: #E2E8F0; -fx-border-radius: 8px;");
+
+        dpFrom = new DatePicker(LocalDate.now().withDayOfMonth(1));
+        dpTo = new DatePicker(LocalDate.now());
+
+        Button btnThisMonth = new Button("This Month");
+        btnThisMonth.getStyleClass().add("btn-subtle");
+        btnThisMonth.setOnAction(e -> {
+            dpFrom.setValue(LocalDate.now().withDayOfMonth(1));
+            dpTo.setValue(LocalDate.now());
+            loadFinancialStatements();
+        });
+
+        Button btnLastMonth = new Button("Last Month");
+        btnLastMonth.getStyleClass().add("btn-subtle");
+        btnLastMonth.setOnAction(e -> {
+            LocalDate last = LocalDate.now().minusMonths(1);
+            dpFrom.setValue(last.withDayOfMonth(1));
+            dpTo.setValue(last.withDayOfMonth(last.lengthOfMonth()));
+            loadFinancialStatements();
+        });
+
+        Button btnThisYear = new Button("This Year");
+        btnThisYear.getStyleClass().add("btn-subtle");
+        btnThisYear.setOnAction(e -> {
+            dpFrom.setValue(LocalDate.now().withDayOfYear(1));
+            dpTo.setValue(LocalDate.now());
+            loadFinancialStatements();
+        });
+
+        Button btnAllTime = new Button("All Time");
+        btnAllTime.getStyleClass().add("btn-subtle");
+        btnAllTime.setOnAction(e -> {
+            dpFrom.setValue(LocalDate.of(2020, 1, 1));
+            dpTo.setValue(LocalDate.now());
+            loadFinancialStatements();
+        });
+
+        Button btnLoadPl = new Button("Refresh P&L");
+        btnLoadPl.getStyleClass().add("btn-primary");
+        btnLoadPl.setOnAction(e -> loadFinancialStatements());
+
+        filterBar.getChildren().addAll(
+                new Label("From:"), dpFrom, new Label("To:"), dpTo,
+                btnThisMonth, btnLastMonth, btnThisYear, btnAllTime, btnLoadPl);
+
+        Label lblHead = new Label("TRADING AND PROFIT & LOSS STATEMENT");
         lblHead.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #0F172A;");
 
         GridPane grid = new GridPane();
-        grid.setHgap(20); grid.setVgap(12);
+        grid.setHgap(24); grid.setVgap(12);
 
         grid.add(new Label("Gross Revenue / Sales Income:"), 0, 0);
         lblPlRevenue = new Label("₹ 0.00"); lblPlRevenue.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;"); grid.add(lblPlRevenue, 1, 0);
@@ -517,21 +572,55 @@ public class FinancialReportsView {
         HBox netBox = new HBox(12, lblPlNetProfit, lblPlNetMargin); netBox.setAlignment(Pos.CENTER_LEFT);
         grid.add(netBox, 1, 6);
 
-        box.getChildren().addAll(lblHead, new Separator(), grid);
-        return new ScrollPane(box);
+        Label lblExpBreak = new Label("OPERATING EXPENSES BREAKDOWN");
+        lblExpBreak.setStyle("-fx-font-size: 13px; -fx-font-weight: 800; -fx-text-fill: #334155;");
+
+        tablePlExpenses = new TableView<>();
+        tablePlExpenses.setPrefHeight(200);
+        tablePlExpenses.setPlaceholder(new Label("No operating expenses recorded in the selected period."));
+        tablePlExpenses.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+
+        TableColumn<ExpenseRow, String> colExpCat = new TableColumn<>("Expense Category");
+        colExpCat.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getCategory()));
+        TableColumn<ExpenseRow, String> colExpAmt = new TableColumn<>("Amount (₹)");
+        colExpAmt.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatCurrency(c.getValue().getAmount())));
+        colExpAmt.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 700;");
+        TableColumn<ExpenseRow, String> colExpPct = new TableColumn<>("Share (%)");
+        colExpPct.setCellValueFactory(c -> new SimpleStringProperty(String.format("%.1f%%", c.getValue().getPercentage())));
+        colExpPct.setStyle("-fx-alignment: CENTER-RIGHT;");
+        tablePlExpenses.getColumns().addAll(List.of(colExpCat, colExpAmt, colExpPct));
+
+        box.getChildren().addAll(filterBar, lblHead, new Separator(), grid, new Separator(), lblExpBreak, tablePlExpenses);
+        ScrollPane sp = new ScrollPane(box);
+        sp.setFitToWidth(true);
+        sp.getStyleClass().add("hidden-scroll");
+        return sp;
     }
 
     // --- TAB 5: BALANCE SHEET POSITION ---
     private Node buildBalanceSheetView() {
+        VBox wrapper = new VBox(12);
+        wrapper.setPadding(new Insets(15));
+
+        HBox topRow = new HBox(10);
+        topRow.setAlignment(Pos.CENTER_LEFT);
+        Label lblNote = new Label("Live financial snapshot based on cash/bank inflows, customer receivables, inventory cost valuation, and supplier dues.");
+        lblNote.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B;");
+        Region sp = new Region();
+        HBox.setHgrow(sp, Priority.ALWAYS);
+        Button btnRefreshBs = new Button("Refresh Balance Sheet");
+        btnRefreshBs.getStyleClass().add("btn-primary");
+        btnRefreshBs.setOnAction(e -> loadFinancialStatements());
+        topRow.getChildren().addAll(lblNote, sp, btnRefreshBs);
+
         HBox mainBox = new HBox(20);
-        mainBox.setPadding(new Insets(15));
 
         VBox assetsBox = new VBox(12);
         assetsBox.setPadding(new Insets(15));
         assetsBox.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 8px; -fx-border-color: #CBD5E1;");
         HBox.setHgrow(assetsBox, Priority.ALWAYS);
 
-        Label lblAssetsHead = new Label("🏢 CURRENT & LIQUID ASSETS");
+        Label lblAssetsHead = new Label("CURRENT & LIQUID ASSETS");
         lblAssetsHead.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #16A34A;");
 
         GridPane gridA = new GridPane(); gridA.setHgap(15); gridA.setVgap(10);
@@ -549,7 +638,7 @@ public class FinancialReportsView {
         liabBox.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 8px; -fx-border-color: #CBD5E1;");
         HBox.setHgrow(liabBox, Priority.ALWAYS);
 
-        Label lblLiabHead = new Label("⚖️ LIABILITIES & WORKING CAPITAL");
+        Label lblLiabHead = new Label("LIABILITIES & WORKING CAPITAL");
         lblLiabHead.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #DC2626;");
 
         GridPane gridL = new GridPane(); gridL.setHgap(15); gridL.setVgap(10);
@@ -562,7 +651,64 @@ public class FinancialReportsView {
         liabBox.getChildren().addAll(lblLiabHead, new Separator(), gridL);
 
         mainBox.getChildren().addAll(assetsBox, liabBox);
-        return mainBox;
+        wrapper.getChildren().addAll(topRow, mainBox);
+        return wrapper;
+    }
+
+    private void loadFinancialStatements() {
+        LocalDate from = (dpFrom != null && dpFrom.getValue() != null) ? dpFrom.getValue() : LocalDate.now().withDayOfMonth(1);
+        LocalDate to = (dpTo != null && dpTo.getValue() != null) ? dpTo.getValue() : LocalDate.now();
+        if (from.isAfter(to)) {
+            LocalDate tmp = from;
+            from = to;
+            to = tmp;
+        }
+
+        FinancialSummary fs = reportRepository.getFinancialSummary(from.toString(), to.toString());
+
+        if (lblPlRevenue != null) lblPlRevenue.setText(FormatUtils.formatCurrency(fs.getGrossSales()));
+        if (lblPlCogs != null) lblPlCogs.setText("- " + FormatUtils.formatCurrency(fs.getCogs()));
+        if (lblPlGrossProfit != null) {
+            lblPlGrossProfit.setText(FormatUtils.formatCurrency(fs.getGrossProfit()));
+            lblPlGrossProfit.setStyle(fs.getGrossProfit() >= 0
+                    ? "-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #16A34A;"
+                    : "-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #DC2626;");
+        }
+        if (lblPlGrossMargin != null) lblPlGrossMargin.setText(String.format("(Gross Margin: %.1f%%)", fs.getGrossProfitMargin()));
+        if (lblPlTotalExp != null) lblPlTotalExp.setText("- " + FormatUtils.formatCurrency(fs.getTotalExpenses()));
+        if (lblPlNetProfit != null) {
+            lblPlNetProfit.setText(FormatUtils.formatCurrency(fs.getNetProfit()));
+            lblPlNetProfit.setStyle(fs.getNetProfit() >= 0
+                    ? "-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #16A34A;"
+                    : "-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #DC2626;");
+        }
+        if (lblPlNetMargin != null) {
+            lblPlNetMargin.setText(String.format("(Net Margin: %.1f%%)", fs.getNetProfitMargin()));
+            lblPlNetMargin.setStyle(fs.getNetProfit() >= 0
+                    ? "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #16A34A;"
+                    : "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #DC2626;");
+        }
+        if (tablePlExpenses != null) {
+            tablePlExpenses.getItems().setAll(fs.getExpenseRows());
+        }
+
+        double totalAssets = fs.getCashInHand() + fs.getBankBalance() + fs.getCustomerReceivables() + fs.getStockValuation();
+        double totalLiab = fs.getSupplierPayables();
+        double workingCapital = totalAssets - totalLiab;
+
+        if (lblBsCash != null) lblBsCash.setText(FormatUtils.formatCurrency(fs.getCashInHand()));
+        if (lblBsBank != null) lblBsBank.setText(FormatUtils.formatCurrency(fs.getBankBalance()));
+        if (lblBsRec != null) lblBsRec.setText(FormatUtils.formatCurrency(fs.getCustomerReceivables()));
+        if (lblBsStock != null) lblBsStock.setText(FormatUtils.formatCurrency(fs.getStockValuation()));
+        if (lblBsTotalAssets != null) lblBsTotalAssets.setText(FormatUtils.formatCurrency(totalAssets));
+        if (lblBsPayable != null) lblBsPayable.setText(FormatUtils.formatCurrency(totalLiab));
+        if (lblBsTotalLiabilities != null) lblBsTotalLiabilities.setText(FormatUtils.formatCurrency(totalLiab));
+        if (lblBsWorkingCapital != null) {
+            lblBsWorkingCapital.setText(FormatUtils.formatCurrency(workingCapital));
+            lblBsWorkingCapital.setStyle(workingCapital >= 0
+                    ? "-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #2563EB;"
+                    : "-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #DC2626;");
+        }
     }
 
     private VBox createKpiCard(String title, Label valueLabel, String bgColor, String borderColor) {

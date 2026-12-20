@@ -10,12 +10,25 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
+/**
+ * Product Excel import / export / template.
+ * Columns are matched by header name (case-insensitive), so older files with fewer
+ * columns still import. Unknown columns are ignored.
+ */
 public class ExcelProductImporter {
     private static final Logger logger = LoggerFactory.getLogger(ExcelProductImporter.class);
+
+    /** Column order used for the template and for export. */
+    static final String[] HEADERS = {
+        "Category", "Product Code", "Barcode", "Product Name", "Tamil Name", "Search Tags",
+        "Unit", "Pack Size", "Purchase Rate", "Selling Rate", "Box Selling Rate",
+        "MRP", "GST %", "HSN Code", "Stock"
+    };
 
     public static class ImportResult {
         private int successCount = 0;
@@ -34,7 +47,6 @@ public class ExcelProductImporter {
         try (Workbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet("Products Template");
 
-            // Header Style
             CellStyle headerStyle = workbook.createCellStyle();
             Font font = workbook.createFont();
             font.setBold(true);
@@ -44,25 +56,18 @@ public class ExcelProductImporter {
             headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
 
             Row headerRow = sheet.createRow(0);
-            String[] headers = {
-                "Category", "Product Code", "Barcode", "Product Name", "Unit",
-                "Pack Size", "Purchase Rate", "Selling Rate", "Wholesale Rate",
-                "MRP", "GST %", "HSN Code", "Stock"
-            };
-
-            for (int i = 0; i < headers.length; i++) {
+            for (int i = 0; i < HEADERS.length; i++) {
                 Cell cell = headerRow.createCell(i);
-                cell.setCellValue(headers[i]);
+                cell.setCellValue(HEADERS[i]);
                 cell.setCellStyle(headerStyle);
             }
 
-            // Demo Rows
             Object[][] demoData = {
-                {"Cool drinks", "CD01", "8901000101", "Coca Cola 500ml PET", "BOTTLE", 24, 30.0, 36.0, 34.0, 40.0, 18.0, "2202", 100},
-                {"Chips & Snacks", "CH01", "8902000201", "Lays Potato Chips 50g", "PACKET", 50, 15.0, 20.0, 18.0, 20.0, 12.0, "2106", 200},
-                {"Chips & Snacks", "CH02", "8902000202", "Bingo Mad Angles 45g", "PACKET", 50, 15.0, 20.0, 18.0, 20.0, 12.0, "2106", 150},
-                {"Biscuits", "BS01", "8903000301", "Britannia Bourbon 100g", "PACKET", 30, 25.0, 30.0, 28.0, 30.0, 18.0, "1905", 120},
-                {"Packaged Water", "PW01", "8904000401", "Kinley Mineral Water 1L", "BOTTLE", 12, 12.0, 20.0, 16.0, 20.0, 18.0, "2201", 300}
+                {"Groceries & Staples", "901", "8909000001", "Idly Rice 1kg", "இட்லி அரிசி 1கிலோ", "arisi idly rice", "KG", 25, 42.0, 50.0, 1200.0, 55.0, 0.0, "1006", 100},
+                {"Groceries & Staples", "902", "8909000002", "Groundnut Oil 1L", "கடலை எண்ணெய் 1லி", "ennai kadalai oil", "LTR", 10, 160.0, 185.0, 1800.0, 195.0, 5.0, "1508", 40},
+                {"Dairy & Eggs", "903", "8909000003", "Country Eggs (1 pc)", "நாட்டு முட்டை", "muttai egg", "PCS", 30, 6.0, 8.0, 225.0, 8.0, 0.0, "0407", 300},
+                {"Spices & Masalas", "904", "", "Sambar Powder 100g", "சாம்பார் தூள் 100கி", "sambar thool", "PCS", 20, 30.0, 38.0, 720.0, 40.0, 5.0, "0910", 60},
+                {"Snacks & Biscuits", "905", "", "Murukku 200g", "முறுக்கு 200கி", "murukku snacks", "PCS", 20, 35.0, 45.0, 860.0, 50.0, 12.0, "2106", 50}
             };
 
             int rowIdx = 1;
@@ -71,15 +76,15 @@ public class ExcelProductImporter {
                 for (int col = 0; col < rowData.length; col++) {
                     Cell cell = row.createCell(col);
                     Object val = rowData[col];
-                    if (val instanceof Number) {
-                        cell.setCellValue(((Number) val).doubleValue());
+                    if (val instanceof Number n) {
+                        cell.setCellValue(n.doubleValue());
                     } else {
                         cell.setCellValue(val.toString());
                     }
                 }
             }
 
-            for (int i = 0; i < headers.length; i++) {
+            for (int i = 0; i < HEADERS.length; i++) {
                 sheet.autoSizeColumn(i);
             }
 
@@ -105,55 +110,104 @@ public class ExcelProductImporter {
         }
     }
 
+    /** Maps a normalised header name ("productcode") to its column index. */
+    private static Map<String, Integer> readHeader(Row header) {
+        Map<String, Integer> map = new HashMap<>();
+        if (header == null) return map;
+        for (Cell c : header) {
+            String h = getCellValueAsString(c, "");
+            if (!h.isEmpty()) map.put(norm(h), c.getColumnIndex());
+        }
+        return map;
+    }
+
+    private static String norm(String h) {
+        return h.toLowerCase().replaceAll("\\(.*?\\)", "").replaceAll("[^a-z0-9%]", "");
+    }
+
+    /** Finds the first matching header among aliases; -1 if missing. */
+    private static int col(Map<String, Integer> header, String... aliases) {
+        for (String a : aliases) {
+            Integer idx = header.get(norm(a));
+            if (idx != null) return idx;
+        }
+        return -1;
+    }
+
+    private static Cell cell(Row row, int idx) {
+        return idx < 0 ? null : row.getCell(idx);
+    }
+
     public static ImportResult importProductsFromExcel(File excelFile, ProductRepository productRepository) {
         ImportResult result = new ImportResult();
         try (Workbook workbook = openWorkbook(excelFile)) {
-
             Sheet sheet = workbook.getSheetAt(0);
-            int totalRows = sheet.getLastRowNum();
+            Map<String, Integer> h = readHeader(sheet.getRow(0));
 
-            for (int i = 1; i <= totalRows; i++) {
+            int cCategory = col(h, "Category");
+            int cCode = col(h, "Product Code", "Code", "Item Code");
+            int cBarcode = col(h, "Barcode");
+            int cName = col(h, "Product Name", "Name");
+            int cTamil = col(h, "Tamil Name", "Name Tamil");
+            int cTags = col(h, "Search Tags", "Tags");
+            int cUnit = col(h, "Unit");
+            int cPack = col(h, "Pack Size");
+            int cPurchase = col(h, "Purchase Rate");
+            int cSelling = col(h, "Selling Rate");
+            int cBox = col(h, "Box Selling Rate", "Box Rate", "Box Price");
+            int cWholesale = col(h, "Wholesale Rate");
+            int cMrp = col(h, "MRP");
+            int cGst = col(h, "GST %", "GST");
+            int cHsn = col(h, "HSN Code", "HSN");
+            int cStock = col(h, "Stock", "Current Stock", "Opening Stock");
+
+            if (cName < 0) {
+                result.addError("Header row must contain a 'Product Name' column.");
+                return result;
+            }
+
+            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
                 Row row = sheet.getRow(i);
                 if (row == null) continue;
 
                 try {
-                    String category = getCellValueAsString(row.getCell(0), "Cool drinks");
-                    String code = getCellValueAsString(row.getCell(1), "PRD-" + (System.currentTimeMillis() % 10000));
-                    String barcode = getCellValueAsString(row.getCell(2), "");
-                    String name = getCellValueAsString(row.getCell(3), "");
+                    String name = getCellValueAsString(cell(row, cName), "");
+                    if (name.isBlank()) continue; // skip empty row
 
-                    if (name.trim().isEmpty()) {
-                        continue; // Skip empty row
-                    }
+                    String code = getCellValueAsString(cell(row, cCode), "");
+                    if (code.isBlank()) code = productRepository.generateNextProductCode();
 
-                    String unit = getCellValueAsString(row.getCell(4), "BOTTLE");
-                    int packSize = (int) getCellValueAsDouble(row.getCell(5), 1.0);
-                    double purchaseRate = getCellValueAsDouble(row.getCell(6), 0.0);
-                    double sellingRate = getCellValueAsDouble(row.getCell(7), 0.0);
-                    double wholesaleRate = getCellValueAsDouble(row.getCell(8), sellingRate);
-                    double mrp = getCellValueAsDouble(row.getCell(9), sellingRate);
-                    double gstPercent = getCellValueAsDouble(row.getCell(10), 18.0);
-                    String hsn = getCellValueAsString(row.getCell(11), "2202");
-                    int stock = (int) getCellValueAsDouble(row.getCell(12), 0.0);
+                    int packSize = Math.max(1, (int) getCellValueAsDouble(cell(row, cPack), 1.0));
+                    double sellingRate = getCellValueAsDouble(cell(row, cSelling), 0.0);
+                    double boxRate = getCellValueAsDouble(cell(row, cBox), 0.0);
+                    if (boxRate <= 0 && packSize > 1) boxRate = Math.round(sellingRate * packSize * 100.0) / 100.0;
+                    int stock = (int) getCellValueAsDouble(cell(row, cStock), 0.0);
 
                     Product p = new Product();
                     p.setCode(code);
-                    p.setBarcode(barcode);
+                    p.setBarcode(getCellValueAsString(cell(row, cBarcode), ""));
                     p.setName(name);
-                    p.setCategoryName(category);
-                    p.setUnitName(unit);
+                    p.setNameTamil(getCellValueAsString(cell(row, cTamil), ""));
+                    p.setTags(ProductRepository.normalizeTags(getCellValueAsString(cell(row, cTags), "")));
+                    p.setCategoryName(getCellValueAsString(cell(row, cCategory), "General"));
+                    p.setUnitName(getCellValueAsString(cell(row, cUnit), "PCS"));
                     p.setPackSize(packSize);
-                    p.setPurchaseRate(purchaseRate);
+                    p.setPurchaseRate(getCellValueAsDouble(cell(row, cPurchase), 0.0));
                     p.setSellingRate(sellingRate);
-                    p.setWholesaleRate(wholesaleRate);
-                    p.setMrp(mrp);
-                    p.setGstPercent(gstPercent);
-                    p.setHsnCode(hsn);
-                    p.setOpeningStock(0);
-                    p.setCurrentStock(0);
+                    p.setRetailRate(sellingRate);
+                    p.setBoxSellingPrice(boxRate);
+                    p.setWholesaleRate(getCellValueAsDouble(cell(row, cWholesale), sellingRate));
+                    p.setMrp(getCellValueAsDouble(cell(row, cMrp), sellingRate));
+                    p.setGstPercent(getCellValueAsDouble(cell(row, cGst), 0.0));
+                    p.setHsnCode(getCellValueAsString(cell(row, cHsn), ""));
+                    p.setOpeningStock(stock);   // save() sets current stock = opening stock
+                    p.setCurrentStock(stock);
 
-                    boolean ok = productRepository.save(p);
-                    if (ok) {
+                    if (productRepository.findByBarcode(code).isPresent()) {
+                        result.addError("Row " + (i + 1) + ": code " + code + " already exists - skipped '" + name + "'");
+                        continue;
+                    }
+                    if (productRepository.save(p)) {
                         result.addSuccess();
                     } else {
                         result.addError("Row " + (i + 1) + ": Could not save product '" + name + "'");
@@ -170,32 +224,20 @@ public class ExcelProductImporter {
     }
 
     public static boolean exportProductsToExcel(File destinationFile, ProductRepository productRepository) {
-        List<String> headers = List.of(
-            "Category", "Product Code", "Barcode", "Product Name", "Unit",
-            "Pack Size", "Purchase Rate (₹)", "Selling Rate (₹)", "Wholesale Rate (₹)",
-            "MRP (₹)", "GST %", "HSN Code", "Current Stock"
-        );
+        List<String> headers = List.of(HEADERS);
         List<List<Object>> rows = new ArrayList<>();
         for (Product p : productRepository.findAll()) {
             rows.add(List.of(
-                p.getCategoryName() != null ? p.getCategoryName() : "",
-                p.getCode() != null ? p.getCode() : "",
-                p.getBarcode() != null ? p.getBarcode() : "",
-                p.getName() != null ? p.getName() : "",
-                p.getUnitName() != null ? p.getUnitName() : "",
-                p.getPackSize(),
-                p.getPurchaseRate(),
-                p.getSellingRate(),
-                p.getWholesaleRate(),
-                p.getMrp(),
-                p.getGstPercent(),
-                p.getHsnCode() != null ? p.getHsnCode() : "",
-                p.getCurrentStock()
+                nz(p.getCategoryName()), nz(p.getCode()), nz(p.getBarcode()), nz(p.getName()),
+                nz(p.getNameTamil()), nz(p.getTags()), nz(p.getUnitName()),
+                p.getPackSize(), p.getPurchaseRate(), p.getSellingRate(), p.getBoxSellingPrice(),
+                p.getMrp(), p.getGstPercent(), nz(p.getHsnCode()), p.getCurrentStock()
             ));
         }
         return ExcelExporter.exportToExcel("Products Master", headers, rows, destinationFile);
     }
 
+    private static String nz(String s) { return s == null ? "" : s; }
 
     private static String getCellValueAsString(Cell cell, String defaultVal) {
         if (cell == null) return defaultVal;
@@ -212,6 +254,12 @@ public class ExcelProductImporter {
                 return (d == l) ? String.valueOf(l) : String.valueOf(d);
             case BOOLEAN:
                 return String.valueOf(cell.getBooleanCellValue());
+            case FORMULA:
+                try {
+                    return String.valueOf(cell.getNumericCellValue());
+                } catch (Exception e) {
+                    return cell.getStringCellValue();
+                }
             default:
                 return defaultVal;
         }
@@ -221,7 +269,12 @@ public class ExcelProductImporter {
         if (cell == null) return defaultVal;
         switch (cell.getCellType()) {
             case NUMERIC:
-                return cell.getNumericCellValue();
+            case FORMULA:
+                try {
+                    return cell.getNumericCellValue();
+                } catch (Exception e) {
+                    return defaultVal;
+                }
             case STRING:
                 try {
                     return Double.parseDouble(cell.getStringCellValue().trim());

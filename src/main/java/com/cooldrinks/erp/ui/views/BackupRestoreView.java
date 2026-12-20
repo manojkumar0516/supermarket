@@ -51,30 +51,30 @@ public class BackupRestoreView {
         masterGrid.getColumnConstraints().addAll(col1, col2, col3);
 
         // Card 1: Products Excel
-        VBox cardProducts = createCard("📦 Products Master Data",
+        VBox cardProducts = createCard("Products Master Data",
             "Export products catalog to Excel, edit items/prices/stocks offline, and import back.",
             "#2563EB",
-            "📤 Export Products Excel", e -> exportProducts(root),
-            "📥 Import Products Excel", e -> importProducts(root),
-            "📑 Sample Products Template", e -> sampleProducts(root)
+            "Export Products Excel", e -> exportProducts(root),
+            "Import Products Excel", e -> importProducts(root),
+            "Sample Products Template", e -> sampleProducts(root)
         );
 
         // Card 2: Customers Excel
-        VBox cardCustomers = createCard("👥 Customers Master Data",
+        VBox cardCustomers = createCard("Customers Master Data",
             "Export customers catalog to Excel, modify balances/credit limits, and import back.",
             "#059669",
-            "📤 Export Customers Excel", e -> exportCustomers(root),
-            "📥 Import Customers Excel", e -> importCustomers(root),
-            "📑 Sample Customers Template", e -> sampleCustomers(root)
+            "Export Customers Excel", e -> exportCustomers(root),
+            "Import Customers Excel", e -> importCustomers(root),
+            "Sample Customers Template", e -> sampleCustomers(root)
         );
 
         // Card 3: Suppliers Excel
-        VBox cardSuppliers = createCard("🏢 Suppliers Master Data",
+        VBox cardSuppliers = createCard("Suppliers Master Data",
             "Export supplier list to Excel, update GSTIN/mobiles, and import new suppliers.",
             "#D97706",
-            "📤 Export Suppliers Excel", e -> exportSuppliers(root),
-            "📥 Import Suppliers Excel", e -> importSuppliers(root),
-            "📑 Sample Suppliers Template", e -> sampleSuppliers(root)
+            "Export Suppliers Excel", e -> exportSuppliers(root),
+            "Import Suppliers Excel", e -> importSuppliers(root),
+            "Sample Suppliers Template", e -> sampleSuppliers(root)
         );
 
         masterGrid.add(cardProducts, 0, 0);
@@ -85,7 +85,8 @@ public class BackupRestoreView {
         VBox cardBackupRestore = new VBox(15);
         cardBackupRestore.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 20px; -fx-background-radius: 12px; -fx-border-color: #E2E8F0; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.03), 5, 0, 0, 2);");
 
-        Label lblSysHead = new Label("💾 System Database Backup & Restore (.db)");
+        Label lblSysHead = new Label("System Database Backup & Restore (.db)");
+        lblSysHead.setGraphic(com.cooldrinks.erp.ui.IconFactory.createCardIcon("database", "#2563EB"));
         lblSysHead.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
 
         Label lblSysDesc = new Label("Perform complete binary backup of the SQLite database containing all bills, ledgers, routes, settings, and transactions. Restore anytime from a backup file.");
@@ -96,7 +97,8 @@ public class BackupRestoreView {
         lblPath.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #475569;");
 
         HBox sysButtons = new HBox(15);
-        Button btnDoBackup = new Button("💾 BACKUP DATABASE NOW (.db)");
+        Button btnDoBackup = new Button("BACKUP DATABASE NOW (.db)");
+        btnDoBackup.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("database", "#FFFFFF"));
         btnDoBackup.getStyleClass().add("btn-primary");
         btnDoBackup.setStyle("-fx-padding: 10px 18px; -fx-font-weight: bold;");
         btnDoBackup.setOnAction(e -> {
@@ -108,7 +110,8 @@ public class BackupRestoreView {
             }
         });
 
-        Button btnDoRestore = new Button("🔄 RESTORE DATABASE FROM FILE (.db)");
+        Button btnDoRestore = new Button("RESTORE DATABASE FROM FILE (.db)");
+        btnDoRestore.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("refresh", "#FFFFFF"));
         btnDoRestore.getStyleClass().add("btn-danger");
         btnDoRestore.setStyle("-fx-padding: 10px 18px; -fx-font-weight: bold;");
         btnDoRestore.setOnAction(e -> {
@@ -128,7 +131,8 @@ public class BackupRestoreView {
             }
         });
 
-        Button btnResetData = new Button("🧹 CLEAR ALL DUMMY DATA (FRESH START)");
+        Button btnResetData = new Button("CLEAR ALL DUMMY DATA (FRESH START)");
+        btnResetData.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("delete", "#FFFFFF"));
         btnResetData.setStyle("-fx-background-color: #DC2626; -fx-text-fill: white; -fx-padding: 10px 18px; -fx-font-weight: bold; -fx-cursor: hand;");
         btnResetData.setOnAction(e -> {
             boolean confirm = AlertUtils.showConfirmation("Clear All Dummy Data",
@@ -145,7 +149,68 @@ public class BackupRestoreView {
         sysButtons.getChildren().addAll(btnDoBackup, btnDoRestore, btnResetData);
         cardBackupRestore.getChildren().addAll(lblSysHead, lblSysDesc, lblPath, sysButtons);
 
-        contentBox.getChildren().addAll(masterGrid, cardBackupRestore);
+        // Card 5: Portable Computer-to-Computer Transfer (.zip with DB + Photos + Logo)
+        VBox cardPortable = new VBox(12);
+        cardPortable.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 20px; -fx-background-radius: 12px; -fx-border-color: #BFDBFE; -fx-border-width: 1.5px; -fx-border-radius: 12px;");
+
+        Label lblPortHead = new Label("Portable Data Transfer (Move to Another Computer)");
+        lblPortHead.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: #1D4ED8;");
+
+        Label lblPortDesc = new Label("Export everything (database, bills, stock, customers, suppliers, product photos & shop logo) into one .zip file, then import that .zip on your other Windows or Mac computer.");
+        lblPortDesc.setWrapText(true);
+        lblPortDesc.setStyle("-fx-text-fill: #475569; -fx-font-size: 13px;");
+
+        Button btnExportZip = new Button("Export Portable Data (.zip)");
+        btnExportZip.getStyleClass().add("btn-primary");
+        btnExportZip.setStyle("-fx-padding: 10px 18px; -fx-font-weight: bold;");
+        btnExportZip.setOnAction(e -> {
+            FileChooser chooser = new FileChooser();
+            chooser.setTitle("Save Portable Data Bundle (.zip)");
+            chooser.setInitialFileName("Annachi_POS_Data_" + java.time.LocalDate.now() + ".zip");
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Portable Backup (*.zip)", "*.zip"));
+            File dest = chooser.showSaveDialog(root.getScene().getWindow());
+            if (dest != null) {
+                if (!dest.getName().toLowerCase().endsWith(".zip")) {
+                    dest = new File(dest.getParentFile(), dest.getName() + ".zip");
+                }
+                try {
+                    BackupService.exportPortableBundle(dest);
+                    AlertUtils.showSuccess("Portable Export Complete",
+                            "All store data & photos exported to:\n\n" + dest.getAbsolutePath()
+                                    + "\n\nCopy this .zip file to your other computer and click 'Import Portable Data (.zip)'.");
+                } catch (Exception ex) {
+                    AlertUtils.showError("Export Error", "Failed to export portable data: " + ex.getMessage());
+                }
+            }
+        });
+
+        Button btnImportZip = new Button("Import Portable Data (.zip)");
+        btnImportZip.getStyleClass().add("btn-success");
+        btnImportZip.setStyle("-fx-padding: 10px 18px; -fx-font-weight: bold;");
+        btnImportZip.setOnAction(e -> {
+            FileChooser chooser = new FileChooser();
+            chooser.setTitle("Select Portable Data Bundle (.zip)");
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Portable Backup (*.zip)", "*.zip"));
+            File src = chooser.showOpenDialog(root.getScene().getWindow());
+            if (src != null) {
+                boolean confirm = AlertUtils.showConfirmation("Import Portable Data",
+                        "Import all data, product photos, and settings from:\n\n" + src.getName()
+                                + "\n\nExisting data on this computer will be replaced (a safety backup is saved first). Continue?");
+                if (confirm) {
+                    if (BackupService.importPortableBundle(src)) {
+                        AlertUtils.showSuccess("Import Successful",
+                                "All data and photos imported successfully!\nPlease restart the app to reload all screens with the imported data.");
+                    } else {
+                        AlertUtils.showError("Import Failed", "Could not import from the selected .zip file. Make sure it was exported from this app.");
+                    }
+                }
+            }
+        });
+
+        HBox portButtons = new HBox(12, btnExportZip, btnImportZip);
+        cardPortable.getChildren().addAll(lblPortHead, lblPortDesc, portButtons);
+
+        contentBox.getChildren().addAll(cardPortable, masterGrid, cardBackupRestore);
         scrollPane.setContent(contentBox);
 
         root.getChildren().addAll(lblTitle, scrollPane);
@@ -171,17 +236,17 @@ public class BackupRestoreView {
 
         Button b1 = new Button(btn1Text);
         b1.setMaxWidth(Double.MAX_VALUE);
-        b1.setStyle("-fx-background-color: " + colorHex + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 8px;");
+        b1.getStyleClass().add("btn-primary");
         b1.setOnAction(btn1Action);
 
         Button b2 = new Button(btn2Text);
         b2.setMaxWidth(Double.MAX_VALUE);
-        b2.setStyle("-fx-background-color: #059669; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 8px;");
+        b2.getStyleClass().add("btn-success");
         b2.setOnAction(btn2Action);
 
         Button b3 = new Button(btn3Text);
         b3.setMaxWidth(Double.MAX_VALUE);
-        b3.setStyle("-fx-background-color: #64748B; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 8px;");
+        b3.getStyleClass().add("btn-subtle");
         b3.setOnAction(btn3Action);
 
         card.getChildren().addAll(lblHead, lblDesc, b1, b2, b3);

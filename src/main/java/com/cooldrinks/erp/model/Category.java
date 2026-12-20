@@ -21,6 +21,11 @@ public class Category {
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
 
+    /** Loyalty points for every Rs.100 spent on this category; null = general rate from Settings. */
+    private Double pointsPer100;
+    public Double getPointsPer100() { return pointsPer100; }
+    public void setPointsPer100(Double pointsPer100) { this.pointsPer100 = pointsPer100; }
+
     @Override
     public String toString() { return name; }
 }

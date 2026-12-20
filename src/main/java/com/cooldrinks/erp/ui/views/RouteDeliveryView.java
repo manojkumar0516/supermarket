@@ -41,7 +41,7 @@ public class RouteDeliveryView {
         TableColumn<DeliveryChallan, String> cStat = new TableColumn<>("Status");
         cStat.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getStatus()));
 
-        tableChallan.getColumns().addAll(cNo, cDate, cCust, cSalesman, cVeh, cStat);
+        tableChallan.getColumns().addAll(java.util.List.of(cNo, cDate, cCust, cSalesman, cVeh, cStat));
         tableChallan.getItems().setAll(routeRepository.findAllDeliveryChallans());
         tabChallan.setContent(tableChallan);
 
@@ -60,7 +60,7 @@ public class RouteDeliveryView {
         TableColumn<Route, String> rVeh = new TableColumn<>("Assigned Vehicle");
         rVeh.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getVehicleNo()));
 
-        tableRoutes.getColumns().addAll(rName, rArea, rSalesman, rVeh);
+        tableRoutes.getColumns().addAll(java.util.List.of(rName, rArea, rSalesman, rVeh));
         tableRoutes.getItems().setAll(routeRepository.findAllRoutes());
         tabRoutes.setContent(tableRoutes);
 
@@ -78,7 +78,7 @@ public class RouteDeliveryView {
         TableColumn<Salesman, String> smComm = new TableColumn<>("Commission %");
         smComm.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getCommissionPercent() + "%"));
 
-        tableSalesmen.getColumns().addAll(smName, smMobile, smRoute, smComm);
+        tableSalesmen.getColumns().addAll(java.util.List.of(smName, smMobile, smRoute, smComm));
         tableSalesmen.getItems().setAll(routeRepository.findAllSalesmen());
         tabSalesmen.setContent(tableSalesmen);
 
@@ -95,7 +95,7 @@ public class RouteDeliveryView {
         TableColumn<Vehicle, String> vCap = new TableColumn<>("Capacity");
         vCap.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getCapacity()));
 
-        tableVehicles.getColumns().addAll(vNo, vType, vDriver, vCap);
+        tableVehicles.getColumns().addAll(java.util.List.of(vNo, vType, vDriver, vCap));
         tableVehicles.getItems().setAll(routeRepository.findAllVehicles());
         tabVehicles.setContent(tableVehicles);
 

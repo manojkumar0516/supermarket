@@ -127,4 +127,29 @@ public class Sale {
 
     public List<SaleItem> getItems() { return items; }
     public void setItems(List<SaleItem> items) { this.items = items; }
+
+    // ---- Loyalty points ----
+    private int pointsRedeemed;
+    private double pointsValue;
+    private int pointsEarned;
+    private int pointsBalance;
+    public int getPointsRedeemed() { return pointsRedeemed; }
+    public void setPointsRedeemed(int pointsRedeemed) { this.pointsRedeemed = pointsRedeemed; }
+    public double getPointsValue() { return pointsValue; }
+    public void setPointsValue(double pointsValue) { this.pointsValue = pointsValue; }
+    public int getPointsEarned() { return pointsEarned; }
+    public void setPointsEarned(int pointsEarned) { this.pointsEarned = pointsEarned; }
+    public int getPointsBalance() { return pointsBalance; }
+    public void setPointsBalance(int pointsBalance) { this.pointsBalance = pointsBalance; }
+
+    /** RETAIL (normal) or WHOLESALE (B2B price) bill. */
+    private String priceType = "RETAIL";
+    public String getPriceType() { return priceType == null ? "RETAIL" : priceType; }
+    public void setPriceType(String priceType) { this.priceType = priceType; }
+    public boolean isWholesale() { return "WHOLESALE".equalsIgnoreCase(priceType); }
+
+    /** Money the customer handed over (can be more than the bill; the rest was given back as change). */
+    private double cashReceived;
+    public double getCashReceived() { return cashReceived; }
+    public void setCashReceived(double cashReceived) { this.cashReceived = cashReceived; }
 }

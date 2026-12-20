@@ -1,17 +1,27 @@
 package com.cooldrinks.erp.ui.views;
 
+import com.cooldrinks.erp.config.AppConfig;
 import com.cooldrinks.erp.model.CompanySettings;
 import com.cooldrinks.erp.model.User;
 import com.cooldrinks.erp.repository.SettingsRepository;
 import com.cooldrinks.erp.repository.UserRepository;
 import com.cooldrinks.erp.service.BackupService;
+import com.cooldrinks.erp.service.ReceiptPrinter;
 import com.cooldrinks.erp.utils.AlertUtils;
+import com.cooldrinks.erp.utils.FormatUtils;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
+import javafx.stage.FileChooser;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 
 public class SettingsView {
     private final SettingsRepository settingsRepository = new SettingsRepository();
@@ -41,7 +51,7 @@ public class SettingsView {
         tabPrinter.setContent(createPrinterSettingsTab());
 
         // 4. Tax Settings
-        Tab tabTax = new Tab("Tax Settings");
+        Tab tabTax = new Tab("GST Info");
         tabTax.setClosable(false);
         tabTax.setContent(createTaxSettingsTab());
 
@@ -55,7 +65,11 @@ public class SettingsView {
         tabBackup.setClosable(false);
         tabBackup.setContent(createBackupRestoreTab());
 
-        tabPane.getTabs().addAll(tabShop, tabBilling, tabPrinter, tabTax, tabUsers, tabBackup);
+        Tab tabLoyalty = new Tab("Loyalty Points");
+        tabLoyalty.setClosable(false);
+        tabLoyalty.setContent(createLoyaltySettingsTab());
+
+        tabPane.getTabs().addAll(tabShop, tabBilling, tabLoyalty, tabPrinter, tabTax, tabUsers, tabBackup);
         root.getChildren().add(tabPane);
         return root;
     }
@@ -68,35 +82,112 @@ public class SettingsView {
         grid.setVgap(12);
         grid.setPadding(new Insets(20));
 
-        TextField txtName = new TextField(company.getCompanyName() != null ? company.getCompanyName() : "SUPERMARKET POS");
-        TextField txtPhone = new TextField(company.getPhone() != null ? company.getPhone() : "");
+        TextField txtName = new TextField(company.getCompanyName() != null ? company.getCompanyName() : "ANNACHI SUPERMARKET");
+        TextField txtPhone = new TextField(company.getPhone() != null && !company.getPhone().isBlank() ? company.getPhone() : "+91 9585150200");
         TextField txtEmail = new TextField(company.getEmail() != null ? company.getEmail() : "");
         TextField txtAddress = new TextField(company.getAddress() != null ? company.getAddress() : "");
         TextField txtCity = new TextField(company.getCity() != null ? company.getCity() : "");
         TextField txtGstin = new TextField(company.getGstin() != null ? company.getGstin() : "");
+        TextField txtUpiId = new TextField(company.getUpiId() != null && !company.getUpiId().isBlank()
+                ? company.getUpiId() : com.cooldrinks.erp.service.ReceiptPrinter.DEFAULT_UPI_ID);
 
         grid.add(new Label("Store / Shop Name:"), 0, 0); grid.add(txtName, 1, 0);
-        grid.add(new Label("Phone / Mobile:"), 0, 1);    grid.add(txtPhone, 1, 1);
+        grid.add(new Label("WhatsApp / Phone:"), 0, 1);  grid.add(txtPhone, 1, 1);
         grid.add(new Label("Email:"), 0, 2);             grid.add(txtEmail, 1, 2);
         grid.add(new Label("Address:"), 0, 3);           grid.add(txtAddress, 1, 3);
         grid.add(new Label("City:"), 0, 4);              grid.add(txtCity, 1, 4);
-        grid.add(new Label("GSTIN / Tax ID:"), 0, 5);     grid.add(txtGstin, 1, 5);
+        grid.add(new Label("GSTIN / Tax ID:"), 0, 5);    grid.add(txtGstin, 1, 5);
+        grid.add(new Label("UPI ID (QR Pay):"), 0, 6);   grid.add(txtUpiId, 1, 6);
+
+        // Shop Logo Card for Receipts
+        VBox logoCard = new VBox(10);
+        logoCard.setAlignment(Pos.TOP_CENTER);
+        logoCard.setPrefWidth(190);
+        logoCard.setStyle("-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 14;");
+
+        Label lblLogoTitle = new Label("RECEIPT LOGO");
+        lblLogoTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: 800; -fx-text-fill: #475569;");
+
+        ImageView imgLogo = new ImageView();
+        imgLogo.setFitWidth(120);
+        imgLogo.setFitHeight(120);
+        imgLogo.setPreserveRatio(true);
+
+        Label lblNoLogo = new Label("No Logo Set\n(Shown on Bills)");
+        lblNoLogo.setStyle("-fx-font-size: 11px; -fx-text-fill: #94A3B8; -fx-text-alignment: center;");
+
+        StackPane logoPreviewBox = new StackPane(lblNoLogo, imgLogo);
+        logoPreviewBox.setPrefSize(130, 130);
+        logoPreviewBox.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-radius: 8px; -fx-background-radius: 8px;");
+
+        final String[] currentLogoPath = new String[]{company.getLogoPath()};
+        Runnable refreshLogo = () -> {
+            javafx.scene.image.Image fallbackOrCustom = AppConfig.loadLogoImage(currentLogoPath[0]);
+            if (fallbackOrCustom != null) {
+                imgLogo.setImage(fallbackOrCustom);
+                lblNoLogo.setVisible(false);
+                return;
+            }
+            imgLogo.setImage(null);
+            lblNoLogo.setVisible(true);
+        };
+        refreshLogo.run();
+
+        Button btnUploadLogo = new Button("Upload Logo");
+        btnUploadLogo.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("upload", "#334155"));
+        btnUploadLogo.getStyleClass().add("btn-subtle");
+        btnUploadLogo.setMaxWidth(Double.MAX_VALUE);
+        btnUploadLogo.setOnAction(e -> {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Select Shop Logo Image");
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Images (*.png, *.jpg, *.jpeg)", "*.png", "*.jpg", "*.jpeg"));
+            File sel = fc.showOpenDialog(logoCard.getScene().getWindow());
+            if (sel != null) {
+                try {
+                    String ext = "";
+                    int dot = sel.getName().lastIndexOf('.');
+                    if (dot > 0) ext = sel.getName().substring(dot);
+                    File dest = new File(AppConfig.getImagesDirectory(), "shop_logo_" + System.currentTimeMillis() + ext);
+                    Files.copy(sel.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    currentLogoPath[0] = dest.getAbsolutePath();
+                    refreshLogo.run();
+                } catch (Exception ex) {
+                    AlertUtils.showError("Logo Error", "Failed to save logo: " + ex.getMessage());
+                }
+            }
+        });
+
+        Button btnRemoveLogo = new Button("Remove Logo");
+        btnRemoveLogo.setStyle("-fx-background-color: transparent; -fx-text-fill: #EF4444; -fx-font-size: 11px; -fx-cursor: hand;");
+        btnRemoveLogo.setOnAction(e -> {
+            currentLogoPath[0] = null;
+            refreshLogo.run();
+        });
+
+        logoCard.getChildren().addAll(lblLogoTitle, logoPreviewBox, btnUploadLogo, btnRemoveLogo);
+
+        HBox contentRow = new HBox(24, grid, logoCard);
+        contentRow.setAlignment(Pos.TOP_LEFT);
 
         Button btnSave = new Button("Save Shop Details");
         btnSave.getStyleClass().add("btn-primary");
         btnSave.setOnAction(e -> {
-            company.setCompanyName(txtName.getText().trim());
-            company.setPhone(txtPhone.getText().trim());
-            company.setEmail(txtEmail.getText().trim());
-            company.setAddress(txtAddress.getText().trim());
-            company.setCity(txtCity.getText().trim());
-            company.setGstin(txtGstin.getText().trim());
-            if (settingsRepository.saveOrUpdate(company)) {
-                AlertUtils.showSuccess("Saved", "Shop details updated successfully!");
+            // Reload so settings saved from other tabs are not overwritten with old values
+            CompanySettings fresh = settingsRepository.getCompanySettings();
+            fresh.setCompanyName(txtName.getText().trim());
+            fresh.setPhone(txtPhone.getText().trim());
+            fresh.setEmail(txtEmail.getText().trim());
+            fresh.setAddress(txtAddress.getText().trim());
+            fresh.setCity(txtCity.getText().trim());
+            fresh.setGstin(txtGstin.getText().trim());
+            fresh.setUpiId(txtUpiId.getText().trim());
+            fresh.setLogoPath(currentLogoPath[0]);
+            if (settingsRepository.saveOrUpdate(fresh)) {
+                AlertUtils.showSuccess("Saved", "Shop details & logo updated successfully!");
             }
         });
 
-        VBox box = new VBox(16, grid, btnSave);
+        VBox box = new VBox(16, contentRow, btnSave);
         box.setPadding(new Insets(10));
         return box;
     }
@@ -111,22 +202,21 @@ public class SettingsView {
 
         TextField txtPrefix = new TextField(company.getInvoicePrefix() != null ? company.getInvoicePrefix() : "INV-");
         Spinner<Integer> spinStart = new Spinner<>(1, 999999, company.getStartingInvoiceNo());
-        CheckBox chkAutoPrint = new CheckBox("Automatically print invoice on bill payment");
-        chkAutoPrint.setSelected(true);
-        CheckBox chkBarcodeReturn = new CheckBox("Automatically return focus to barcode scanner after adding item");
-        chkBarcodeReturn.setSelected(true);
 
         grid.add(new Label("Invoice Number Prefix:"), 0, 0); grid.add(txtPrefix, 1, 0);
         grid.add(new Label("Starting Invoice Number:"), 0, 1); grid.add(spinStart, 1, 1);
-        grid.add(chkAutoPrint, 0, 2, 2, 1);
-        grid.add(chkBarcodeReturn, 0, 3, 2, 1);
+        CheckBox chkMobileRequired = new CheckBox("Customer mobile number required for every bill (all customers earn loyalty points)");
+        chkMobileRequired.setSelected(company.isMobileRequired());
+        grid.add(chkMobileRequired, 0, 2, 2, 1);
 
         Button btnSave = new Button("Save Billing Settings");
         btnSave.getStyleClass().add("btn-primary");
         btnSave.setOnAction(e -> {
-            company.setInvoicePrefix(txtPrefix.getText().trim());
-            company.setStartingInvoiceNo(spinStart.getValue());
-            if (settingsRepository.saveOrUpdate(company)) {
+            CompanySettings fresh = settingsRepository.getCompanySettings();
+            fresh.setInvoicePrefix(txtPrefix.getText().trim());
+            fresh.setStartingInvoiceNo(spinStart.getValue());
+            fresh.setMobileRequired(chkMobileRequired.isSelected());
+            if (settingsRepository.saveOrUpdate(fresh)) {
                 AlertUtils.showSuccess("Saved", "Billing settings saved successfully!");
             }
         });
@@ -136,7 +226,121 @@ public class SettingsView {
         return box;
     }
 
+    private Node createLoyaltySettingsTab() {
+        CompanySettings company = settingsRepository.getCompanySettings();
+
+        GridPane grid = new GridPane();
+        grid.setHgap(16);
+        grid.setVgap(12);
+        grid.setPadding(new Insets(20));
+
+        CheckBox chkEnabled = new CheckBox("Give loyalty points to customers (needs customer mobile number on the bill)");
+        chkEnabled.setSelected(company.isLoyaltyEnabled());
+        TextField txtSpend = new TextField(FormatUtils.formatTwoDecimals(company.getLoyaltySpendPerPoint()));
+        TextField txtValue = new TextField(FormatUtils.formatTwoDecimals(company.getLoyaltyPointValue()));
+        TextField txtMin = new TextField(String.valueOf(company.getLoyaltyMinRedeem()));
+
+        Label lblExample = new Label();
+        lblExample.getStyleClass().add("points-hint");
+        Runnable example = () -> {
+            try {
+                double spend = Double.parseDouble(txtSpend.getText().trim());
+                double value = Double.parseDouble(txtValue.getText().trim());
+                int min = Integer.parseInt(txtMin.getText().trim());
+                lblExample.setText("Example: When a bill reaches " + FormatUtils.formatCurrency(spend)
+                        + "+, each category in the bill awards its configured points. "
+                        + min + " points = " + FormatUtils.formatCurrency(min * value) + " off a later bill.");
+            } catch (Exception ex) {
+                lblExample.setText("Enter numbers only.");
+            }
+        };
+        txtSpend.textProperty().addListener((o, a, b) -> example.run());
+        txtValue.textProperty().addListener((o, a, b) -> example.run());
+        txtMin.textProperty().addListener((o, a, b) -> example.run());
+        example.run();
+
+        grid.add(chkEnabled, 0, 0, 2, 1);
+        grid.add(new Label("Rupees spent for 1 point (categories without their own rate):"), 0, 1); grid.add(txtSpend, 1, 1);
+        grid.add(new Label("Value of 1 point when used (Rs.):"), 0, 2); grid.add(txtValue, 1, 2);
+        grid.add(new Label("Minimum points before customer can use them:"), 0, 3); grid.add(txtMin, 1, 3);
+        grid.add(lblExample, 0, 4, 2, 1);
+
+        // ---- Points by category (owner decides) ----
+        Label lblCatTitle = new Label("Points by category  (points for every Rs.100 spent)");
+        lblCatTitle.getStyleClass().add("section-title");
+        Label lblCatHint = new Label("Example: Groceries = 1, Plastics = 2. Rs.300 of groceries + Rs.200 of plastics earns 3 + 4 = 7 points. Leave empty to use the general rate above. Wholesale-price items earn no points.");
+        lblCatHint.getStyleClass().add("points-hint");
+        lblCatHint.setWrapText(true);
+        GridPane catGrid = new GridPane();
+        catGrid.setHgap(16);
+        catGrid.setVgap(8);
+        java.util.Map<com.cooldrinks.erp.model.Category, TextField> rateFields = new java.util.LinkedHashMap<>();
+        com.cooldrinks.erp.repository.CategoryRepository catRepo = new com.cooldrinks.erp.repository.CategoryRepository();
+        int r = 0;
+        for (com.cooldrinks.erp.model.Category c : catRepo.findAll()) {
+            TextField tf = new TextField(c.getPointsPer100() == null ? "" : trimNumber(c.getPointsPer100()));
+            tf.setPromptText("general");
+            tf.setPrefWidth(90);
+            tf.setId("rate-" + c.getId());
+            rateFields.put(c, tf);
+            catGrid.add(new Label(c.getName()), r % 2 == 0 ? 0 : 2, r / 2);
+            catGrid.add(tf, r % 2 == 0 ? 1 : 3, r / 2);
+            r++;
+        }
+        VBox catBox = new VBox(8, lblCatTitle, lblCatHint, catGrid);
+        catBox.setPadding(new Insets(0, 20, 0, 20));
+
+        Button btnSave = new Button("Save Loyalty Settings");
+        btnSave.getStyleClass().add("btn-primary");
+        btnSave.setOnAction(e -> {
+            try {
+                double spend = Double.parseDouble(txtSpend.getText().trim());
+                double value = Double.parseDouble(txtValue.getText().trim());
+                int min = Integer.parseInt(txtMin.getText().trim());
+                if (spend <= 0 || value <= 0 || min < 0) throw new NumberFormatException();
+                // Check category rates first so nothing is half-saved
+                java.util.Map<com.cooldrinks.erp.model.Category, Double> rates = new java.util.LinkedHashMap<>();
+                for (var en : rateFields.entrySet()) {
+                    String t = en.getValue().getText().trim();
+                    if (t.isEmpty()) { rates.put(en.getKey(), null); continue; }
+                    double v;
+                    try { v = Double.parseDouble(t); } catch (NumberFormatException bad) { v = -1; }
+                    if (v < 0 || v > 100) {
+                        AlertUtils.showWarning("Invalid Value", "Points for '" + en.getKey().getName() + "' must be a number from 0 to 100 (or empty).");
+                        en.getValue().requestFocus();
+                        return;
+                    }
+                    rates.put(en.getKey(), v);
+                }
+                for (var en : rates.entrySet()) catRepo.savePointsRate(en.getKey().getId(), en.getValue());
+                CompanySettings fresh = settingsRepository.getCompanySettings();
+                fresh.setLoyaltyEnabled(chkEnabled.isSelected());
+                fresh.setLoyaltySpendPerPoint(spend);
+                fresh.setLoyaltyPointValue(value);
+                fresh.setLoyaltyMinRedeem(min);
+                if (settingsRepository.saveOrUpdate(fresh)) {
+                    AlertUtils.showSuccess("Saved", "Loyalty settings saved.");
+                } else {
+                    AlertUtils.showError("Not Saved", "Could not save loyalty settings.");
+                }
+            } catch (NumberFormatException ex) {
+                AlertUtils.showWarning("Invalid Value", "Rupees per point and point value must be more than 0. Minimum points must be 0 or more.");
+            }
+        });
+
+        VBox box = new VBox(16, grid, catBox, btnSave);
+        box.setPadding(new Insets(10));
+        ScrollPane scroll = new ScrollPane(box);
+        scroll.setFitToWidth(true);
+        return scroll;
+    }
+
+    private static String trimNumber(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
+    }
+
     private Node createPrinterSettingsTab() {
+        CompanySettings company = settingsRepository.getCompanySettings();
         VBox box = new VBox(16);
         box.setPadding(new Insets(20));
 
@@ -144,55 +348,115 @@ public class SettingsView {
         grid.setHgap(16);
         grid.setVgap(12);
 
+        final String DEFAULT = "System Default Printer";
         ComboBox<String> comboPrinter = new ComboBox<>();
-        comboPrinter.getItems().addAll("Default System Printer", "Thermal 80mm POS Printer", "Thermal 58mm POS Printer", "A4 Laser Printer");
-        comboPrinter.getSelectionModel().select(0);
+        comboPrinter.getItems().addAll(ReceiptPrinter.PDF_PRINTER_OPTION, DEFAULT);
+        comboPrinter.getItems().addAll(com.cooldrinks.erp.service.ReceiptPrinter.installedPrinters());
+        String saved = company.getReceiptPrinter();
+        comboPrinter.setValue(saved != null && comboPrinter.getItems().contains(saved) ? saved : ReceiptPrinter.PDF_PRINTER_OPTION);
+        comboPrinter.setPrefWidth(320);
 
         ComboBox<String> comboPaper = new ComboBox<>();
-        comboPaper.getItems().addAll("3-Inch Thermal (80mm)", "2-Inch Thermal (58mm)", "A4 Standard", "A5 Half Sheet");
-        comboPaper.getSelectionModel().select(0);
+        comboPaper.getItems().addAll("76 mm / 80 mm (3 inch) roll", "58 mm (2 inch) roll");
+        comboPaper.getSelectionModel().select(company.getReceiptWidthMm() == 58 ? 1 : 0);
 
-        grid.add(new Label("Selected Receipt Printer:"), 0, 0); grid.add(comboPrinter, 1, 0);
-        grid.add(new Label("Paper Format / Size:"), 0, 1);      grid.add(comboPaper, 1, 1);
+        ComboBox<String> comboBillLang = new ComboBox<>();
+        comboBillLang.getItems().addAll("Tamil (தமிழ்)", "Tamil + English", "English");
+        ReceiptPrinter.BillLanguage curLang = ReceiptPrinter.getBillLanguage();
+        comboBillLang.getSelectionModel().select(
+                curLang == ReceiptPrinter.BillLanguage.BILINGUAL ? 1
+                        : (curLang == ReceiptPrinter.BillLanguage.EN ? 2 : 0));
 
-        Button btnTestPrint = new Button("Test Print Receipt");
-        btnTestPrint.getStyleClass().add("btn-subtle");
-        btnTestPrint.setOnAction(e -> AlertUtils.showSuccess("Printer Ready", "Test receipt sent to " + comboPrinter.getValue() + "."));
+        CheckBox chkAuto = new CheckBox("Print receipt automatically after every bill");
+        chkAuto.setSelected(company.isAutoPrint());
+
+        CheckBox chkEscPos = new CheckBox("Direct ESC/POS Mode (sharp 203 DPI raw thermal mode for TVS RP / Epson)");
+        chkEscPos.setSelected(ReceiptPrinter.isEscPosDirect());
+
+        Label lblHelp = new Label("Tip: install your receipt printer in Windows or macOS first, select it once above, and click Save Printer Settings.\n"
+                + "If text still looks light on your TVS RP thermal printer, tick 'Direct ESC/POS Mode' above and click Test Print.");
+        lblHelp.getStyleClass().add("points-hint");
+
+        grid.add(new Label("Receipt printer:"), 0, 0); grid.add(comboPrinter, 1, 0);
+        grid.add(new Label("Paper width:"), 0, 1);     grid.add(comboPaper, 1, 1);
+        grid.add(new Label("Bill language:"), 0, 2);   grid.add(comboBillLang, 1, 2);
+        grid.add(chkAuto, 0, 3, 2, 1);
+        grid.add(chkEscPos, 0, 4, 2, 1);
+
+        java.util.function.Supplier<CompanySettings> collect = () -> {
+            int langIdx = comboBillLang.getSelectionModel().getSelectedIndex();
+            ReceiptPrinter.setBillLanguage(langIdx == 1 ? ReceiptPrinter.BillLanguage.BILINGUAL
+                    : (langIdx == 2 ? ReceiptPrinter.BillLanguage.EN : ReceiptPrinter.BillLanguage.TA));
+            ReceiptPrinter.setEscPosDirect(chkEscPos.isSelected());
+            CompanySettings fresh = settingsRepository.getCompanySettings();
+            fresh.setReceiptPrinter(DEFAULT.equals(comboPrinter.getValue()) ? null : comboPrinter.getValue());
+            fresh.setReceiptWidthMm(comboPaper.getSelectionModel().getSelectedIndex() == 1 ? 58 : 80);
+            fresh.setAutoPrint(chkAuto.isSelected());
+            return fresh;
+        };
 
         Button btnSave = new Button("Save Printer Settings");
         btnSave.getStyleClass().add("btn-primary");
-        btnSave.setOnAction(e -> AlertUtils.showSuccess("Saved", "Printer preferences saved successfully!"));
+        btnSave.setOnAction(e -> {
+            if (settingsRepository.saveOrUpdate(collect.get())) {
+                AlertUtils.showSuccess("Saved", "Printer settings saved.");
+            } else {
+                AlertUtils.showError("Not Saved", "Could not save printer settings.");
+            }
+        });
 
-        HBox btnRow = new HBox(10, btnSave, btnTestPrint);
-        box.getChildren().addAll(grid, btnRow);
+        Button btnPreview = new Button("Preview Sample Receipt");
+        btnPreview.getStyleClass().add("btn-subtle");
+        btnPreview.setOnAction(e -> {
+            settingsRepository.saveOrUpdate(collect.get());
+            com.cooldrinks.erp.service.ReceiptPrinter.preview(com.cooldrinks.erp.service.ReceiptPrinter.sampleSale(), box.getScene().getWindow());
+        });
+
+        Button btnOpenSamplePdf = new Button("Open Sample PDF");
+        btnOpenSamplePdf.getStyleClass().add("btn-success");
+        btnOpenSamplePdf.setOnAction(e -> {
+            settingsRepository.saveOrUpdate(collect.get());
+            var r = com.cooldrinks.erp.service.ReceiptPrinter.openPdf(
+                    com.cooldrinks.erp.service.ReceiptPrinter.sampleSale(), box.getScene().getWindow(), ReceiptPrinter.getBillLanguage());
+            if (!r.ok()) AlertUtils.showError("PDF", r.message());
+        });
+
+        Button btnTestPrint = new Button("Test Print");
+        btnTestPrint.getStyleClass().add("btn-subtle");
+        btnTestPrint.setOnAction(e -> {
+            settingsRepository.saveOrUpdate(collect.get());
+            var r = com.cooldrinks.erp.service.ReceiptPrinter.print(com.cooldrinks.erp.service.ReceiptPrinter.sampleSale(), box.getScene().getWindow(), false);
+            if (r.ok()) AlertUtils.showSuccess("Test Print", r.message());
+            else AlertUtils.showError("Test Print", r.message());
+        });
+
+        HBox btnRow = new HBox(10, btnSave, btnPreview, btnOpenSamplePdf, btnTestPrint);
+        box.getChildren().addAll(grid, lblHelp, btnRow);
         return box;
     }
 
     private Node createTaxSettingsTab() {
-        VBox box = new VBox(16);
+        // Describes how GST works in this app. (The old controls here were never saved or used.)
+        VBox box = new VBox(12);
         box.setPadding(new Insets(20));
 
-        GridPane grid = new GridPane();
-        grid.setHgap(16);
-        grid.setVgap(12);
+        Label title = new Label("How GST is calculated");
+        title.getStyleClass().add("form-label");
+        Label body = new Label(
+                "\u2022 Selling prices are GST-inclusive (like MRP). The bill total is exactly the price x quantity.\n"
+              + "\u2022 The GST inside the price is worked out per item and split equally into CGST and SGST.\n"
+              + "\u2022 Each product has its own GST rate (0%, 5%, 12%, 18%, 28%). Set it in Products > Edit.\n"
+              + "\u2022 The receipt and the A4 invoice show the taxable value and the CGST / SGST split.\n"
+              + "\u2022 GST reports (GSTR-1, GSTR-3B, HSN summary) are in Reports > GST.");
+        body.setWrapText(true);
+        body.getStyleClass().add("points-hint");
 
-        ComboBox<String> comboGstMode = new ComboBox<>();
-        comboGstMode.getItems().addAll("Tax Inclusive (Retail Standard)", "Tax Exclusive (Added at checkout)");
-        comboGstMode.getSelectionModel().select(0);
+        CompanySettings company = settingsRepository.getCompanySettings();
+        Label gstin = new Label("Shop GSTIN: " + (company.getGstin() == null || company.getGstin().isBlank()
+                ? "not set (add it in Shop Details)" : company.getGstin()));
+        gstin.getStyleClass().add("form-label");
 
-        TextField txtDefaultGst = new TextField("18.0");
-        CheckBox chkPrintGstSplit = new CheckBox("Print CGST / SGST split breakdown on receipt");
-        chkPrintGstSplit.setSelected(true);
-
-        grid.add(new Label("Tax Calculation Mode:"), 0, 0); grid.add(comboGstMode, 1, 0);
-        grid.add(new Label("Default GST Rate (%):"), 0, 1);  grid.add(txtDefaultGst, 1, 1);
-        grid.add(chkPrintGstSplit, 0, 2, 2, 1);
-
-        Button btnSave = new Button("Save Tax Settings");
-        btnSave.getStyleClass().add("btn-primary");
-        btnSave.setOnAction(e -> AlertUtils.showSuccess("Saved", "Tax settings updated successfully!"));
-
-        box.getChildren().addAll(grid, btnSave);
+        box.getChildren().addAll(title, body, gstin);
         return box;
     }
 
@@ -215,7 +479,7 @@ public class SettingsView {
         uRole.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getRole()));
         uRole.setPrefWidth(140);
 
-        tableUsers.getColumns().addAll(uName, uFull, uRole);
+        tableUsers.getColumns().addAll(java.util.List.of(uName, uFull, uRole));
         tableUsers.getItems().setAll(userRepository.findAll());
         VBox.setVgrow(tableUsers, Priority.ALWAYS);
 
@@ -224,31 +488,225 @@ public class SettingsView {
     }
 
     private Node createBackupRestoreTab() {
-        VBox box = new VBox(16);
-        box.setPadding(new Insets(20));
+        VBox root = new VBox(16);
+        root.setPadding(new Insets(20));
 
-        Label lblTitle = new Label("DATABASE BACKUP & DATA SAFETY");
-        lblTitle.setStyle("-fx-font-weight: 700; -fx-font-size: 14px; -fx-text-fill: #0F172A;");
+        // 1. Database Backup & Upload (.db)
+        VBox dbCard = new VBox(12);
+        dbCard.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #E2E8F0; -fx-border-radius: 10px; -fx-background-radius: 10px; -fx-padding: 16px;");
 
-        Label lblDesc = new Label("Perform one-click backups of your supermarket sales, inventory, and billing records.");
-        lblDesc.setStyle("-fx-text-fill: #64748B;");
+        Label lblTitle = new Label("Database & Product Images Backup (.zip / .db)");
+        lblTitle.setStyle("-fx-font-weight: 800; -fx-font-size: 14px; -fx-text-fill: #0F172A;");
 
-        Button btnBackup = new Button("â¬‡ CREATE IMMEDIATE BACKUP");
+        Label lblDesc = new Label("Create an instant backup (includes database, product images, and shop logo) or upload a .zip / .db backup to restore. A safety snapshot is always saved first.");
+        lblDesc.setWrapText(true);
+        lblDesc.setStyle("-fx-text-fill: #64748B; -fx-font-size: 12px;");
+
+        VBox recentBackupsBox = new VBox(6);
+        Runnable refreshRecentBackups = () -> {
+            recentBackupsBox.getChildren().clear();
+            File dir = new File(AppConfig.getBackupDirectory());
+            File[] files = dir.exists()
+                    ? dir.listFiles((d, name) -> {
+                        String low = name.toLowerCase();
+                        return low.endsWith(".zip") || low.endsWith(".db");
+                    })
+                    : null;
+            if (files == null || files.length == 0) {
+                Label none = new Label("No local backups found yet in " + AppConfig.getBackupDirectory());
+                none.setStyle("-fx-text-fill: #94A3B8; -fx-font-size: 11.5px;");
+                recentBackupsBox.getChildren().add(none);
+                return;
+            }
+            java.util.Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+            int limit = Math.min(4, files.length);
+            for (int i = 0; i < limit; i++) {
+                File f = files[i];
+                HBox row = new HBox(10);
+                row.setAlignment(Pos.CENTER_LEFT);
+                row.setStyle("-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-padding: 6px 10px;");
+
+                Label lblName = new Label(f.getName());
+                lblName.setStyle("-fx-font-weight: 700; -fx-font-size: 12px; -fx-text-fill: #1E293B;");
+                Label lblMeta = new Label(String.format("%.1f KB", f.length() / 1024.0));
+                lblMeta.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
+
+                Region sp = new Region();
+                HBox.setHgrow(sp, Priority.ALWAYS);
+
+                Button btnQuickRestore = new Button("Restore");
+                btnQuickRestore.getStyleClass().add("btn-subtle");
+                btnQuickRestore.setStyle("-fx-font-size: 11px; -fx-padding: 3px 10px;");
+                btnQuickRestore.setOnAction(ev -> {
+                    if (AlertUtils.showConfirmation("Restore Backup",
+                            "Restore database & data from:\n" + f.getName() + "\n\nA safety snapshot of your current database will be created first.")) {
+                        boolean ok = f.getName().toLowerCase().endsWith(".zip")
+                                ? BackupService.importPortableBundle(f)
+                                : BackupService.restoreBackup(f);
+                        if (ok) {
+                            AlertUtils.showSuccess("Backup Restored", "Restored successfully from " + f.getName() + ".\nPlease restart the app to reload all screens.");
+                        } else {
+                            AlertUtils.showError("Restore Failed", "The selected file could not be restored.");
+                        }
+                    }
+                });
+
+                row.getChildren().addAll(lblName, lblMeta, sp, btnQuickRestore);
+                recentBackupsBox.getChildren().add(row);
+            }
+        };
+
+        HBox dbActions = new HBox(10);
+        dbActions.setAlignment(Pos.CENTER_LEFT);
+
+        Button btnBackup = new Button("Create Full Backup (.zip)");
+        btnBackup.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("download", "#FFFFFF"));
         btnBackup.getStyleClass().add("btn-primary");
         btnBackup.setOnAction(e -> {
             try {
-                java.io.File backup = BackupService.createBackup(null);
+                File backup = BackupService.createFullBackup(null);
                 if (backup != null && backup.exists()) {
-                    AlertUtils.showSuccess("Backup Completed", "Database backup saved successfully to:\n" + backup.getAbsolutePath());
+                    refreshRecentBackups.run();
+                    AlertUtils.showSuccess("Backup Completed", "Full backup (database + product images) saved to:\n" + backup.getAbsolutePath());
                 } else {
-                    AlertUtils.showError("Backup Error", "Unable to create database backup.");
+                    AlertUtils.showError("Backup Error", "Unable to create backup.");
                 }
             } catch (Exception ex) {
                 AlertUtils.showError("Error", "Backup failed: " + ex.getMessage());
             }
         });
 
-        box.getChildren().addAll(lblTitle, lblDesc, btnBackup);
-        return box;
+        Button btnUploadDb = new Button("Upload / Restore (.zip / .db)");
+        btnUploadDb.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("upload", "#1E293B"));
+        btnUploadDb.getStyleClass().add("btn-subtle");
+        btnUploadDb.setOnAction(e -> {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Select Backup (.zip or .db) to Upload & Restore");
+            fc.getExtensionFilters().addAll(
+                    new FileChooser.ExtensionFilter("Backup Files (*.zip, *.db)", "*.zip", "*.db"),
+                    new FileChooser.ExtensionFilter("Full Backup (*.zip)", "*.zip"),
+                    new FileChooser.ExtensionFilter("SQLite Database (*.db)", "*.db"));
+            File selected = fc.showOpenDialog(root.getScene() != null ? root.getScene().getWindow() : null);
+            if (selected == null) return;
+            boolean isZip = selected.getName().toLowerCase().endsWith(".zip");
+            if (!isZip && !BackupService.isValidSqliteFile(selected)) {
+                AlertUtils.showError("Invalid Backup File", "The selected file is not a valid SQLite database (.db) or store backup (.zip).");
+                return;
+            }
+            if (AlertUtils.showConfirmation("Upload & Restore Backup",
+                    "Replace current store data with:\n" + selected.getName() + "\n\nAn automatic backup of your current data will be saved first.")) {
+                boolean ok = isZip
+                        ? BackupService.importPortableBundle(selected)
+                        : BackupService.restoreBackup(selected);
+                if (ok) {
+                    refreshRecentBackups.run();
+                    AlertUtils.showSuccess("Backup Restored", "Uploaded and restored from:\n" + selected.getName() + "\n\nPlease restart the app so all screens reflect the restored data.");
+                } else {
+                    AlertUtils.showError("Restore Failed", "Could not restore the uploaded backup file.");
+                }
+            }
+        });
+
+        dbActions.getChildren().addAll(btnBackup, btnUploadDb);
+
+        Label lblRecent = new Label("Recent Local Backups");
+        lblRecent.setStyle("-fx-font-weight: 700; -fx-font-size: 12px; -fx-text-fill: #475569;");
+        refreshRecentBackups.run();
+
+        dbCard.getChildren().addAll(lblTitle, lblDesc, dbActions, lblRecent, recentBackupsBox);
+
+        // 2. Transfer Data Between Computers (.zip Portable Bundle)
+        VBox transferCard = new VBox(12);
+        transferCard.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #E2E8F0; -fx-border-radius: 10px; -fx-background-radius: 10px; -fx-padding: 16px;");
+
+        Label lblTransferTitle = new Label("Transfer Store Data Between Computers (.zip)");
+        lblTransferTitle.setStyle("-fx-font-weight: 800; -fx-font-size: 14px; -fx-text-fill: #0F172A;");
+
+        Label lblTransferDesc = new Label("Move your entire store (database, product photos, and shop logo) to another Mac or Windows PC in a single portable .zip file.");
+        lblTransferDesc.setWrapText(true);
+        lblTransferDesc.setStyle("-fx-text-fill: #64748B; -fx-font-size: 12px;");
+
+        HBox transferActions = new HBox(10);
+        transferActions.setAlignment(Pos.CENTER_LEFT);
+
+        Button btnExportZip = new Button("Export Store Data (.zip)");
+        btnExportZip.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("download", "#FFFFFF"));
+        btnExportZip.getStyleClass().add("btn-success");
+        btnExportZip.setOnAction(e -> {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Export Portable Store Bundle (.zip)");
+            String stamp = java.time.LocalDate.now().toString();
+            fc.setInitialFileName("anachi_store_backup_" + stamp + ".zip");
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Portable Store Bundle (*.zip)", "*.zip"));
+            File dest = fc.showSaveDialog(root.getScene() != null ? root.getScene().getWindow() : null);
+            if (dest == null) return;
+            try {
+                File out = BackupService.exportPortableBundle(dest);
+                AlertUtils.showSuccess("Export Complete", "Portable store bundle saved to:\n" + out.getAbsolutePath() + "\n\nCopy this .zip to the other computer and click 'Import Store Data (.zip)'.");
+            } catch (Exception ex) {
+                AlertUtils.showError("Export Failed", "Could not export store bundle: " + ex.getMessage());
+            }
+        });
+
+        Button btnImportZip = new Button("Import Store Data (.zip)");
+        btnImportZip.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("upload", "#1E293B"));
+        btnImportZip.getStyleClass().add("btn-subtle");
+        btnImportZip.setOnAction(e -> {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Import Portable Store Bundle (.zip)");
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Portable Store Bundle (*.zip)", "*.zip"));
+            File src = fc.showOpenDialog(root.getScene() != null ? root.getScene().getWindow() : null);
+            if (src == null) return;
+            if (AlertUtils.showConfirmation("Import Store Data",
+                    "Import database, product photos, and shop logo from:\n" + src.getName() + "\n\nA safety snapshot of your current data will be saved first.")) {
+                if (BackupService.importPortableBundle(src)) {
+                    refreshRecentBackups.run();
+                    AlertUtils.showSuccess("Import Complete", "Store data imported from " + src.getName() + ".\nPlease restart the app to reload all screens.");
+                } else {
+                    AlertUtils.showError("Import Failed", "The selected .zip file did not contain a valid SQLite database.");
+                }
+            }
+        });
+
+        transferActions.getChildren().addAll(btnExportZip, btnImportZip);
+        transferCard.getChildren().addAll(lblTransferTitle, lblTransferDesc, transferActions);
+
+        // 3. Fresh Start / Clear Dummy Data
+        VBox resetCard = new VBox(10);
+        resetCard.setStyle("-fx-background-color: #FEF2F2; -fx-border-color: #FECACA; -fx-border-radius: 10px; -fx-background-radius: 10px; -fx-padding: 16px;");
+
+        Label lblResetTitle = new Label("Fresh Start / Clear Dummy Data");
+        lblResetTitle.setStyle("-fx-font-weight: 800; -fx-font-size: 13px; -fx-text-fill: #DC2626;");
+
+        Label lblResetDesc = new Label("Clears all bills, purchases, products, customers, suppliers, and expenses to start live billing fresh. Keeps Shop Settings, Admin Login, and Categories intact (an automatic backup is created first).");
+        lblResetDesc.setWrapText(true);
+        lblResetDesc.setStyle("-fx-text-fill: #7F1D1D; -fx-font-size: 12px;");
+
+        Button btnReset = new Button("Clear Dummy Data (Start Fresh Billing)");
+        btnReset.getStyleClass().add("btn-danger");
+        btnReset.setOnAction(e -> {
+            if (AlertUtils.showConfirmation("Clear All Dummy Data",
+                    "This will permanently delete all Products, Bills, Purchases, Customers, Suppliers, and Expenses.\n"
+                    + "Shop Details, Categories, and Admin login will be kept.\n\nCreate a backup and reset now?")) {
+                try {
+                    BackupService.createBackup(null);
+                    refreshRecentBackups.run();
+                } catch (Exception ignored) {}
+                if (com.cooldrinks.erp.database.DatabaseInitializer.resetDatabaseToFreshState(true)) {
+                    AlertUtils.showSuccess("Database Cleared", "All dummy data cleared! Starting invoice number reset to 1.\nPlease add your real Suppliers & Products to begin live billing.");
+                } else {
+                    AlertUtils.showError("Reset Failed", "Could not reset database.");
+                }
+            }
+        });
+
+        resetCard.getChildren().addAll(lblResetTitle, lblResetDesc, btnReset);
+
+        root.getChildren().addAll(dbCard, transferCard, resetCard);
+        ScrollPane scroll = new ScrollPane(root);
+        scroll.setFitToWidth(true);
+        scroll.getStyleClass().add("hidden-scroll");
+        scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        return scroll;
     }
 }

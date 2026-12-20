@@ -37,6 +37,8 @@ public class Product {
     private int shelfLifeDays = 0;
     private String expiryDate;
     private String imagePath;
+    /** Short search keywords, e.g. Tamil words typed in English letters ("arisi", "paal"). Space/comma separated. */
+    private String tags;
 
     public Product() {}
 
@@ -56,9 +58,7 @@ public class Product {
     public void setNameTamil(String nameTamil) { this.nameTamil = nameTamil; }
 
     public double getBoxSellingPrice() {
-        if (boxSellingPrice > 0) return boxSellingPrice;
-        int pack = packSize > 1 ? packSize : 1;
-        return Math.round(sellingRate * pack * 100.0) / 100.0;
+        return boxSellingPrice;
     }
     public void setBoxSellingPrice(double boxSellingPrice) { this.boxSellingPrice = boxSellingPrice; }
 
@@ -153,6 +153,8 @@ public class Product {
 
     public String getImagePath() { return imagePath; }
     public void setImagePath(String imagePath) { this.imagePath = imagePath; }
+    public String getTags() { return tags; }
+    public void setTags(String tags) { this.tags = tags; }
 
     @Override
     public String toString() {

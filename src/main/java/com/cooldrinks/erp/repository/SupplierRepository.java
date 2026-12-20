@@ -80,7 +80,7 @@ public class SupplierRepository {
                     }
                 }
                 if (s.getOpeningBalance() > 0) {
-                    insertSupplierLedgerEntry(conn, s.getId(), "2026-10-01", "Opening Balance", "OPENING", "SOP-" + s.getCode(), 0.0, s.getOpeningBalance(), s.getOpeningBalance());
+                    insertSupplierLedgerEntry(conn, s.getId(), java.time.LocalDate.now().toString(), "Opening Balance", "OPENING", "SOP-" + s.getCode(), 0.0, s.getOpeningBalance(), s.getOpeningBalance());
                 }
                 return true;
             }
@@ -97,24 +97,64 @@ public class SupplierRepository {
                 opening_balance = ?, credit_days = ?, payment_terms = ?, bank_details = ?, active = ?
             WHERE id = ?;
         """;
-        try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, s.getCode());
-            pstmt.setString(2, s.getName());
-            pstmt.setString(3, s.getMobile());
-            pstmt.setString(4, s.getAddress());
-            pstmt.setString(5, s.getGstin());
-            pstmt.setString(6, s.getPan());
-            pstmt.setDouble(7, s.getOpeningBalance());
-            pstmt.setInt(8, s.getCreditDays());
-            pstmt.setString(9, s.getPaymentTerms());
-            pstmt.setString(10, s.getBankDetails());
-            pstmt.setInt(11, s.isActive() ? 1 : 0);
-            pstmt.setInt(12, s.getId());
-            return pstmt.executeUpdate() > 0;
+        try {
+            final boolean[] updated = {false};
+            DatabaseManager.executeTransaction(conn -> {
+                try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                    pstmt.setString(1, s.getCode());
+                    pstmt.setString(2, s.getName());
+                    pstmt.setString(3, s.getMobile());
+                    pstmt.setString(4, s.getAddress());
+                    pstmt.setString(5, s.getGstin());
+                    pstmt.setString(6, s.getPan());
+                    pstmt.setDouble(7, s.getOpeningBalance());
+                    pstmt.setInt(8, s.getCreditDays());
+                    pstmt.setString(9, s.getPaymentTerms());
+                    pstmt.setString(10, s.getBankDetails());
+                    pstmt.setInt(11, s.isActive() ? 1 : 0);
+                    pstmt.setInt(12, s.getId());
+                    updated[0] = pstmt.executeUpdate() > 0;
+                }
+                if (updated[0]) {
+                    syncOpeningBalanceLedger(conn, s);
+                }
+            });
+            return updated[0];
         } catch (SQLException e) {
             logger.error("Error updating supplier ID: {}", s.getId(), e);
             return false;
+        }
+    }
+
+    private void syncOpeningBalanceLedger(Connection conn, Supplier s) throws SQLException {
+        Integer existingId = null;
+        try (PreparedStatement check = conn.prepareStatement(
+                "SELECT id FROM supplier_ledger WHERE supplier_id = ? AND voucher_type = 'OPENING' LIMIT 1;")) {
+            check.setInt(1, s.getId());
+            try (ResultSet rs = check.executeQuery()) {
+                if (rs.next()) {
+                    existingId = rs.getInt("id");
+                }
+            }
+        }
+        if (s.getOpeningBalance() > 0) {
+            if (existingId != null) {
+                try (PreparedStatement upd = conn.prepareStatement(
+                        "UPDATE supplier_ledger SET credit = ?, balance = ? WHERE id = ?;")) {
+                    upd.setDouble(1, s.getOpeningBalance());
+                    upd.setDouble(2, s.getOpeningBalance());
+                    upd.setInt(3, existingId);
+                    upd.executeUpdate();
+                }
+            } else {
+                insertSupplierLedgerEntry(conn, s.getId(), java.time.LocalDate.now().toString(),
+                        "Opening Balance", "OPENING", "SOP-" + s.getCode(), 0.0, s.getOpeningBalance(), s.getOpeningBalance());
+            }
+        } else if (existingId != null) {
+            try (PreparedStatement del = conn.prepareStatement("DELETE FROM supplier_ledger WHERE id = ?;")) {
+                del.setInt(1, existingId);
+                del.executeUpdate();
+            }
         }
     }
 
