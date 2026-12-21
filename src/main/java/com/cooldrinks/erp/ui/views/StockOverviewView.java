@@ -7,6 +7,7 @@ import com.cooldrinks.erp.repository.ProductRepository;
 import com.cooldrinks.erp.repository.ProductRepository.BatchInfo;
 import com.cooldrinks.erp.utils.AlertUtils;
 import com.cooldrinks.erp.utils.ExcelExporter;
+import com.cooldrinks.erp.utils.ExcelInventoryImporter;
 import com.cooldrinks.erp.utils.FormatUtils;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleIntegerProperty;
@@ -89,11 +90,17 @@ public class StockOverviewView {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button btnExportExcel = new Button("Export Stock");
-        btnExportExcel.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("reports", "#059669"));
-        btnExportExcel.getStyleClass().add("btn-success");
-        btnExportExcel.setMinWidth(Region.USE_PREF_SIZE);
-        btnExportExcel.setOnAction(e -> exportStockReport());
+        MenuButton btnExcelMenu = new MenuButton("Excel (Import / Export)");
+        btnExcelMenu.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("reports", "#FFFFFF"));
+        btnExcelMenu.getStyleClass().add("btn-success");
+        btnExcelMenu.setMinWidth(Region.USE_PREF_SIZE);
+        MenuItem miExport = new MenuItem("Export Full Inventory (.xlsx)");
+        miExport.setOnAction(e -> exportStockReport());
+        MenuItem miImport = new MenuItem("Import Stock / Inventory (.xlsx)");
+        miImport.setOnAction(e -> importInventoryExcel());
+        MenuItem miSample = new MenuItem("Sample Stock Import Template");
+        miSample.setOnAction(e -> downloadSampleInventoryTemplate());
+        btnExcelMenu.getItems().addAll(miExport, miImport, miSample);
 
         Button btnAdjust = new Button("Stock Adjustment");
         btnAdjust.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("edit", "#334155"));
@@ -101,7 +108,7 @@ public class StockOverviewView {
         btnAdjust.setMinWidth(Region.USE_PREF_SIZE);
         btnAdjust.setOnAction(e -> showStockAdjustmentDialog());
 
-        headerBar.getChildren().addAll(iconBadge, titleBox, spacer, btnExportExcel, btnAdjust);
+        headerBar.getChildren().addAll(iconBadge, titleBox, spacer, btnExcelMenu, btnAdjust);
 
         // Summary KPI Cards Row (Modern Light Gradient Banner)
         HBox kpiBar = new HBox(14);
@@ -501,33 +508,56 @@ public class StockOverviewView {
 
     private void exportStockReport() {
         FileChooser chooser = new FileChooser();
-        chooser.setTitle("Save Case-wise Stock Overview Excel Report");
-        chooser.setInitialFileName("Stock_Overview_Case_Report.xlsx");
+        chooser.setTitle("Save Full Inventory Excel Report");
+        chooser.setInitialFileName("inventory_full_" + System.currentTimeMillis() + ".xlsx");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Excel Files", "*.xlsx"));
         File file = chooser.showSaveDialog(tableMasterStock.getScene().getWindow());
 
         if (file != null) {
-            List<String> headers = List.of("Code", "Product Name", "Category", "Pack Size", "Stock (Cases + Pcs)", "Total Pcs", "Min Stock", "Pur. Rate (₹)", "Sell Rate (₹)", "Stock Value (₹)");
-            List<List<Object>> rows = new ArrayList<>();
-            for (Product p : tableMasterStock.getItems()) {
-                rows.add(List.of(
-                        p.getCode() != null ? p.getCode() : "",
-                        p.getName() != null ? p.getName() : "",
-                        p.getCategoryName() != null ? p.getCategoryName() : "General",
-                        (p.getPackSize() > 0 ? p.getPackSize() : 1) + " / Case",
-                        formatCaseStock(p.getCurrentStock(), p.getPackSize()),
-                        p.getCurrentStock(),
-                        p.getMinStock(),
-                        p.getPurchaseRate(),
-                        p.getSellingRate(),
-                        p.getCurrentStock() * p.getPurchaseRate()
-                ));
-            }
-            boolean ok = ExcelExporter.exportToExcel("Stock Overview", headers, rows, file);
+            boolean ok = ExcelInventoryImporter.exportInventoryToExcel(file, productRepository);
             if (ok) {
-                AlertUtils.showSuccess("Exported", "Stock Overview exported successfully to " + file.getName());
+                AlertUtils.showSuccess("Exported", "Full inventory (Stock, Batches & Category Summary) exported to " + file.getName());
             } else {
-                AlertUtils.showError("Export Failed", "Could not export stock report.");
+                AlertUtils.showError("Export Failed", "Could not export inventory report.");
+            }
+        }
+    }
+
+    private void importInventoryExcel() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Select Inventory Excel File (.xlsx / .xls)");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Excel Files", "*.xlsx", "*.xls"));
+        File file = chooser.showOpenDialog(tableMasterStock.getScene().getWindow());
+
+        if (file != null) {
+            ExcelInventoryImporter.ImportResult result = ExcelInventoryImporter.importInventoryFromExcel(file, productRepository);
+            if (result.getUpdatedProducts() > 0 || result.getBatchesUpdated() > 0) {
+                String msg = String.format("Products Updated: %d  |  Stock Adjustments: %d  |  Batches: %d  |  Failed: %d",
+                        result.getUpdatedProducts(), result.getStockAdjustments(), result.getBatchesUpdated(), result.getFailedCount());
+                if (!result.getErrors().isEmpty()) {
+                    msg += "\n\nNotes:\n" + result.getErrors().stream().limit(5).collect(Collectors.joining("\n"));
+                }
+                AlertUtils.showSuccess("Inventory Imported", msg);
+                refreshAllData();
+            } else {
+                AlertUtils.showError("Import Failed", "No inventory records were imported.\n" + String.join("\n", result.getErrors().stream().limit(8).toList()));
+            }
+        }
+    }
+
+    private void downloadSampleInventoryTemplate() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save Sample Inventory Import Template");
+        chooser.setInitialFileName("Sample_Inventory_Import_Template.xlsx");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Excel Files", "*.xlsx"));
+        File file = chooser.showSaveDialog(tableMasterStock.getScene().getWindow());
+
+        if (file != null) {
+            boolean ok = ExcelInventoryImporter.generateSampleTemplate(file);
+            if (ok) {
+                AlertUtils.showSuccess("Template Saved", "Sample inventory template saved to " + file.getName());
+            } else {
+                AlertUtils.showError("Save Failed", "Could not generate sample template.");
             }
         }
     }

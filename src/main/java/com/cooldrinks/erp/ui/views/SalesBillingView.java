@@ -662,7 +662,16 @@ public class SalesBillingView {
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
 
-        tblHeader.getChildren().addAll(lblCartTitle, lblItemCount, sp, priceModeSwitch);
+        Label lblHelp = new Label("F2: Search  |  F3: Kg/Price  |  F4: Wholesale  |  F5: Pay");
+        lblHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: #94A3B8;");
+
+        Button btnWeightAdjust = new Button("Kg / Price (F3)");
+        btnWeightAdjust.setStyle("-fx-background-color: #EEF2FF; -fx-text-fill: #4338CA; -fx-border-color: #C7D2FE; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-padding: 4px 10px; -fx-cursor: hand;");
+        btnWeightAdjust.setMinWidth(Region.USE_PREF_SIZE);
+        btnWeightAdjust.setTooltip(new Tooltip("Adjust weight (100g, 250g, 1/2 kg, 1 kg) or alter price for selected cart item (F3)"));
+        btnWeightAdjust.setOnAction(e -> openWeightAdjustForActiveItem());
+
+        tblHeader.getChildren().addAll(lblCartTitle, lblItemCount, priceModeSwitch, btnWeightAdjust, sp, lblHelp);
 
         // Cart TableView
         tableCart = new TableView<>(cartItems);
@@ -766,6 +775,9 @@ public class SalesBillingView {
                     } else if ("WS".equals(u)) {
                         btnToggle.setText("WS");
                         btnToggle.setStyle("-fx-background-color: #FEF3C7; -fx-text-fill: #B45309; -fx-border-color: #FCD34D; -fx-border-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700;");
+                    } else if (!"PCS".equals(u) && !u.isEmpty()) {
+                        btnToggle.setText(itm.getUnit());
+                        btnToggle.setStyle("-fx-background-color: #EEF2FF; -fx-text-fill: #4338CA; -fx-border-color: #C7D2FE; -fx-border-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700;");
                     } else {
                         btnToggle.setText("Pc");
                         btnToggle.setStyle("-fx-background-color: #F0FDF4; -fx-text-fill: #16A34A; -fx-border-color: #BBF7D0; -fx-border-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700;");
@@ -775,10 +787,33 @@ public class SalesBillingView {
             }
         });
 
-        TableColumn<SaleItem, String> colRate = new TableColumn<>("Rate (Rs.)");
-        colRate.setCellValueFactory(cell -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(cell.getValue().getRate())));
-        colRate.setPrefWidth(85);
+        TableColumn<SaleItem, Void> colRate = new TableColumn<>("Rate (Rs.)");
+        colRate.setPrefWidth(96);
+        colRate.setMinWidth(88);
         colRate.setStyle("-fx-alignment: CENTER-RIGHT;");
+        colRate.setCellFactory(param -> new TableCell<>() {
+            private final Button btnRate = new Button();
+            {
+                btnRate.setStyle("-fx-background-color: #F8FAFC; -fx-text-fill: #1D4ED8; -fx-border-color: #CBD5E1; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-font-size: 11.5px; -fx-font-weight: 700; -fx-padding: 2px 7px; -fx-cursor: hand;");
+                btnRate.setTooltip(new Tooltip("Click to alter Weight (100g, 250g, 1/2 kg, 1 kg) or Price"));
+                btnRate.setOnAction(e -> {
+                    SaleItem item = getTableView().getItems().get(getIndex());
+                    openWeightAndRateDialog(item);
+                });
+            }
+
+            @Override
+            protected void updateItem(Void val, boolean empty) {
+                super.updateItem(val, empty);
+                if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
+                    setGraphic(null);
+                } else {
+                    SaleItem itm = getTableView().getItems().get(getIndex());
+                    btnRate.setText(FormatUtils.formatTwoDecimals(itm.getRate()) + " ✎");
+                    setGraphic(btnRate);
+                }
+            }
+        });
 
         // Quantity Column with Inline + / - controls
         TableColumn<SaleItem, Void> colQty = new TableColumn<>("Qty");
@@ -867,6 +902,15 @@ public class SalesBillingView {
         });
 
         tableCart.getColumns().addAll(java.util.List.of(colIndex, colName, colUnit, colRate, colQty, colGst, colTotal, colAction));
+        tableCart.setRowFactory(tv -> {
+            TableRow<SaleItem> row = new TableRow<>();
+            row.setOnMouseClicked(e -> {
+                if (e.getClickCount() == 2 && !row.isEmpty()) {
+                    openWeightAndRateDialog(row.getItem());
+                }
+            });
+            return row;
+        });
         // Fit all columns in the visible width (Total must never be cut off on small screens)
         tableCart.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         colIndex.setMaxWidth(40);
@@ -1175,15 +1219,246 @@ public class SalesBillingView {
         warnIfOverStock(p);
     }
 
-    /** Pieces of this product already in the cart (boxes counted as pack size). */
+    /** Pieces / kg equivalents of this product already in the cart. */
     private int piecesInCart(Product p) {
         int pcs = 0;
         for (SaleItem it : cartItems) {
             if (it.getProductId() == p.getId()) {
-                pcs += "BOX".equalsIgnoreCase(it.getUnit()) ? it.getQty() * Math.max(1, p.getPackSize()) : it.getQty();
+                String u = it.getUnit() != null ? it.getUnit().trim().toUpperCase() : "PCS";
+                if ("BOX".equals(u)) {
+                    pcs += it.getQty() * Math.max(1, p.getPackSize());
+                } else if (u.endsWith("KG")) {
+                    try {
+                        pcs += (int) Math.round(it.getQty() * Double.parseDouble(u.substring(0, u.length() - 2).trim()));
+                    } catch (NumberFormatException ex) { pcs += it.getQty(); }
+                } else if (u.endsWith("G")) {
+                    try {
+                        pcs += (int) Math.round(it.getQty() * (Double.parseDouble(u.substring(0, u.length() - 1).trim()) / 1000.0));
+                    } catch (NumberFormatException ex) { pcs += it.getQty(); }
+                } else {
+                    pcs += it.getQty();
+                }
             }
         }
         return pcs;
+    }
+
+    private void openWeightAdjustForActiveItem() {
+        if (cartItems.isEmpty()) {
+            setStatus("Add a product to cart first, then adjust Kg / Grams / Price (F3).", false);
+            return;
+        }
+        SaleItem target = tableCart.getSelectionModel().getSelectedItem();
+        if (target == null) {
+            target = cartItems.get(cartItems.size() - 1);
+        }
+        openWeightAndRateDialog(target);
+    }
+
+    private void openWeightAndRateDialog(SaleItem item) {
+        if (item == null) return;
+        Product prod = productRepository.findById(item.getProductId()).orElse(null);
+        double catalogRate = prod != null
+                ? (isWholesaleMode && prod.getWholesaleRate() > 0 ? prod.getWholesaleRate() : prod.getSellingRate())
+                : item.getRate();
+        double catalogMrp = prod != null ? prod.getMrp() : item.getMrp();
+
+        Stage dialog = new Stage();
+        dialog.initModality(Modality.APPLICATION_MODAL);
+        if (txtBarcodeOrCode != null && txtBarcodeOrCode.getScene() != null) {
+            dialog.initOwner(txtBarcodeOrCode.getScene().getWindow());
+        }
+        dialog.setTitle("Weight (Kg / g) & Price Adjuster");
+
+        VBox root = new VBox(12);
+        root.setPadding(new Insets(16));
+        root.setStyle("-fx-background-color: #FFFFFF;");
+
+        Label lblTitle = new Label(item.getProductName());
+        lblTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
+        lblTitle.setWrapText(true);
+
+        Label lblSub = new Label("1 Kg / 1 Pc Rate: " + FormatUtils.formatCurrency(catalogRate)
+                + "   |   Click a weight below or type custom Grams / Price:");
+        lblSub.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #475569;");
+
+        TextField txtBaseRate = new TextField(FormatUtils.formatTwoDecimals(catalogRate).replace(",", ""));
+        txtBaseRate.setPromptText("1 Kg Rate");
+        TextField txtGrams = new TextField();
+        txtGrams.setPromptText("e.g. 100, 250, 500");
+        TextField txtUnitLabel = new TextField(item.getUnit() != null ? item.getUnit() : "PCS");
+        txtUnitLabel.setPromptText("e.g. 500g, 1kg, PCS");
+        TextField txtQty = new TextField(String.valueOf(item.getQty()));
+        TextField txtLineRate = new TextField(FormatUtils.formatTwoDecimals(item.getRate()).replace(",", ""));
+        Label lblLineTotal = new Label("Line Total: " + FormatUtils.formatCurrency(item.getTotal()));
+        lblLineTotal.setStyle("-fx-font-size: 14px; -fx-font-weight: 800; -fx-text-fill: #059669;");
+
+        final double[] activeRatio = {1.0};
+        String curUnitU = item.getUnit() != null ? item.getUnit().trim().toUpperCase() : "PCS";
+        if (curUnitU.endsWith("KG")) {
+            try { activeRatio[0] = Double.parseDouble(curUnitU.substring(0, curUnitU.length() - 2).trim()); } catch (NumberFormatException ignored) {}
+        } else if (curUnitU.endsWith("G")) {
+            try {
+                double gm = Double.parseDouble(curUnitU.substring(0, curUnitU.length() - 1).trim());
+                activeRatio[0] = gm / 1000.0;
+                txtGrams.setText(gm == Math.floor(gm) ? String.valueOf((int) gm) : String.valueOf(gm));
+            } catch (NumberFormatException ignored) {}
+        }
+        final boolean[] programmatic = {false};
+
+        Runnable refreshLineTotal = () -> {
+            try {
+                double r = Double.parseDouble(txtLineRate.getText().trim().replace(",", ""));
+                int q = Math.max(1, Integer.parseInt(txtQty.getText().trim()));
+                lblLineTotal.setText("Line Total: " + FormatUtils.formatCurrency(r * q));
+            } catch (Exception ignored) {
+                lblLineTotal.setText("Line Total: ₹0.00");
+            }
+        };
+
+        Runnable recalcFromRatio = () -> {
+            programmatic[0] = true;
+            try {
+                double base = Double.parseDouble(txtBaseRate.getText().trim().replace(",", ""));
+                double calc = Math.round(base * activeRatio[0] * 100.0) / 100.0;
+                txtLineRate.setText(String.format(java.util.Locale.ENGLISH, "%.2f", calc));
+                refreshLineTotal.run();
+            } catch (Exception ignored) {
+            } finally {
+                programmatic[0] = false;
+            }
+        };
+
+        // Quick weight presets
+        FlowPane presetBar = new FlowPane(6, 6);
+        Object[][] presets = {
+            {"50 g", "50g", 0.05, "50"},
+            {"100 g", "100g", 0.10, "100"},
+            {"150 g", "150g", 0.15, "150"},
+            {"200 g", "200g", 0.20, "200"},
+            {"250 g (¼ Kg)", "250g", 0.25, "250"},
+            {"500 g (½ Kg)", "500g", 0.50, "500"},
+            {"750 g (¾ Kg)", "750g", 0.75, "750"},
+            {"1 Kg", "1kg", 1.00, "1000"},
+            {"1.5 Kg", "1.5kg", 1.50, "1500"},
+            {"2 Kg", "2kg", 2.00, "2000"},
+            {"5 Kg", "5kg", 5.00, "5000"},
+            {"1 Pc (Reset)", "PCS", 1.00, ""}
+        };
+        for (Object[] pDef : presets) {
+            Button btn = new Button((String) pDef[0]);
+            String uLbl = (String) pDef[1];
+            double ratio = (Double) pDef[2];
+            String gmStr = (String) pDef[3];
+            btn.setStyle("-fx-background-color: #EEF2FF; -fx-text-fill: #3730A3; -fx-border-color: #C7D2FE; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-size: 11.5px; -fx-font-weight: 700; -fx-padding: 5px 10px; -fx-cursor: hand;");
+            btn.setOnAction(ev -> {
+                programmatic[0] = true;
+                activeRatio[0] = ratio;
+                txtUnitLabel.setText(uLbl);
+                txtGrams.setText(gmStr);
+                programmatic[0] = false;
+                recalcFromRatio.run();
+                txtLineRate.requestFocus();
+                txtLineRate.selectAll();
+            });
+            presetBar.getChildren().add(btn);
+        }
+
+        txtBaseRate.textProperty().addListener((o, ov, nv) -> {
+            if (!programmatic[0]) recalcFromRatio.run();
+        });
+        txtGrams.textProperty().addListener((o, ov, nv) -> {
+            if (programmatic[0] || nv == null || nv.isBlank()) return;
+            try {
+                double gm = Double.parseDouble(nv.trim());
+                if (gm > 0) {
+                    activeRatio[0] = gm / 1000.0;
+                    programmatic[0] = true;
+                    txtUnitLabel.setText(gm >= 1000 && gm % 1000 == 0
+                            ? ((int) (gm / 1000)) + "kg"
+                            : (gm == Math.floor(gm) ? ((int) gm) + "g" : gm + "g"));
+                    programmatic[0] = false;
+                    recalcFromRatio.run();
+                }
+            } catch (NumberFormatException ignored) {}
+        });
+        txtLineRate.textProperty().addListener((o, ov, nv) -> refreshLineTotal.run());
+        txtQty.textProperty().addListener((o, ov, nv) -> refreshLineTotal.run());
+
+        GridPane grid = new GridPane();
+        grid.setHgap(12);
+        grid.setVgap(8);
+        grid.add(new Label("1 Kg / Base Rate (₹):"), 0, 0);
+        grid.add(txtBaseRate, 1, 0);
+        grid.add(new Label("Custom Grams (g):"), 2, 0);
+        grid.add(txtGrams, 3, 0);
+        grid.add(new Label("Unit / Weight Label:"), 0, 1);
+        grid.add(txtUnitLabel, 1, 1);
+        grid.add(new Label("Qty (Packs):"), 2, 1);
+        grid.add(txtQty, 3, 1);
+        grid.add(new Label("Final Price / Rate (₹):"), 0, 2);
+        grid.add(txtLineRate, 1, 2);
+        grid.add(lblLineTotal, 2, 2, 2, 1);
+
+        Button btnCancel = new Button("Cancel (Esc)");
+        btnCancel.getStyleClass().add("btn-subtle");
+        btnCancel.setCancelButton(true);
+        btnCancel.setOnAction(e -> dialog.close());
+
+        Button btnApply = new Button("✓ Apply to Bill (Enter)");
+        btnApply.getStyleClass().add("btn-primary");
+        btnApply.setDefaultButton(true);
+        btnApply.setOnAction(e -> {
+            try {
+                double newRate = Double.parseDouble(txtLineRate.getText().trim().replace(",", ""));
+                int newQty = Math.max(1, Integer.parseInt(txtQty.getText().trim()));
+                if (newRate < 0) {
+                    AlertUtils.showWarning("Invalid Price", "Price cannot be negative.");
+                    return;
+                }
+                String newUnit = txtUnitLabel.getText().trim();
+                if (newUnit.isEmpty()) newUnit = "PCS";
+
+                item.setUnit(newUnit);
+                item.setQty(newQty);
+                item.setRate(newRate);
+                if (catalogMrp > 0) {
+                    double scaledMrp = Math.round(catalogMrp * activeRatio[0] * 100.0) / 100.0;
+                    item.setMrp(Math.max(newRate, scaledMrp));
+                } else {
+                    item.setMrp(newRate);
+                }
+                calculateItemRow(item);
+                tableCart.refresh();
+                recalculateTotals();
+                setStatus("Updated: " + item.getProductName() + " [" + newUnit + " × " + newQty + "] @ "
+                        + FormatUtils.formatCurrency(newRate), true);
+                dialog.close();
+                if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
+            } catch (NumberFormatException ex) {
+                AlertUtils.showWarning("Invalid Input", "Please enter valid numbers for Price and Qty.");
+            }
+        });
+
+        for (TextField tf : new TextField[]{txtBaseRate, txtGrams, txtUnitLabel, txtQty, txtLineRate}) {
+            com.cooldrinks.erp.ui.SelectAllOnFocus.attach(tf);
+            tf.setOnAction(ev -> btnApply.fire());
+        }
+
+        HBox actions = new HBox(10, btnCancel, btnApply);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+
+        root.getChildren().addAll(lblTitle, lblSub, presetBar, grid, actions);
+        Scene scene = new Scene(root, 560, 340);
+        try {
+            scene.getStylesheets().add(getClass().getResource("/css/styles.css").toExternalForm());
+        } catch (Exception ignored) {}
+        dialog.setScene(scene);
+        Platform.runLater(() -> {
+            txtLineRate.requestFocus();
+            txtLineRate.selectAll();
+        });
+        dialog.showAndWait();
     }
 
     /** Selling more than the stock is allowed (stock records can lag), but the cashier is told. */
@@ -1664,7 +1939,10 @@ public class SalesBillingView {
         });
 
         payStage.setScene(scene);
-        Platform.runLater(txtReceived::requestFocus);
+        Platform.runLater(() -> {
+            txtReceived.requestFocus();
+            txtReceived.selectAll();
+        });
         payStage.showAndWait();
     }
 
@@ -1993,6 +2271,9 @@ public class SalesBillingView {
             event.consume();
         } else if (event.getCode() == KeyCode.F9) {
             reprintLastBill();
+            event.consume();
+        } else if (event.getCode() == KeyCode.F3) {
+            openWeightAdjustForActiveItem();
             event.consume();
         } else if (event.getCode() == KeyCode.F2) {
             if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();

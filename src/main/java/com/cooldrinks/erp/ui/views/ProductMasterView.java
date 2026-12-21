@@ -5,6 +5,7 @@ import com.cooldrinks.erp.model.Product;
 import com.cooldrinks.erp.repository.CategoryRepository;
 import com.cooldrinks.erp.repository.ProductRepository;
 import com.cooldrinks.erp.utils.AlertUtils;
+import com.cooldrinks.erp.utils.ExcelProductImporter;
 import com.cooldrinks.erp.utils.FormatUtils;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleIntegerProperty;
@@ -74,10 +75,22 @@ public class ProductMasterView {
             refreshData();
         }).show(root.getScene().getWindow()));
 
+        MenuButton btnExcelMenu = new MenuButton("Excel");
+        btnExcelMenu.getStyleClass().add("btn-subtle");
+        btnExcelMenu.setMinWidth(Region.USE_PREF_SIZE);
+        MenuItem miExport = new MenuItem("Export Products (.xlsx)");
+        miExport.setOnAction(e -> exportExcelProducts());
+        MenuItem miImport = new MenuItem("Import Products (.xlsx)");
+        miImport.setOnAction(e -> importExcelProducts());
+        MenuItem miSample = new MenuItem("Sample Template");
+        miSample.setOnAction(e -> downloadSampleExcelTemplate());
+        btnExcelMenu.getItems().addAll(miExport, miImport, miSample);
+
         Button btnAddProduct = new Button("+ Add Product");
         btnAddProduct.getStyleClass().add("btn-primary");
+        btnAddProduct.setMinWidth(Region.USE_PREF_SIZE);
         btnAddProduct.setOnAction(e -> showProductForm(null));
-        titleRow.getChildren().addAll(lblPageHead, lblCount, titleSpacer, btnManageCategories, btnAddProduct);
+        titleRow.getChildren().addAll(lblPageHead, lblCount, titleSpacer, btnExcelMenu, btnManageCategories, btnAddProduct);
 
         HBox toolbar = new HBox(10);
         toolbar.setAlignment(Pos.CENTER_LEFT);
@@ -465,7 +478,36 @@ public class ProductMasterView {
         Region headSpacer = new Region();
         HBox.setHgrow(headSpacer, Priority.ALWAYS);
 
-        String initialCode = existing != null ? existing.getCode() : productRepository.generateNextProductCode();
+        ComboBox<String> comboCat = new ComboBox<>();
+        comboCat.setEditable(true);
+        comboCat.setPromptText("Select or type category");
+        comboCat.setStyle("-fx-padding: 0 2px 0 2px;");
+        comboCat.setMaxWidth(Double.MAX_VALUE);
+        comboCat.setMinHeight(33);
+        comboCat.setPrefHeight(33);
+        HBox.setHgrow(comboCat, Priority.ALWAYS);
+
+        List<String> dbCats = categoryRepository.findAllNames();
+        if (dbCats.isEmpty()) {
+            categoryRepository.getOrCreateCategory("General");
+            dbCats = categoryRepository.findAllNames();
+        }
+        comboCat.getItems().setAll(dbCats);
+        if (existing != null && existing.getCategoryName() != null && !existing.getCategoryName().trim().isEmpty()) {
+            comboCat.setValue(existing.getCategoryName());
+        } else {
+            String activeFilterCat = comboCategoryFilter != null ? comboCategoryFilter.getValue() : null;
+            if (activeFilterCat != null && !"All Categories".equals(activeFilterCat) && comboCat.getItems().contains(activeFilterCat)) {
+                comboCat.setValue(activeFilterCat);
+            } else if (!comboCat.getItems().isEmpty()) {
+                comboCat.getSelectionModel().select(0);
+            }
+        }
+
+        // Auto-generate serial product code for the chosen category
+        String initialCode = existing != null
+                ? existing.getCode()
+                : productRepository.generateNextProductCodeForCategory(comboCat.getValue());
         Label lblCodeBadge = new Label("CODE: " + initialCode);
         lblCodeBadge.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #1D4ED8; -fx-font-weight: 800; -fx-font-size: 12px; -fx-padding: 5px 12px; -fx-background-radius: 16px; -fx-border-color: #BFDBFE; -fx-border-radius: 16px;");
 
@@ -478,7 +520,29 @@ public class ProductMasterView {
 
         TextField txtCode = new TextField(initialCode);
         txtCode.setPromptText("e.g. 101");
-        txtCode.textProperty().addListener((o, a, b) -> lblCodeBadge.setText("CODE: " + (b == null || b.isBlank() ? "-" : b.trim())));
+
+        final boolean[] manualCodeEdit = {false};
+        final boolean[] updatingCode = {false};
+        txtCode.textProperty().addListener((o, a, b) -> {
+            lblCodeBadge.setText("CODE: " + (b == null || b.isBlank() ? "-" : b.trim()));
+            if (existing == null && !updatingCode[0]) {
+                manualCodeEdit[0] = b != null && !b.trim().isEmpty();
+            }
+        });
+        if (existing == null) {
+            Runnable refreshCodeForCategory = () -> {
+                if (manualCodeEdit[0]) return;
+                String chosenCat = comboCat.getValue();
+                if ((chosenCat == null || chosenCat.isBlank()) && comboCat.getEditor() != null) {
+                    chosenCat = comboCat.getEditor().getText();
+                }
+                String next = productRepository.generateNextProductCodeForCategory(chosenCat);
+                updatingCode[0] = true;
+                txtCode.setText(next);
+                updatingCode[0] = false;
+            };
+            comboCat.valueProperty().addListener((o, ov, nv) -> refreshCodeForCategory.run());
+        }
 
         TextField txtBarcode = new TextField(existing != null && existing.getBarcode() != null ? existing.getBarcode() : "");
         txtBarcode.setPromptText("Scan barcode (optional)");
@@ -538,27 +602,6 @@ public class ProductMasterView {
 
         TextField txtTags = new TextField(existing != null && existing.getTags() != null ? existing.getTags() : "");
         txtTags.setPromptText("Short search words staff type, e.g. arisi rice ponni");
-
-        ComboBox<String> comboCat = new ComboBox<>();
-        comboCat.setEditable(true);
-        comboCat.setPromptText("Select or type category");
-        comboCat.setStyle("-fx-padding: 0 2px 0 2px;");
-        comboCat.setMaxWidth(Double.MAX_VALUE);
-        comboCat.setMinHeight(33);
-        comboCat.setPrefHeight(33);
-        HBox.setHgrow(comboCat, Priority.ALWAYS);
-
-        List<String> dbCats = categoryRepository.findAllNames();
-        if (dbCats.isEmpty()) {
-            categoryRepository.getOrCreateCategory("General");
-            dbCats = categoryRepository.findAllNames();
-        }
-        comboCat.getItems().setAll(dbCats);
-        if (existing != null && existing.getCategoryName() != null && !existing.getCategoryName().trim().isEmpty()) {
-            comboCat.setValue(existing.getCategoryName());
-        } else if (!comboCat.getItems().isEmpty()) {
-            comboCat.getSelectionModel().select(0);
-        }
 
         Button btnQuickAddCat = new Button("+");
         btnQuickAddCat.getStyleClass().add("btn-subtle");
@@ -947,5 +990,62 @@ public class ProductMasterView {
         formStage.setScene(scene);
         Platform.runLater(txtName::requestFocus);
         formStage.showAndWait();
+    }
+
+    private void exportExcelProducts() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save Products Excel");
+        chooser.setInitialFileName("products_master_" + System.currentTimeMillis() + ".xlsx");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Excel Files", "*.xlsx"));
+        File file = chooser.showSaveDialog(tableProducts.getScene().getWindow());
+
+        if (file != null) {
+            boolean ok = ExcelProductImporter.exportProductsToExcel(file, productRepository);
+            if (ok) {
+                AlertUtils.showSuccess("Exported", "All products exported to " + file.getName() + " successfully.");
+            } else {
+                AlertUtils.showError("Export Failed", "Could not export products to Excel.");
+            }
+        }
+    }
+
+    private void importExcelProducts() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Select Products Excel File (.xlsx / .xls)");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Excel Files", "*.xlsx", "*.xls"));
+        File file = chooser.showOpenDialog(tableProducts.getScene().getWindow());
+
+        if (file != null) {
+            ExcelProductImporter.ImportResult result = ExcelProductImporter.importProductsFromExcel(file, productRepository);
+            if (result.getSuccessCount() > 0) {
+                String msg = String.format("Added: %d  |  Updated: %d  |  Failed: %d",
+                        result.getInsertedCount(), result.getUpdatedCount(), result.getFailedCount());
+                if (!result.getErrors().isEmpty()) {
+                    msg += "\n\nNotes:\n" + result.getErrors().stream().limit(5).collect(Collectors.joining("\n"));
+                }
+                AlertUtils.showSuccess("Products Imported", msg);
+                reloadCategoryFilter();
+                refreshData();
+            } else {
+                AlertUtils.showError("Import Failed", "No products were imported.\n" + String.join("\n", result.getErrors().stream().limit(8).toList()));
+            }
+        }
+    }
+
+    private void downloadSampleExcelTemplate() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save Sample Products Excel Template");
+        chooser.setInitialFileName("Sample_Products_Import_Template.xlsx");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Excel Files", "*.xlsx"));
+        File file = chooser.showSaveDialog(tableProducts.getScene().getWindow());
+
+        if (file != null) {
+            boolean ok = ExcelProductImporter.generateSampleTemplate(file);
+            if (ok) {
+                AlertUtils.showSuccess("Template Saved", "Sample products template saved to " + file.getName());
+            } else {
+                AlertUtils.showError("Save Failed", "Could not generate sample template.");
+            }
+        }
     }
 }

@@ -5,6 +5,7 @@ import com.cooldrinks.erp.repository.CustomerFinanceRepository;
 import com.cooldrinks.erp.repository.CustomerFinanceRepository.CustomerPeriodStats;
 import com.cooldrinks.erp.repository.CustomerRepository;
 import com.cooldrinks.erp.utils.AlertUtils;
+import com.cooldrinks.erp.utils.ExcelCustomerImporter;
 import com.cooldrinks.erp.utils.FormatUtils;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleDoubleProperty;
@@ -18,9 +19,11 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.io.File;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -167,12 +170,23 @@ public class CustomerMasterView {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
+        MenuButton btnExcelMenu = new MenuButton("Excel");
+        btnExcelMenu.getStyleClass().add("btn-subtle");
+        btnExcelMenu.setMinWidth(Region.USE_PREF_SIZE);
+        MenuItem miExport = new MenuItem("Export Customers (.xlsx)");
+        miExport.setOnAction(e -> exportExcelCustomers());
+        MenuItem miImport = new MenuItem("Import Customers (.xlsx)");
+        miImport.setOnAction(e -> importExcelCustomers());
+        MenuItem miSample = new MenuItem("Sample Template");
+        miSample.setOnAction(e -> downloadSampleExcelTemplate());
+        btnExcelMenu.getItems().addAll(miExport, miImport, miSample);
+
         Button btnNewCustomer = new Button("+ ADD CUSTOMER");
         btnNewCustomer.getStyleClass().add("btn-primary");
         btnNewCustomer.setMinWidth(Region.USE_PREF_SIZE);
         btnNewCustomer.setOnAction(e -> showCustomerFormDialog(null));
 
-        toolbar.getChildren().addAll(txtSearch, periodBar, btnDueOnly, lblCount, spacer, btnNewCustomer);
+        toolbar.getChildren().addAll(txtSearch, periodBar, btnDueOnly, lblCount, spacer, btnExcelMenu, btnNewCustomer);
 
         tableCustomers = createCustomersTable(false);
         VBox.setVgrow(tableCustomers, Priority.ALWAYS);
@@ -603,5 +617,61 @@ public class CustomerMasterView {
         dialog.setScene(scene);
         Platform.runLater(txtName::requestFocus);
         dialog.showAndWait();
+    }
+
+    private void exportExcelCustomers() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save Customers Excel");
+        chooser.setInitialFileName("customers_master_" + System.currentTimeMillis() + ".xlsx");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Excel Files", "*.xlsx"));
+        File file = chooser.showSaveDialog(tableCustomers.getScene().getWindow());
+
+        if (file != null) {
+            boolean ok = ExcelCustomerImporter.exportCustomersToExcel(file, customerRepository);
+            if (ok) {
+                AlertUtils.showSuccess("Exported", "Customers master exported to " + file.getName() + " successfully.");
+            } else {
+                AlertUtils.showError("Export Failed", "Could not export customers to Excel.");
+            }
+        }
+    }
+
+    private void importExcelCustomers() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Select Customers Excel File (.xlsx / .xls)");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Excel Files", "*.xlsx", "*.xls"));
+        File file = chooser.showOpenDialog(tableCustomers.getScene().getWindow());
+
+        if (file != null) {
+            ExcelCustomerImporter.ImportResult result = ExcelCustomerImporter.importCustomersFromExcel(file, customerRepository);
+            if (result.getSuccessCount() > 0) {
+                String msg = String.format("Added: %d  |  Updated: %d  |  Failed: %d",
+                        result.getInsertedCount(), result.getUpdatedCount(), result.getFailedCount());
+                if (!result.getErrors().isEmpty()) {
+                    msg += "\n\nNotes:\n" + result.getErrors().stream().limit(5).collect(Collectors.joining("\n"));
+                }
+                AlertUtils.showSuccess("Customers Imported", msg);
+                refreshData();
+            } else {
+                AlertUtils.showError("Import Failed", "No customers were imported.\n" + String.join("\n", result.getErrors().stream().limit(8).toList()));
+            }
+        }
+    }
+
+    private void downloadSampleExcelTemplate() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save Sample Customers Import Excel Template");
+        chooser.setInitialFileName("Sample_Customers_Import_Template.xlsx");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Excel Files", "*.xlsx"));
+        File file = chooser.showSaveDialog(tableCustomers.getScene().getWindow());
+
+        if (file != null) {
+            boolean ok = ExcelCustomerImporter.generateSampleTemplate(file);
+            if (ok) {
+                AlertUtils.showSuccess("Template Saved", "Sample customer import template saved to " + file.getName());
+            } else {
+                AlertUtils.showError("Save Failed", "Could not generate sample template.");
+            }
+        }
     }
 }

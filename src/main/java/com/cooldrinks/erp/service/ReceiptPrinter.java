@@ -335,6 +335,10 @@ public class ReceiptPrinter {
                 if (it.getMrp() > it.getRate() + 0.005) sb.append("MRP ").append(money(it.getMrp())).append(" | ");
                 sb.append(w.rate()).append(" ").append(money(it.getRate())).append(" | ").append(w.qty()).append(" ").append(it.getQty());
                 if ("BOX".equalsIgnoreCase(it.getUnit())) sb.append(" ").append(w.box());
+                else if (it.getUnit() != null && !it.getUnit().isBlank()
+                        && !"PCS".equalsIgnoreCase(it.getUnit()) && !"WS".equalsIgnoreCase(it.getUnit())) {
+                    sb.append(" (").append(it.getUnit()).append(")");
+                }
                 sb.append("\n");
                 totalMrp += (it.getMrp() > 0 ? Math.max(it.getMrp(), it.getRate()) : it.getRate()) * it.getQty();
             }
@@ -541,7 +545,7 @@ public class ReceiptPrinter {
 
         // Table column widths (sum == innerW)
         double snoW = narrow ? 18 : 22;
-        double qtyW = narrow ? 18 : 22;
+        double qtyW = narrow ? 24 : 28;
         double amtW = narrow ? 40 : 46;
         double itemW = Math.max(40, innerW - snoW - qtyW - amtW);
 
@@ -584,9 +588,18 @@ public class ReceiptPrinter {
             subLbl.setMaxWidth(itemW - 4);
             itemCellContent.getChildren().add(subLbl);
 
-            String qtyText = String.valueOf(it.getQty()) + ("BOX".equalsIgnoreCase(it.getUnit()) ? "\n" + w.box() : "");
-            Label qtyLbl = label(qtyText, family, base - 0.2, false);
+            String unitU = nz(it.getUnit()).toUpperCase();
+            String qtyText;
+            if ("BOX".equals(unitU)) {
+                qtyText = it.getQty() + "\n" + w.box();
+            } else if (!unitU.isEmpty() && !"PCS".equals(unitU) && !"WS".equals(unitU)) {
+                qtyText = it.getQty() == 1 ? nz(it.getUnit()) : it.getQty() + "×\n" + nz(it.getUnit());
+            } else {
+                qtyText = String.valueOf(it.getQty());
+            }
+            Label qtyLbl = label(qtyText, family, base - 0.7, false);
             qtyLbl.setTextAlignment(TextAlignment.CENTER);
+            qtyLbl.setWrapText(false);
 
             Label amtLbl = label(money(it.getTotal()), family, base, true);
             amtLbl.setWrapText(false);

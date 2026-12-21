@@ -724,16 +724,29 @@ public class SalesRepository {
     }
 
     private int calculateStockPieceQty(Connection conn, int productId, String unit, int qty) throws SQLException {
-        if (unit != null && (unit.toUpperCase().contains("BOX") || unit.toUpperCase().contains("CASE") || unit.toUpperCase().contains("CRATE"))) {
-            String sql = "SELECT pack_size FROM products WHERE id = ?;";
-            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-                pstmt.setInt(1, productId);
-                try (ResultSet rs = pstmt.executeQuery()) {
-                    if (rs.next()) {
-                        int pack = rs.getInt("pack_size");
-                        return qty * (pack > 0 ? pack : 1);
+        if (unit != null) {
+            String u = unit.trim().toUpperCase();
+            if (u.contains("BOX") || u.contains("CASE") || u.contains("CRATE")) {
+                String sql = "SELECT pack_size FROM products WHERE id = ?;";
+                try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                    pstmt.setInt(1, productId);
+                    try (ResultSet rs = pstmt.executeQuery()) {
+                        if (rs.next()) {
+                            int pack = rs.getInt("pack_size");
+                            return qty * (pack > 0 ? pack : 1);
+                        }
                     }
                 }
+            } else if (u.endsWith("KG")) {
+                try {
+                    double kg = Double.parseDouble(u.substring(0, u.length() - 2).trim());
+                    return (int) Math.round(qty * kg);
+                } catch (NumberFormatException ignored) {}
+            } else if (u.endsWith("G")) {
+                try {
+                    double gm = Double.parseDouble(u.substring(0, u.length() - 1).trim());
+                    return (int) Math.round(qty * (gm / 1000.0));
+                } catch (NumberFormatException ignored) {}
             }
         }
         return qty;

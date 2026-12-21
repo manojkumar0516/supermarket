@@ -21,7 +21,7 @@ public class ProductRepository {
             LEFT JOIN brands b ON p.brand_id = b.id
             LEFT JOIN categories c ON p.category_id = c.id
             LEFT JOIN units u ON p.unit_id = u.id
-            ORDER BY p.name ASC;
+            ORDER BY CASE WHEN p.code GLOB '[0-9]*' THEN 0 ELSE 1 END, CAST(p.code AS INTEGER) ASC, p.name ASC;
         """;
         try (Connection conn = DatabaseManager.getConnection();
              Statement stmt = conn.createStatement();
@@ -287,21 +287,112 @@ public class ProductRepository {
         return Optional.empty();
     }
 
+    /**
+     * Generates the next numeric product code continuing from the most recently added product,
+     * skipping any already-used codes.
+     */
     public String generateNextProductCode() {
-        String sql = "SELECT MAX(CAST(code AS INTEGER)) FROM products WHERE code GLOB '[0-9]*';";
-        try (Connection conn = DatabaseManager.getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
-            if (rs.next()) {
-                int max = rs.getInt(1);
-                if (max >= 100) {
-                    return String.valueOf(max + 1);
+        return generateNextProductCodeForCategory(null);
+    }
+
+    /**
+     * Generates the next serial numeric product code inside the given category's number range
+     * (e.g. Fruits & Vegetables 013 -> 014, Soap Items 621 -> 622, Stationery 1760 -> 1761).
+     * For a brand-new empty category, picks the next unused 100-item block (1401, 1801, 1901...).
+     */
+    public String generateNextProductCodeForCategory(String categoryName) {
+        try (Connection conn = DatabaseManager.getConnection()) {
+            if (categoryName != null && !categoryName.isBlank()) {
+                String catSql = """
+                    SELECT p.code FROM products p
+                    JOIN categories c ON p.category_id = c.id
+                    WHERE LOWER(c.name) = LOWER(?) AND p.code GLOB '[0-9]*';
+                """;
+                long maxNum = -1;
+                String maxCode = null;
+                try (PreparedStatement ps = conn.prepareStatement(catSql)) {
+                    ps.setString(1, categoryName.trim());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            String codeStr = rs.getString(1);
+                            if (codeStr == null || codeStr.isBlank()) continue;
+                            long val = Long.parseLong(codeStr.trim());
+                            if (val > maxNum) {
+                                maxNum = val;
+                                maxCode = codeStr.trim();
+                            }
+                        }
+                    }
+                }
+
+                if (maxCode != null) {
+                    boolean zeroPadded = maxCode.startsWith("0") && maxCode.length() > 1;
+                    int padWidth = maxCode.length();
+                    return findNextUnusedCode(conn, maxNum + 1, zeroPadded, padWidth);
+                }
+
+                // Empty / brand-new category: allocate next unused 100-block (skipping 1500-1799 stationery range)
+                java.util.Set<Long> usedNums = loadAllNumericCodes(conn);
+                for (long base = 100; base <= 99000; base += 100) {
+                    if (base >= 1500 && base <= 1799) continue;
+                    boolean blockFree = true;
+                    for (long x = base; x < base + 100; x++) {
+                        if (usedNums.contains(x)) {
+                            blockFree = false;
+                            break;
+                        }
+                    }
+                    if (blockFree) {
+                        return String.valueOf(base + 1);
+                    }
                 }
             }
-        } catch (SQLException e) {
-            logger.error("Error generating next product code", e);
+
+            // Fallback: continue after most recently inserted numeric product
+            String lastSql = "SELECT code FROM products WHERE code GLOB '[0-9]*' ORDER BY id DESC LIMIT 1;";
+            try (Statement stmt = conn.createStatement();
+                 ResultSet rs = stmt.executeQuery(lastSql)) {
+                if (rs.next()) {
+                    String lastCode = rs.getString(1);
+                    if (lastCode != null && !lastCode.isBlank()) {
+                        String trimmed = lastCode.trim();
+                        return findNextUnusedCode(conn, Long.parseLong(trimmed) + 1,
+                                trimmed.startsWith("0") && trimmed.length() > 1, trimmed.length());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            logger.error("Error generating next product code for category: {}", categoryName, e);
         }
         return "101";
+    }
+
+    private String findNextUnusedCode(Connection conn, long startNum, boolean zeroPadded, int padWidth) throws SQLException {
+        for (int attempt = 0; attempt < 500; attempt++) {
+            long num = startNum + attempt;
+            String candidate = zeroPadded ? String.format("%0" + padWidth + "d", num) : String.valueOf(num);
+            try (PreparedStatement chk = conn.prepareStatement("SELECT 1 FROM products WHERE code = ? LIMIT 1;")) {
+                chk.setString(1, candidate);
+                try (ResultSet crs = chk.executeQuery()) {
+                    if (!crs.next()) return candidate;
+                }
+            }
+        }
+        return String.valueOf(startNum);
+    }
+
+    private java.util.Set<Long> loadAllNumericCodes(Connection conn) throws SQLException {
+        java.util.Set<Long> used = new java.util.HashSet<>();
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT code FROM products WHERE code GLOB '[0-9]*';")) {
+            while (rs.next()) {
+                String s = rs.getString(1);
+                if (s != null && !s.isBlank()) {
+                    try { used.add(Long.parseLong(s.trim())); } catch (NumberFormatException ignored) {}
+                }
+            }
+        }
+        return used;
     }
 
     public Optional<Product> findById(int id) {

@@ -515,7 +515,12 @@ public class SupplierMasterView {
         if (file != null) {
             ExcelSupplierImporter.ImportResult result = ExcelSupplierImporter.importSuppliersFromExcel(file, supplierRepository);
             if (result.getSuccessCount() > 0) {
-                AlertUtils.showSuccess("Import Successful", String.format("Successfully imported %d suppliers!\nFailed: %d", result.getSuccessCount(), result.getFailedCount()));
+                String msg = String.format("Added: %d  |  Updated: %d  |  Failed: %d",
+                        result.getInsertedCount(), result.getUpdatedCount(), result.getFailedCount());
+                if (!result.getErrors().isEmpty()) {
+                    msg += "\n\nNotes:\n" + result.getErrors().stream().limit(5).collect(Collectors.joining("\n"));
+                }
+                AlertUtils.showSuccess("Import Successful", msg);
                 load();
             } else {
                 AlertUtils.showError("Import Failed", "No suppliers were imported. Errors: " + String.join("\n", result.getErrors()));
