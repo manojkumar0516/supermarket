@@ -12,6 +12,7 @@ import java.sql.Statement;
 public class DatabaseManager {
     private static final Logger logger = LoggerFactory.getLogger(DatabaseManager.class);
     private static String dbUrl;
+    private static volatile boolean walConfigured = false;
 
     static {
         try {
@@ -28,10 +29,12 @@ public class DatabaseManager {
     public static Connection getConnection() throws SQLException {
         Connection conn = DriverManager.getConnection(dbUrl);
         try (Statement stmt = conn.createStatement()) {
-            stmt.execute("PRAGMA foreign_keys = ON;");
-            stmt.execute("PRAGMA journal_mode = WAL;");
-            stmt.execute("PRAGMA synchronous = NORMAL;");
-            stmt.execute("PRAGMA busy_timeout = 5000;");
+            if (!walConfigured) {
+                stmt.execute("PRAGMA journal_mode = WAL;");
+                stmt.execute("PRAGMA synchronous = NORMAL;");
+                walConfigured = true;
+            }
+            stmt.execute("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
         }
         return conn;
     }

@@ -367,6 +367,10 @@ public class SettingsView {
                 curLang == ReceiptPrinter.BillLanguage.BILINGUAL ? 1
                         : (curLang == ReceiptPrinter.BillLanguage.EN ? 2 : 0));
 
+        ComboBox<String> comboLogoPrint = new ComboBox<>();
+        comboLogoPrint.getItems().addAll("Without Logo (Default)", "With Shop Logo");
+        comboLogoPrint.getSelectionModel().select(company.isPrintLogo() ? 1 : 0);
+
         CheckBox chkAuto = new CheckBox("Print receipt automatically after every bill");
         chkAuto.setSelected(company.isAutoPrint());
 
@@ -374,14 +378,15 @@ public class SettingsView {
         chkEscPos.setSelected(ReceiptPrinter.isEscPosDirect());
 
         Label lblHelp = new Label("Tip: install your receipt printer in Windows or macOS first, select it once above, and click Save Printer Settings.\n"
-                + "If text still looks light on your TVS RP thermal printer, tick 'Direct ESC/POS Mode' above and click Test Print.");
+                + "All bills are centered automatically on 58mm / 80mm paper. Use Logo option above to print With Logo or Without Logo.");
         lblHelp.getStyleClass().add("points-hint");
 
         grid.add(new Label("Receipt printer:"), 0, 0); grid.add(comboPrinter, 1, 0);
         grid.add(new Label("Paper width:"), 0, 1);     grid.add(comboPaper, 1, 1);
         grid.add(new Label("Bill language:"), 0, 2);   grid.add(comboBillLang, 1, 2);
-        grid.add(chkAuto, 0, 3, 2, 1);
-        grid.add(chkEscPos, 0, 4, 2, 1);
+        grid.add(new Label("Bill logo:"), 0, 3);       grid.add(comboLogoPrint, 1, 3);
+        grid.add(chkAuto, 0, 4, 2, 1);
+        grid.add(chkEscPos, 0, 5, 2, 1);
 
         java.util.function.Supplier<CompanySettings> collect = () -> {
             int langIdx = comboBillLang.getSelectionModel().getSelectedIndex();
@@ -391,6 +396,7 @@ public class SettingsView {
             CompanySettings fresh = settingsRepository.getCompanySettings();
             fresh.setReceiptPrinter(DEFAULT.equals(comboPrinter.getValue()) ? null : comboPrinter.getValue());
             fresh.setReceiptWidthMm(comboPaper.getSelectionModel().getSelectedIndex() == 1 ? 58 : 80);
+            fresh.setPrintLogo(comboLogoPrint.getSelectionModel().getSelectedIndex() == 1);
             fresh.setAutoPrint(chkAuto.isSelected());
             return fresh;
         };
@@ -615,61 +621,82 @@ public class SettingsView {
 
         dbCard.getChildren().addAll(lblTitle, lblDesc, dbActions, lblRecent, recentBackupsBox);
 
-        // 2. Transfer Data Between Computers (.zip Portable Bundle)
+        // 2. One-Click Secure Transfer Between Any Computers (.apos AES-256 Encrypted Bundle)
         VBox transferCard = new VBox(12);
-        transferCard.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #E2E8F0; -fx-border-radius: 10px; -fx-background-radius: 10px; -fx-padding: 16px;");
+        transferCard.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #93C5FD; -fx-border-width: 1.5px; -fx-border-radius: 10px; -fx-background-radius: 10px; -fx-padding: 16px;");
 
-        Label lblTransferTitle = new Label("Transfer Store Data Between Computers (.zip)");
-        lblTransferTitle.setStyle("-fx-font-weight: 800; -fx-font-size: 14px; -fx-text-fill: #0F172A;");
+        Label lblTransferTitle = new Label("One-Click Secure Database Export & Import (Any Computer)");
+        lblTransferTitle.setStyle("-fx-font-weight: 800; -fx-font-size: 14px; -fx-text-fill: #1D4ED8;");
 
-        Label lblTransferDesc = new Label("Move your entire store (database, product photos, and shop logo) to another Mac or Windows PC in a single portable .zip file.");
+        Label lblTransferDesc = new Label("Move your entire store (database, bills, electricity logs, product photos, and shop logo) to any Windows or Mac computer using an AES-256 encrypted + SHA-256 verified .apos file.");
         lblTransferDesc.setWrapText(true);
         lblTransferDesc.setStyle("-fx-text-fill: #64748B; -fx-font-size: 12px;");
+
+        PasswordField txtPassOpt = new PasswordField();
+        txtPassOpt.setPromptText("Optional backup password (leave blank for instant 1-Click Auto-Secure)");
+        txtPassOpt.setPrefWidth(340);
 
         HBox transferActions = new HBox(10);
         transferActions.setAlignment(Pos.CENTER_LEFT);
 
-        Button btnExportZip = new Button("Export Store Data (.zip)");
-        btnExportZip.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("download", "#FFFFFF"));
-        btnExportZip.getStyleClass().add("btn-success");
-        btnExportZip.setOnAction(e -> {
+        Button btnExportSecure = new Button("1-Click Secure Export (.apos)");
+        btnExportSecure.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("download", "#FFFFFF"));
+        btnExportSecure.getStyleClass().add("btn-success");
+        btnExportSecure.setOnAction(e -> {
             FileChooser fc = new FileChooser();
-            fc.setTitle("Export Portable Store Bundle (.zip)");
+            fc.setTitle("Export Secure Store Bundle (.apos)");
             String stamp = java.time.LocalDate.now().toString();
-            fc.setInitialFileName("anachi_store_backup_" + stamp + ".zip");
-            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Portable Store Bundle (*.zip)", "*.zip"));
+            fc.setInitialFileName("annachi_secure_backup_" + stamp + ".apos");
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Secure Store Backup (*.apos)", "*.apos"));
             File dest = fc.showSaveDialog(root.getScene() != null ? root.getScene().getWindow() : null);
             if (dest == null) return;
+            if (!dest.getName().toLowerCase().endsWith(".apos")) {
+                dest = new File(dest.getParentFile(), dest.getName() + ".apos");
+            }
             try {
-                File out = BackupService.exportPortableBundle(dest);
-                AlertUtils.showSuccess("Export Complete", "Portable store bundle saved to:\n" + out.getAbsolutePath() + "\n\nCopy this .zip to the other computer and click 'Import Store Data (.zip)'.");
+                File out = BackupService.exportSecureBundle(dest, txtPassOpt.getText());
+                AlertUtils.showSuccess("Secure Export Complete", "AES-256 encrypted bundle saved to:\n" + out.getAbsolutePath() + "\n\nCopy this .apos file to any computer and click '1-Click Secure Import'.");
             } catch (Exception ex) {
-                AlertUtils.showError("Export Failed", "Could not export store bundle: " + ex.getMessage());
+                AlertUtils.showError("Export Failed", "Could not export secure bundle: " + ex.getMessage());
             }
         });
 
-        Button btnImportZip = new Button("Import Store Data (.zip)");
-        btnImportZip.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("upload", "#1E293B"));
-        btnImportZip.getStyleClass().add("btn-subtle");
-        btnImportZip.setOnAction(e -> {
+        Button btnImportSecure = new Button("1-Click Secure Import (.apos / .zip / .db)");
+        btnImportSecure.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("upload", "#1E293B"));
+        btnImportSecure.getStyleClass().add("btn-primary");
+        btnImportSecure.setOnAction(e -> {
             FileChooser fc = new FileChooser();
-            fc.setTitle("Import Portable Store Bundle (.zip)");
-            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Portable Store Bundle (*.zip)", "*.zip"));
+            fc.setTitle("Import Store Backup (.apos / .zip / .db)");
+            fc.getExtensionFilters().addAll(
+                    new FileChooser.ExtensionFilter("All Store Backups (*.apos, *.zip, *.db)", "*.apos", "*.zip", "*.db"),
+                    new FileChooser.ExtensionFilter("Secure Backup (*.apos)", "*.apos"),
+                    new FileChooser.ExtensionFilter("Portable Bundle (*.zip)", "*.zip"));
             File src = fc.showOpenDialog(root.getScene() != null ? root.getScene().getWindow() : null);
             if (src == null) return;
-            if (AlertUtils.showConfirmation("Import Store Data",
-                    "Import database, product photos, and shop logo from:\n" + src.getName() + "\n\nA safety snapshot of your current data will be saved first.")) {
-                if (BackupService.importPortableBundle(src)) {
+            if (AlertUtils.showConfirmation("One-Click Secure Import",
+                    "Verify & import database, product photos, and shop logo from:\n" + src.getName() + "\n\nA safety snapshot of your current data will be saved automatically first.")) {
+                String pass = txtPassOpt.getText();
+                if (BackupService.requiresCustomPassword(src) && (pass == null || pass.isBlank())) {
+                    TextInputDialog dlg = new TextInputDialog();
+                    dlg.setTitle("Backup Password Required");
+                    dlg.setHeaderText("This secure backup is locked with a custom password.");
+                    dlg.setContentText("Enter backup password:");
+                    pass = dlg.showAndWait().orElse("");
+                }
+                BackupService.ImportResult res = BackupService.importAnyBackup(src, pass);
+                if (res.ok()) {
                     refreshRecentBackups.run();
-                    AlertUtils.showSuccess("Import Complete", "Store data imported from " + src.getName() + ".\nPlease restart the app to reload all screens.");
+                    AlertUtils.showSuccess("Import Complete", res.message() + "\nPlease restart the app to reload all screens.");
                 } else {
-                    AlertUtils.showError("Import Failed", "The selected .zip file did not contain a valid SQLite database.");
+                    AlertUtils.showError("Import Failed", res.message());
                 }
             }
         });
 
-        transferActions.getChildren().addAll(btnExportZip, btnImportZip);
-        transferCard.getChildren().addAll(lblTransferTitle, lblTransferDesc, transferActions);
+        transferActions.getChildren().addAll(btnExportSecure, btnImportSecure);
+        HBox passRowSettings = new HBox(10, new Label("Security Key:"), txtPassOpt);
+        passRowSettings.setAlignment(Pos.CENTER_LEFT);
+        transferCard.getChildren().addAll(lblTransferTitle, lblTransferDesc, passRowSettings, transferActions);
 
         // 3. Fresh Start / Clear Dummy Data
         VBox resetCard = new VBox(10);

@@ -746,6 +746,7 @@ public class DatabaseInitializer {
             "ALTER TABLE company_settings ADD COLUMN receipt_printer TEXT;",
             "ALTER TABLE company_settings ADD COLUMN receipt_width_mm INTEGER DEFAULT 80;",
             "ALTER TABLE company_settings ADD COLUMN auto_print INTEGER DEFAULT 0;",
+            "ALTER TABLE company_settings ADD COLUMN print_logo INTEGER DEFAULT 0;",
             // Billing: customer mobile number required on every bill
             "ALTER TABLE company_settings ADD COLUMN mobile_required INTEGER DEFAULT 1;"
         };
@@ -756,6 +757,96 @@ public class DatabaseInitializer {
                 // column already exists
             }
         }
+        stmt.execute("""
+            CREATE TABLE IF NOT EXISTS electricity_readings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                reading_date TEXT NOT NULL UNIQUE,
+                morning_start REAL DEFAULT 0.0,
+                morning_end REAL DEFAULT 0.0,
+                morning_units REAL DEFAULT 0.0,
+                evening_start REAL DEFAULT 0.0,
+                evening_end REAL DEFAULT 0.0,
+                evening_units REAL DEFAULT 0.0,
+                total_units REAL DEFAULT 0.0,
+                unit_rate REAL DEFAULT 8.5,
+                total_cost REAL DEFAULT 0.0,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """);
+        stmt.execute("""
+            CREATE TABLE IF NOT EXISTS electricity_monthly_bills (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                bill_month TEXT NOT NULL,
+                start_date TEXT NOT NULL,
+                end_date TEXT NOT NULL,
+                start_reading REAL DEFAULT 0.0,
+                end_reading REAL DEFAULT 0.0,
+                total_units REAL DEFAULT 0.0,
+                unit_rate REAL DEFAULT 8.5,
+                fixed_charge REAL DEFAULT 0.0,
+                total_amount REAL DEFAULT 0.0,
+                status TEXT DEFAULT 'UNPAID',
+                paid_date TEXT,
+                notes TEXT,
+                tariff_type TEXT DEFAULT 'COMMERCIAL',
+                slab_breakdown TEXT,
+                month_key TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """);
+        for (String ebAlter : new String[]{
+                "ALTER TABLE electricity_monthly_bills ADD COLUMN tariff_type TEXT DEFAULT 'COMMERCIAL';",
+                "ALTER TABLE electricity_monthly_bills ADD COLUMN slab_breakdown TEXT;",
+                "ALTER TABLE electricity_monthly_bills ADD COLUMN month_key TEXT;"
+        }) {
+            try { stmt.execute(ebAlter); } catch (SQLException ignored) {}
+        }
+        stmt.execute("""
+            CREATE TABLE IF NOT EXISTS electricity_tariff_slabs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tariff_type TEXT NOT NULL,
+                from_unit REAL NOT NULL,
+                to_unit REAL NOT NULL,
+                rate_per_unit REAL NOT NULL,
+                fixed_charge REAL DEFAULT 0.0
+            );
+        """);
+        ResultSet rsSlabs = stmt.executeQuery("SELECT COUNT(*) FROM electricity_tariff_slabs;");
+        if (rsSlabs.next() && rsSlabs.getInt(1) == 0) {
+            // Tamil Nadu TNEB Commercial (LT-V Shop) & Domestic (LT-IA Home) official slab ranges
+            stmt.execute("""
+                INSERT INTO electricity_tariff_slabs (tariff_type, from_unit, to_unit, rate_per_unit, fixed_charge) VALUES
+                ('COMMERCIAL', 0, 100, 6.50, 150.0),
+                ('COMMERCIAL', 101, 500, 9.05, 0.0),
+                ('COMMERCIAL', 501, -1, 9.95, 0.0),
+                ('DOMESTIC', 0, 100, 0.00, 0.0),
+                ('DOMESTIC', 101, 200, 2.35, 0.0),
+                ('DOMESTIC', 201, 400, 4.70, 0.0),
+                ('DOMESTIC', 401, 500, 6.30, 0.0),
+                ('DOMESTIC', 501, 600, 8.40, 0.0),
+                ('DOMESTIC', 601, 800, 9.45, 0.0),
+                ('DOMESTIC', 801, 1000, 10.50, 0.0),
+                ('DOMESTIC', 1001, -1, 11.55, 0.0);
+            """);
+        }
+        stmt.execute("""
+            CREATE TABLE IF NOT EXISTS balance_sheet_config (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                cash_mode TEXT DEFAULT 'AUTO_PLUS_TODAY',
+                cash_in_hand REAL DEFAULT 0.0,
+                bank_balance REAL DEFAULT 0.0,
+                other_assets_label TEXT DEFAULT 'Shop Equipment, Furniture & Deposits',
+                other_assets_amount REAL DEFAULT 0.0,
+                other_liabilities_label TEXT DEFAULT 'Loans & Other Payables',
+                other_liabilities_amount REAL DEFAULT 0.0,
+                receivables_override REAL DEFAULT -1.0,
+                stock_override REAL DEFAULT -1.0,
+                payables_override REAL DEFAULT -1.0,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """);
+        stmt.execute("INSERT OR IGNORE INTO balance_sheet_config (id, cash_mode, cash_in_hand, bank_balance) VALUES (1, 'AUTO_PLUS_TODAY', 0.0, 0.0);");
         stmt.execute("""
             CREATE TABLE IF NOT EXISTS loyalty_transactions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -31,6 +31,7 @@ public class MainLayout {
     private boolean isSidebarCollapsed = false;
     private final Map<String, Button> navButtons = new HashMap<>();
     private final java.util.List<Label> sectionLabels = new java.util.ArrayList<>();
+    private Node cachedBillingView;
 
     public MainLayout(Stage stage) {
         this.stage = stage;
@@ -114,7 +115,11 @@ public class MainLayout {
         Button btnSuppliers = createNavItem("Suppliers", "suppliers", e -> loadSuppliersView());
         Button btnExpenses = createNavItem("Expenses", "receipt", e -> loadExpensesView());
         navButtons.put("Expenses", btnExpenses);
+        Button btnElectricity = createNavItem("Electricity", "electricity", e -> loadElectricityView());
+        navButtons.put("Electricity", btnElectricity);
         Button btnSalesHistory = createNavItem("Sales History", "history", e -> loadSalesListView());
+        Button btnGst = createNavItem("GST & Tax", "file", e -> loadGstView());
+        navButtons.put("GST & Tax", btnGst);
         Button btnReports = createNavItem("Reports", "reports", e -> loadReportsView());
         Button btnSettings = createNavItem("Settings", "settings", e -> loadSettingsView());
 
@@ -140,8 +145,10 @@ public class MainLayout {
                 btnCustomers,
                 btnSuppliers,
                 btnExpenses,
+                btnElectricity,
                 btnSalesHistory,
                 createSectionHeader("Intelligence"),
+                btnGst,
                 btnReports,
                 btnSettings
         );
@@ -319,7 +326,10 @@ public class MainLayout {
 
     public void loadSalesBillingView() {
         setActiveByName("Billing");
-        setView("BILLING COUNTER", new SalesBillingView(this).getView());
+        if (cachedBillingView == null) {
+            cachedBillingView = new SalesBillingView(this).getView();
+        }
+        setView("BILLING COUNTER", cachedBillingView);
     }
 
     public void loadSalesBillingView(com.cooldrinks.erp.model.Sale saleToEdit) {
@@ -362,6 +372,11 @@ public class MainLayout {
         setView("SHOP EXPENSES", new com.cooldrinks.erp.ui.views.ExpensesView().getView());
     }
 
+    public void loadElectricityView() {
+        setActiveByName("Electricity");
+        setView("ELECTRICITY METER & EB BILLING", new com.cooldrinks.erp.ui.views.ElectricityView().getView());
+    }
+
     public void loadSalesListView() {
         setActiveByName("Sales History");
         setView("SALES INVOICES HISTORY", new SalesListView(this).getView());
@@ -378,6 +393,7 @@ public class MainLayout {
     }
 
     public void loadGstView() {
+        setActiveByName("GST & Tax");
         setView("TAX & GST COMPLIANCE", new GSTComplianceView().getView());
     }
 

@@ -248,13 +248,32 @@ public class SalesBillingView {
         btnBillPdf.setStyle("-fx-background-color: #ECFDF5; -fx-text-fill: #059669; -fx-border-color: #A7F3D0; -fx-font-weight: 700;");
         btnBillPdf.setOnAction(e -> openLastBillPdf());
 
+        ToggleButton btnLogoToggle = new ToggleButton();
+        CompanySettings curComp = settingsRepository.getCompanySettings();
+        btnLogoToggle.setSelected(curComp.isPrintLogo());
+        Runnable updateLogoBtnStyle = () -> {
+            boolean on = btnLogoToggle.isSelected();
+            btnLogoToggle.setText(on ? "Logo: ON" : "Logo: OFF");
+            btnLogoToggle.setStyle(on
+                    ? "-fx-background-color: #EFF6FF; -fx-text-fill: #1D4ED8; -fx-border-color: #93C5FD; -fx-font-weight: 700; -fx-font-size: 11px; -fx-background-radius: 6px; -fx-border-radius: 6px;"
+                    : "-fx-background-color: #F8FAFC; -fx-text-fill: #64748B; -fx-border-color: #CBD5E1; -fx-font-weight: 700; -fx-font-size: 11px; -fx-background-radius: 6px; -fx-border-radius: 6px;");
+        };
+        updateLogoBtnStyle.run();
+        btnLogoToggle.setTooltip(new Tooltip("Bill Printing Option: With Logo (ON) or Without Logo (OFF)"));
+        btnLogoToggle.setOnAction(e -> {
+            CompanySettings cs = settingsRepository.getCompanySettings();
+            cs.setPrintLogo(btnLogoToggle.isSelected());
+            settingsRepository.saveOrUpdate(cs);
+            updateLogoBtnStyle.run();
+        });
+
         Button btnSalesHistory = new Button("History");
         btnSalesHistory.setTooltip(new Tooltip("Open all old bills"));
         btnSalesHistory.getStyleClass().add("btn-subtle");
         btnSalesHistory.setOnAction(e -> mainLayout.loadSalesListView());
 
         if (cornerLogo != null) bar.getChildren().add(cornerLogo);
-        bar.getChildren().addAll(lblInvTag, txtInvoiceNo, lblCustTag, txtCustomerName, lblMobTag, txtCustomerMobile, lblPointsBadge, spacer, btnClearCart, btnPrintLast, btnBillPdf, btnSalesHistory);
+        bar.getChildren().addAll(lblInvTag, txtInvoiceNo, lblCustTag, txtCustomerName, lblMobTag, txtCustomerMobile, lblPointsBadge, spacer, btnLogoToggle, btnClearCart, btnPrintLast, btnBillPdf, btnSalesHistory);
         // Labels and buttons keep their full text; only the text boxes shrink on small screens.
         for (javafx.scene.Node n : bar.getChildren()) {
             if (n instanceof Labeled l) l.setMinWidth(Region.USE_PREF_SIZE);
@@ -1558,8 +1577,8 @@ public class SalesBillingView {
         }
 
         lblItemCount.setText("(" + totalItems + " items)");
-        lblSubtotal.setText("Subtotal: " + FormatUtils.formatCurrency(taxable));
-        lblGstTotal.setText("Tax / GST: " + FormatUtils.formatCurrency(tax));
+        lblSubtotal.setText("Taxable: " + FormatUtils.formatCurrency(taxable));
+        lblGstTotal.setText("GST (Incl. in MRP): " + FormatUtils.formatCurrency(tax));
         lblGrandTotal.setText(FormatUtils.formatCurrency(grandTotal));
         updatePointsLine();
     }

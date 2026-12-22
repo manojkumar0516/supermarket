@@ -149,66 +149,85 @@ public class BackupRestoreView {
         sysButtons.getChildren().addAll(btnDoBackup, btnDoRestore, btnResetData);
         cardBackupRestore.getChildren().addAll(lblSysHead, lblSysDesc, lblPath, sysButtons);
 
-        // Card 5: Portable Computer-to-Computer Transfer (.zip with DB + Photos + Logo)
+        // Card 5: One-Click Secure Encrypted Database Export / Import (Any Computer)
         VBox cardPortable = new VBox(12);
-        cardPortable.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 20px; -fx-background-radius: 12px; -fx-border-color: #BFDBFE; -fx-border-width: 1.5px; -fx-border-radius: 12px;");
+        cardPortable.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 20px; -fx-background-radius: 12px; -fx-border-color: #2563EB; -fx-border-width: 1.5px; -fx-border-radius: 12px;");
 
-        Label lblPortHead = new Label("Portable Data Transfer (Move to Another Computer)");
+        Label lblPortHead = new Label("One-Click Secure Database Export & Import (Any Computer)");
         lblPortHead.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: #1D4ED8;");
 
-        Label lblPortDesc = new Label("Export everything (database, bills, stock, customers, suppliers, product photos & shop logo) into one .zip file, then import that .zip on your other Windows or Mac computer.");
+        Label lblPortDesc = new Label("Export an AES-256 encrypted, SHA-256 verified store backup (.apos) containing all bills, products, stock, customers, suppliers, electricity logs, photos & logo. Import with one click on any Windows or Mac computer.");
         lblPortDesc.setWrapText(true);
         lblPortDesc.setStyle("-fx-text-fill: #475569; -fx-font-size: 13px;");
 
-        Button btnExportZip = new Button("Export Portable Data (.zip)");
-        btnExportZip.getStyleClass().add("btn-primary");
-        btnExportZip.setStyle("-fx-padding: 10px 18px; -fx-font-weight: bold;");
-        btnExportZip.setOnAction(e -> {
+        PasswordField txtBackupPass = new PasswordField();
+        txtBackupPass.setPromptText("Optional lock password (leave blank for instant 1-Click Auto-Secure)");
+        txtBackupPass.setPrefWidth(360);
+
+        Button btnOneClickExport = new Button("1-Click Secure Export (.apos)");
+        btnOneClickExport.getStyleClass().add("btn-primary");
+        btnOneClickExport.setStyle("-fx-padding: 10px 18px; -fx-font-weight: bold;");
+        btnOneClickExport.setOnAction(e -> {
             FileChooser chooser = new FileChooser();
-            chooser.setTitle("Save Portable Data Bundle (.zip)");
-            chooser.setInitialFileName("Annachi_POS_Data_" + java.time.LocalDate.now() + ".zip");
-            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Portable Backup (*.zip)", "*.zip"));
+            chooser.setTitle("Save Secure Store Backup (.apos)");
+            chooser.setInitialFileName("Annachi_POS_Secure_" + java.time.LocalDate.now() + ".apos");
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Annachi Secure Backup (*.apos)", "*.apos"));
             File dest = chooser.showSaveDialog(root.getScene().getWindow());
             if (dest != null) {
-                if (!dest.getName().toLowerCase().endsWith(".zip")) {
-                    dest = new File(dest.getParentFile(), dest.getName() + ".zip");
+                if (!dest.getName().toLowerCase().endsWith(".apos")) {
+                    dest = new File(dest.getParentFile(), dest.getName() + ".apos");
                 }
                 try {
-                    BackupService.exportPortableBundle(dest);
-                    AlertUtils.showSuccess("Portable Export Complete",
-                            "All store data & photos exported to:\n\n" + dest.getAbsolutePath()
-                                    + "\n\nCopy this .zip file to your other computer and click 'Import Portable Data (.zip)'.");
+                    String pass = txtBackupPass.getText();
+                    BackupService.exportSecureBundle(dest, pass);
+                    AlertUtils.showSuccess("Secure Export Complete",
+                            "AES-256 encrypted store backup saved to:\n\n" + dest.getAbsolutePath()
+                                    + "\n\nCopy this .apos file to any computer and click '1-Click Secure Import'.");
                 } catch (Exception ex) {
-                    AlertUtils.showError("Export Error", "Failed to export portable data: " + ex.getMessage());
+                    AlertUtils.showError("Export Error", "Failed to export secure backup: " + ex.getMessage());
                 }
             }
         });
 
-        Button btnImportZip = new Button("Import Portable Data (.zip)");
-        btnImportZip.getStyleClass().add("btn-success");
-        btnImportZip.setStyle("-fx-padding: 10px 18px; -fx-font-weight: bold;");
-        btnImportZip.setOnAction(e -> {
+        Button btnOneClickImport = new Button("1-Click Secure Import (.apos / .zip / .db)");
+        btnOneClickImport.getStyleClass().add("btn-success");
+        btnOneClickImport.setStyle("-fx-padding: 10px 18px; -fx-font-weight: bold;");
+        btnOneClickImport.setOnAction(e -> {
             FileChooser chooser = new FileChooser();
-            chooser.setTitle("Select Portable Data Bundle (.zip)");
-            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Portable Backup (*.zip)", "*.zip"));
+            chooser.setTitle("Select Store Backup (.apos / .zip / .db)");
+            chooser.getExtensionFilters().addAll(
+                    new FileChooser.ExtensionFilter("All POS Backups (*.apos, *.zip, *.db)", "*.apos", "*.zip", "*.db"),
+                    new FileChooser.ExtensionFilter("Secure Backup (*.apos)", "*.apos"),
+                    new FileChooser.ExtensionFilter("Portable Backup (*.zip)", "*.zip"));
             File src = chooser.showOpenDialog(root.getScene().getWindow());
             if (src != null) {
-                boolean confirm = AlertUtils.showConfirmation("Import Portable Data",
-                        "Import all data, product photos, and settings from:\n\n" + src.getName()
-                                + "\n\nExisting data on this computer will be replaced (a safety backup is saved first). Continue?");
+                boolean confirm = AlertUtils.showConfirmation("One-Click Secure Import",
+                        "Verify & import all store data, photos, and settings from:\n\n" + src.getName()
+                                + "\n\nA safety snapshot of this PC's current database is saved automatically first. Continue?");
                 if (confirm) {
-                    if (BackupService.importPortableBundle(src)) {
+                    String pass = txtBackupPass.getText();
+                    if (BackupService.requiresCustomPassword(src) && (pass == null || pass.isBlank())) {
+                        TextInputDialog dlg = new TextInputDialog();
+                        dlg.setTitle("Backup Password Required");
+                        dlg.setHeaderText("This secure backup is locked with a custom password.");
+                        dlg.setContentText("Enter backup password:");
+                        pass = dlg.showAndWait().orElse("");
+                    }
+                    BackupService.ImportResult res = BackupService.importAnyBackup(src, pass);
+                    if (res.ok()) {
                         AlertUtils.showSuccess("Import Successful",
-                                "All data and photos imported successfully!\nPlease restart the app to reload all screens with the imported data.");
+                                res.message() + "\n\nPlease restart the app to reload all screens with the imported data.");
                     } else {
-                        AlertUtils.showError("Import Failed", "Could not import from the selected .zip file. Make sure it was exported from this app.");
+                        AlertUtils.showError("Import Failed", res.message());
                     }
                 }
             }
         });
 
-        HBox portButtons = new HBox(12, btnExportZip, btnImportZip);
-        cardPortable.getChildren().addAll(lblPortHead, lblPortDesc, portButtons);
+        HBox portButtons = new HBox(12, btnOneClickExport, btnOneClickImport);
+        HBox passRow = new HBox(10, new Label("Security Key:"), txtBackupPass);
+        passRow.setAlignment(Pos.CENTER_LEFT);
+        cardPortable.getChildren().addAll(lblPortHead, lblPortDesc, passRow, portButtons);
 
         contentBox.getChildren().addAll(cardPortable, masterGrid, cardBackupRestore);
         scrollPane.setContent(contentBox);

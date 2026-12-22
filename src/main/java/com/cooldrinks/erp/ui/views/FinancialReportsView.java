@@ -69,6 +69,16 @@ public class FinancialReportsView {
     private Label lblBsPayable;
     private Label lblBsTotalLiabilities;
     private Label lblBsWorkingCapital;
+    private ComboBox<String> cmbBsCashMode;
+    private TextField txtBsCash;
+    private TextField txtBsBank;
+    private TextField txtBsRecOverride;
+    private TextField txtBsStockOverride;
+    private TextField txtBsOtherAssetsLabel;
+    private TextField txtBsOtherAssetsAmt;
+    private TextField txtBsPayOverride;
+    private TextField txtBsOtherLiabLabel;
+    private TextField txtBsOtherLiabAmt;
 
     public Node getView() {
         VBox root = new VBox(14);
@@ -95,13 +105,34 @@ public class FinancialReportsView {
         VBox.setVgrow(tabPane, Priority.ALWAYS);
 
         Tab tabDaily = new Tab("Daily Business Report", buildDailyReportView());
-        Tab tabWeekly = new Tab("Weekly Performance Report", buildWeeklyReportView());
-        Tab tabMonthly = new Tab("Monthly Wise Report", buildMonthlyReportView());
-        Tab tabPl = new Tab("Profit & Loss (P&L)", buildPlStatementView());
-        Tab tabBs = new Tab("Balance Sheet Position", buildBalanceSheetView());
+        Tab tabWeekly = new Tab("Weekly Performance Report", new StackPane(new Label("Loading Weekly Report...")));
+        Tab tabMonthly = new Tab("Monthly Wise Report", new StackPane(new Label("Loading Monthly Report...")));
+        Tab tabPl = new Tab("Profit & Loss (P&L)", new StackPane(new Label("Loading Profit & Loss...")));
+        Tab tabBs = new Tab("Balance Sheet Position", new StackPane(new Label("Loading Balance Sheet...")));
+        Tab tabGst = new Tab("GST Compliance & Master", new StackPane(new Label("Loading GST Manager...")));
 
-        tabPane.getTabs().addAll(tabDaily, tabWeekly, tabMonthly, tabPl, tabBs);
-        loadFinancialStatements();
+        tabPane.getTabs().addAll(tabDaily, tabWeekly, tabMonthly, tabPl, tabBs, tabGst);
+        final boolean[] builtFlags = {true, false, false, false, false, false};
+        tabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
+            if (newTab == tabWeekly && !builtFlags[1]) {
+                builtFlags[1] = true;
+                tabWeekly.setContent(buildWeeklyReportView());
+            } else if (newTab == tabMonthly && !builtFlags[2]) {
+                builtFlags[2] = true;
+                tabMonthly.setContent(buildMonthlyReportView());
+            } else if (newTab == tabPl && !builtFlags[3]) {
+                builtFlags[3] = true;
+                tabPl.setContent(buildPlStatementView());
+                loadFinancialStatements();
+            } else if (newTab == tabBs && !builtFlags[4]) {
+                builtFlags[4] = true;
+                tabBs.setContent(buildBalanceSheetView());
+                loadFinancialStatements();
+            } else if (newTab == tabGst && !builtFlags[5]) {
+                builtFlags[5] = true;
+                tabGst.setContent(new GSTComplianceView().getView());
+            }
+        });
 
         root.getChildren().addAll(headerBar, tabPane);
 
@@ -597,21 +628,36 @@ public class FinancialReportsView {
         return sp;
     }
 
-    // --- TAB 5: BALANCE SHEET POSITION ---
+    // --- TAB 5: BALANCE SHEET POSITION (EDITABLE) ---
     private Node buildBalanceSheetView() {
         VBox wrapper = new VBox(12);
         wrapper.setPadding(new Insets(15));
 
         HBox topRow = new HBox(10);
         topRow.setAlignment(Pos.CENTER_LEFT);
-        Label lblNote = new Label("Live financial snapshot based on cash/bank inflows, customer receivables, inventory cost valuation, and supplier dues.");
+        Label lblNote = new Label("Edit Cash in Hand, Bank Balance, Other Assets/Liabilities, or override live Receivables/Stock/Payables below. Click Save to store permanently.");
+        lblNote.setWrapText(true);
         lblNote.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B;");
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
-        Button btnRefreshBs = new Button("Refresh Balance Sheet");
+
+        Button btnSaveBs = new Button("Save Balance Sheet");
+        btnSaveBs.getStyleClass().add("btn-success");
+        btnSaveBs.setOnAction(e -> saveBalanceSheetChanges());
+
+        Button btnResetAuto = new Button("Reset Auto Overrides");
+        btnResetAuto.getStyleClass().add("btn-subtle");
+        btnResetAuto.setOnAction(e -> {
+            if (txtBsRecOverride != null) txtBsRecOverride.clear();
+            if (txtBsStockOverride != null) txtBsStockOverride.clear();
+            if (txtBsPayOverride != null) txtBsPayOverride.clear();
+            saveBalanceSheetChanges();
+        });
+
+        Button btnRefreshBs = new Button("Refresh");
         btnRefreshBs.getStyleClass().add("btn-primary");
         btnRefreshBs.setOnAction(e -> loadFinancialStatements());
-        topRow.getChildren().addAll(lblNote, sp, btnRefreshBs);
+        topRow.getChildren().addAll(lblNote, sp, btnResetAuto, btnSaveBs, btnRefreshBs);
 
         HBox mainBox = new HBox(20);
 
@@ -620,16 +666,29 @@ public class FinancialReportsView {
         assetsBox.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 8px; -fx-border-color: #CBD5E1;");
         HBox.setHgrow(assetsBox, Priority.ALWAYS);
 
-        Label lblAssetsHead = new Label("CURRENT & LIQUID ASSETS");
+        Label lblAssetsHead = new Label("CURRENT & LIQUID ASSETS (EDITABLE)");
         lblAssetsHead.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #16A34A;");
 
-        GridPane gridA = new GridPane(); gridA.setHgap(15); gridA.setVgap(10);
-        gridA.add(new Label("1. Cash in Hand:"), 0, 0); lblBsCash = new Label("₹ 0.00"); lblBsCash.setStyle("-fx-font-weight: bold;"); gridA.add(lblBsCash, 1, 0);
-        gridA.add(new Label("2. Bank Account Balance:"), 0, 1); lblBsBank = new Label("₹ 0.00"); lblBsBank.setStyle("-fx-font-weight: bold;"); gridA.add(lblBsBank, 1, 1);
-        gridA.add(new Label("3. Customer Receivables:"), 0, 2); lblBsRec = new Label("₹ 0.00"); lblBsRec.setStyle("-fx-font-weight: bold; -fx-text-fill: #2563EB;"); gridA.add(lblBsRec, 1, 2);
-        gridA.add(new Label("4. Stock Inventory Valuation:"), 0, 3); lblBsStock = new Label("₹ 0.00"); lblBsStock.setStyle("-fx-font-weight: bold; -fx-text-fill: #059669;"); gridA.add(lblBsStock, 1, 3);
-        gridA.add(new Separator(), 0, 4, 2, 1);
-        gridA.add(new Label("TOTAL ASSETS:"), 0, 5); lblBsTotalAssets = new Label("₹ 0.00"); lblBsTotalAssets.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #16A34A;"); gridA.add(lblBsTotalAssets, 1, 5);
+        cmbBsCashMode = new ComboBox<>();
+        cmbBsCashMode.getItems().addAll("Opening Cash + Today's Cashflow", "Exact Cash Amount Only");
+        cmbBsCashMode.setPrefWidth(220);
+
+        txtBsCash = new TextField("0.00"); txtBsCash.setPrefWidth(130);
+        txtBsBank = new TextField("0.00"); txtBsBank.setPrefWidth(130);
+        txtBsRecOverride = new TextField(); txtBsRecOverride.setPromptText("Auto (Live)"); txtBsRecOverride.setPrefWidth(130);
+        txtBsStockOverride = new TextField(); txtBsStockOverride.setPromptText("Auto (Live)"); txtBsStockOverride.setPrefWidth(130);
+        txtBsOtherAssetsLabel = new TextField("Shop Equipment, Furniture & Deposits"); txtBsOtherAssetsLabel.setPrefWidth(220);
+        txtBsOtherAssetsAmt = new TextField("0.00"); txtBsOtherAssetsAmt.setPrefWidth(130);
+
+        GridPane gridA = new GridPane(); gridA.setHgap(12); gridA.setVgap(10);
+        gridA.add(new Label("Cash Mode:"), 0, 0); gridA.add(cmbBsCashMode, 1, 0, 2, 1);
+        gridA.add(new Label("1. Cash in Hand (Base/Exact):"), 0, 1); gridA.add(txtBsCash, 1, 1); lblBsCash = new Label("₹ 0.00"); lblBsCash.setStyle("-fx-font-weight: bold;"); gridA.add(lblBsCash, 2, 1);
+        gridA.add(new Label("2. Bank Account Balance:"), 0, 2); gridA.add(txtBsBank, 1, 2); lblBsBank = new Label("₹ 0.00"); lblBsBank.setStyle("-fx-font-weight: bold;"); gridA.add(lblBsBank, 2, 2);
+        gridA.add(new Label("3. Customer Receivables:"), 0, 3); gridA.add(txtBsRecOverride, 1, 3); lblBsRec = new Label("₹ 0.00"); lblBsRec.setStyle("-fx-font-weight: bold; -fx-text-fill: #2563EB;"); gridA.add(lblBsRec, 2, 3);
+        gridA.add(new Label("4. Stock Valuation:"), 0, 4); gridA.add(txtBsStockOverride, 1, 4); lblBsStock = new Label("₹ 0.00"); lblBsStock.setStyle("-fx-font-weight: bold; -fx-text-fill: #059669;"); gridA.add(lblBsStock, 2, 4);
+        gridA.add(new Label("5. Other Assets:"), 0, 5); gridA.add(txtBsOtherAssetsLabel, 1, 5); gridA.add(txtBsOtherAssetsAmt, 2, 5);
+        gridA.add(new Separator(), 0, 6, 3, 1);
+        gridA.add(new Label("TOTAL ASSETS:"), 0, 7); lblBsTotalAssets = new Label("₹ 0.00"); lblBsTotalAssets.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #16A34A;"); gridA.add(lblBsTotalAssets, 2, 7);
 
         assetsBox.getChildren().addAll(lblAssetsHead, new Separator(), gridA);
 
@@ -638,21 +697,58 @@ public class FinancialReportsView {
         liabBox.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 8px; -fx-border-color: #CBD5E1;");
         HBox.setHgrow(liabBox, Priority.ALWAYS);
 
-        Label lblLiabHead = new Label("LIABILITIES & WORKING CAPITAL");
+        Label lblLiabHead = new Label("LIABILITIES & WORKING CAPITAL (EDITABLE)");
         lblLiabHead.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #DC2626;");
 
-        GridPane gridL = new GridPane(); gridL.setHgap(15); gridL.setVgap(10);
-        gridL.add(new Label("1. Supplier Dues Payable:"), 0, 0); lblBsPayable = new Label("₹ 0.00"); lblBsPayable.setStyle("-fx-font-weight: bold; -fx-text-fill: #DC2626;"); gridL.add(lblBsPayable, 1, 0);
-        gridL.add(new Separator(), 0, 1, 2, 1);
-        gridL.add(new Label("TOTAL LIABILITIES:"), 0, 2); lblBsTotalLiabilities = new Label("₹ 0.00"); lblBsTotalLiabilities.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #DC2626;"); gridL.add(lblBsTotalLiabilities, 1, 2);
-        gridL.add(new Separator(), 0, 3, 2, 1);
-        gridL.add(new Label("NET WORKING CAPITAL:"), 0, 4); lblBsWorkingCapital = new Label("₹ 0.00"); lblBsWorkingCapital.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #2563EB;"); gridL.add(lblBsWorkingCapital, 1, 4);
+        txtBsPayOverride = new TextField(); txtBsPayOverride.setPromptText("Auto (Live)"); txtBsPayOverride.setPrefWidth(130);
+        txtBsOtherLiabLabel = new TextField("Loans & Other Payables"); txtBsOtherLiabLabel.setPrefWidth(220);
+        txtBsOtherLiabAmt = new TextField("0.00"); txtBsOtherLiabAmt.setPrefWidth(130);
+
+        GridPane gridL = new GridPane(); gridL.setHgap(12); gridL.setVgap(10);
+        gridL.add(new Label("1. Supplier Dues Payable:"), 0, 0); gridL.add(txtBsPayOverride, 1, 0); lblBsPayable = new Label("₹ 0.00"); lblBsPayable.setStyle("-fx-font-weight: bold; -fx-text-fill: #DC2626;"); gridL.add(lblBsPayable, 2, 0);
+        gridL.add(new Label("2. Other Liabilities:"), 0, 1); gridL.add(txtBsOtherLiabLabel, 1, 1); gridL.add(txtBsOtherLiabAmt, 2, 1);
+        gridL.add(new Separator(), 0, 2, 3, 1);
+        gridL.add(new Label("TOTAL LIABILITIES:"), 0, 3); lblBsTotalLiabilities = new Label("₹ 0.00"); lblBsTotalLiabilities.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #DC2626;"); gridL.add(lblBsTotalLiabilities, 2, 3);
+        gridL.add(new Separator(), 0, 4, 3, 1);
+        gridL.add(new Label("NET WORKING CAPITAL:"), 0, 5); lblBsWorkingCapital = new Label("₹ 0.00"); lblBsWorkingCapital.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #2563EB;"); gridL.add(lblBsWorkingCapital, 2, 5);
 
         liabBox.getChildren().addAll(lblLiabHead, new Separator(), gridL);
 
         mainBox.getChildren().addAll(assetsBox, liabBox);
         wrapper.getChildren().addAll(topRow, mainBox);
         return wrapper;
+    }
+
+    private void saveBalanceSheetChanges() {
+        BalanceSheetConfig cfg = new BalanceSheetConfig();
+        cfg.setCashMode(cmbBsCashMode != null && cmbBsCashMode.getSelectionModel().getSelectedIndex() == 1
+                ? "EXACT" : "AUTO_PLUS_TODAY");
+        cfg.setCashInHand(parseOptionalNumber(txtBsCash.getText(), 0.0));
+        cfg.setBankBalance(parseOptionalNumber(txtBsBank.getText(), 0.0));
+        cfg.setOtherAssetsLabel(txtBsOtherAssetsLabel.getText() == null ? "Other Assets" : txtBsOtherAssetsLabel.getText().trim());
+        cfg.setOtherAssetsAmount(parseOptionalNumber(txtBsOtherAssetsAmt.getText(), 0.0));
+        cfg.setOtherLiabilitiesLabel(txtBsOtherLiabLabel.getText() == null ? "Other Liabilities" : txtBsOtherLiabLabel.getText().trim());
+        cfg.setOtherLiabilitiesAmount(parseOptionalNumber(txtBsOtherLiabAmt.getText(), 0.0));
+        cfg.setReceivablesOverride(parseOverrideNumber(txtBsRecOverride.getText()));
+        cfg.setStockOverride(parseOverrideNumber(txtBsStockOverride.getText()));
+        cfg.setPayablesOverride(parseOverrideNumber(txtBsPayOverride.getText()));
+
+        if (reportRepository.saveBalanceSheetConfig(cfg)) {
+            loadFinancialStatements();
+            AlertUtils.showSuccess("Saved", "Balance Sheet values saved permanently.");
+        } else {
+            AlertUtils.showError("Save Failed", "Could not save Balance Sheet settings.");
+        }
+    }
+
+    private static double parseOptionalNumber(String text, double fallback) {
+        if (text == null || text.isBlank()) return fallback;
+        try { return Math.max(0.0, Double.parseDouble(text.trim().replace(",", ""))); } catch (Exception e) { return fallback; }
+    }
+
+    private static double parseOverrideNumber(String text) {
+        if (text == null || text.isBlank()) return -1.0;
+        try { return Math.max(0.0, Double.parseDouble(text.trim().replace(",", ""))); } catch (Exception e) { return -1.0; }
     }
 
     private void loadFinancialStatements() {
@@ -692,16 +788,28 @@ public class FinancialReportsView {
             tablePlExpenses.getItems().setAll(fs.getExpenseRows());
         }
 
-        double totalAssets = fs.getCashInHand() + fs.getBankBalance() + fs.getCustomerReceivables() + fs.getStockValuation();
-        double totalLiab = fs.getSupplierPayables();
+        double totalAssets = fs.getCashInHand() + fs.getBankBalance() + fs.getCustomerReceivables() + fs.getStockValuation() + fs.getOtherAssetsAmount();
+        double totalLiab = fs.getSupplierPayables() + fs.getOtherLiabilitiesAmount();
         double workingCapital = totalAssets - totalLiab;
+
+        BalanceSheetConfig cfg = reportRepository.getBalanceSheetConfig();
+        if (cmbBsCashMode != null) cmbBsCashMode.getSelectionModel().select("EXACT".equalsIgnoreCase(cfg.getCashMode()) ? 1 : 0);
+        if (txtBsCash != null) txtBsCash.setText(String.format("%.2f", cfg.getCashInHand()));
+        if (txtBsBank != null) txtBsBank.setText(String.format("%.2f", cfg.getBankBalance()));
+        if (txtBsOtherAssetsLabel != null) txtBsOtherAssetsLabel.setText(cfg.getOtherAssetsLabel());
+        if (txtBsOtherAssetsAmt != null) txtBsOtherAssetsAmt.setText(String.format("%.2f", cfg.getOtherAssetsAmount()));
+        if (txtBsOtherLiabLabel != null) txtBsOtherLiabLabel.setText(cfg.getOtherLiabilitiesLabel());
+        if (txtBsOtherLiabAmt != null) txtBsOtherLiabAmt.setText(String.format("%.2f", cfg.getOtherLiabilitiesAmount()));
+        if (txtBsRecOverride != null) txtBsRecOverride.setText(cfg.getReceivablesOverride() >= 0 ? String.format("%.2f", cfg.getReceivablesOverride()) : "");
+        if (txtBsStockOverride != null) txtBsStockOverride.setText(cfg.getStockOverride() >= 0 ? String.format("%.2f", cfg.getStockOverride()) : "");
+        if (txtBsPayOverride != null) txtBsPayOverride.setText(cfg.getPayablesOverride() >= 0 ? String.format("%.2f", cfg.getPayablesOverride()) : "");
 
         if (lblBsCash != null) lblBsCash.setText(FormatUtils.formatCurrency(fs.getCashInHand()));
         if (lblBsBank != null) lblBsBank.setText(FormatUtils.formatCurrency(fs.getBankBalance()));
         if (lblBsRec != null) lblBsRec.setText(FormatUtils.formatCurrency(fs.getCustomerReceivables()));
         if (lblBsStock != null) lblBsStock.setText(FormatUtils.formatCurrency(fs.getStockValuation()));
         if (lblBsTotalAssets != null) lblBsTotalAssets.setText(FormatUtils.formatCurrency(totalAssets));
-        if (lblBsPayable != null) lblBsPayable.setText(FormatUtils.formatCurrency(totalLiab));
+        if (lblBsPayable != null) lblBsPayable.setText(FormatUtils.formatCurrency(fs.getSupplierPayables()));
         if (lblBsTotalLiabilities != null) lblBsTotalLiabilities.setText(FormatUtils.formatCurrency(totalLiab));
         if (lblBsWorkingCapital != null) {
             lblBsWorkingCapital.setText(FormatUtils.formatCurrency(workingCapital));

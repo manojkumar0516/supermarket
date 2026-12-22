@@ -40,6 +40,7 @@ public class ProductMasterView {
     private ComboBox<String> comboCategoryFilter;
     private Label lblCount;
     private java.util.function.Consumer<Product> onExternalSaved;
+    private List<Product> allProductsCache = List.of();
 
     public static void showProductFormDialog(javafx.stage.Window owner, Product existing,
                                              java.util.function.Consumer<Product> onSaved) {
@@ -334,14 +335,23 @@ public class ProductMasterView {
     }
 
     private void refreshData() {
-        filterProducts();
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            List<Product> all = productRepository.findAll();
+            Platform.runLater(() -> {
+                allProductsCache = all;
+                filterProducts();
+            });
+        });
     }
 
     private void filterProducts() {
         String q = txtSearch.getText().toLowerCase().trim();
         String cat = comboCategoryFilter.getValue();
 
-        List<Product> filtered = productRepository.findAll().stream()
+        List<Product> source = allProductsCache.isEmpty() ? productRepository.findAll() : allProductsCache;
+        if (allProductsCache.isEmpty()) allProductsCache = source;
+
+        List<Product> filtered = source.stream()
                 .filter(p -> {
                     boolean matchQ = q.isEmpty() ||
                             (p.getCode() != null && p.getCode().toLowerCase().contains(q)) ||
@@ -588,7 +598,7 @@ public class ProductMasterView {
             }));
         };
 
-        javafx.animation.PauseTransition tamilDebounce = new javafx.animation.PauseTransition(javafx.util.Duration.millis(320));
+        javafx.animation.PauseTransition tamilDebounce = new javafx.animation.PauseTransition(javafx.util.Duration.millis(480));
         tamilDebounce.setOnFinished(ev -> runAutoTranslate.run());
         txtName.textProperty().addListener((obs, o, n) -> {
             if (!userEditedTamil[0]) {

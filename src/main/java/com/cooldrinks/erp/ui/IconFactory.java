@@ -41,6 +41,7 @@ public class IconFactory {
     private static final String SVG_TRUCK = "M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z";
     private static final String SVG_MENU = "M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z";
     private static final String SVG_USER = "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z";
+    private static final String SVG_ELECTRICITY = "M7 2v11h3v9l7-12h-4l4-8z";
 
     public static Node createIcon(String name, String colorHex, double scale) {
         String pathData = switch (name.toLowerCase()) {
@@ -73,6 +74,7 @@ public class IconFactory {
             case "truck" -> SVG_TRUCK;
             case "menu" -> SVG_MENU;
             case "user" -> SVG_USER;
+            case "electricity", "eb", "bolt" -> SVG_ELECTRICITY;
             default -> SVG_BOX;
         };
 

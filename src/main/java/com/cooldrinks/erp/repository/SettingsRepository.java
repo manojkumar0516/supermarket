@@ -48,6 +48,7 @@ public class SettingsRepository {
                     int w = rs.getInt("receipt_width_mm");
                     c.setReceiptWidthMm(w == 58 ? 58 : 80);
                     c.setAutoPrint(rs.getInt("auto_print") == 1);
+                    c.setPrintLogo(rs.getInt("print_logo") == 1);
                     c.setMobileRequired(rs.getInt("mobile_required") == 1);
                 } catch (SQLException ignored) {}
                 return c;
@@ -68,7 +69,7 @@ public class SettingsRepository {
                     ifsc = ?, upi_id = ?, invoice_prefix = ?, starting_invoice_no = ?, financial_year = ?,
                     default_gst_type = ?, default_payment_mode = ?, logo_path = ?,
                     loyalty_enabled = ?, loyalty_spend_per_point = ?, loyalty_point_value = ?, loyalty_min_redeem = ?,
-                    receipt_printer = ?, receipt_width_mm = ?, auto_print = ?, mobile_required = ?,
+                    receipt_printer = ?, receipt_width_mm = ?, auto_print = ?, print_logo = ?, mobile_required = ?,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = ?;
             """;
@@ -79,8 +80,8 @@ public class SettingsRepository {
                     bank_name, account_number, ifsc, upi_id, invoice_prefix, starting_invoice_no, financial_year,
                     default_gst_type, default_payment_mode, logo_path,
                     loyalty_enabled, loyalty_spend_per_point, loyalty_point_value, loyalty_min_redeem,
-                    receipt_printer, receipt_width_mm, auto_print, mobile_required
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                    receipt_printer, receipt_width_mm, auto_print, print_logo, mobile_required
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
             """;
         }
 
@@ -114,10 +115,11 @@ public class SettingsRepository {
             pstmt.setString(26, c.getReceiptPrinter());
             pstmt.setInt(27, c.getReceiptWidthMm() == 58 ? 58 : 80);
             pstmt.setInt(28, c.isAutoPrint() ? 1 : 0);
-            pstmt.setInt(29, c.isMobileRequired() ? 1 : 0);
+            pstmt.setInt(29, c.isPrintLogo() ? 1 : 0);
+            pstmt.setInt(30, c.isMobileRequired() ? 1 : 0);
 
             if (c.getId() > 0) {
-                pstmt.setInt(30, c.getId());
+                pstmt.setInt(31, c.getId());
             }
 
             return pstmt.executeUpdate() > 0;

@@ -29,6 +29,10 @@ public class FinancialSummary {
     private double stockValuation = 0.0;
     private double customerReceivables = 0.0;
     private double supplierPayables = 0.0;
+    private String otherAssetsLabel = "Shop Equipment, Furniture & Deposits";
+    private double otherAssetsAmount = 0.0;
+    private String otherLiabilitiesLabel = "Loans & Other Payables";
+    private double otherLiabilitiesAmount = 0.0;
 
     // Category Expense Breakdown
     private Map<String, Double> expenseCategoryMap = new HashMap<>();
@@ -98,6 +102,18 @@ public class FinancialSummary {
 
     public double getCustomerReceivables() { return customerReceivables; }
     public void setCustomerReceivables(double customerReceivables) { this.customerReceivables = customerReceivables; }
+
+    public String getOtherAssetsLabel() { return otherAssetsLabel; }
+    public void setOtherAssetsLabel(String otherAssetsLabel) { this.otherAssetsLabel = otherAssetsLabel; }
+
+    public double getOtherAssetsAmount() { return otherAssetsAmount; }
+    public void setOtherAssetsAmount(double otherAssetsAmount) { this.otherAssetsAmount = otherAssetsAmount; }
+
+    public String getOtherLiabilitiesLabel() { return otherLiabilitiesLabel; }
+    public void setOtherLiabilitiesLabel(String otherLiabilitiesLabel) { this.otherLiabilitiesLabel = otherLiabilitiesLabel; }
+
+    public double getOtherLiabilitiesAmount() { return otherLiabilitiesAmount; }
+    public void setOtherLiabilitiesAmount(double otherLiabilitiesAmount) { this.otherLiabilitiesAmount = otherLiabilitiesAmount; }
 
     public double getSupplierPayables() { return supplierPayables; }
     public void setSupplierPayables(double supplierPayables) { this.supplierPayables = supplierPayables; }
