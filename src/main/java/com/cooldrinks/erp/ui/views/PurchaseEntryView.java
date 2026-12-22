@@ -117,9 +117,9 @@ public class PurchaseEntryView {
         VBox leftCatalog = createCategoryCatalogPanel();
         VBox rightWorkspace = createPurchaseWorkspacePanel();
 
-        leftCatalog.prefWidthProperty().bind(centerSplit.widthProperty().multiply(0.35));
-        leftCatalog.setMinWidth(300);
-        leftCatalog.setMaxWidth(430);
+        leftCatalog.prefWidthProperty().bind(centerSplit.widthProperty().multiply(0.33));
+        leftCatalog.setMinWidth(290);
+        leftCatalog.setMaxWidth(390);
         rightWorkspace.setMinWidth(0);
         HBox.setHgrow(rightWorkspace, Priority.ALWAYS);
 
@@ -330,78 +330,60 @@ public class PurchaseEntryView {
     }
 
     private VBox buildCatalogCell(Product item) {
-        VBox card = new VBox(6);
+        VBox card = new VBox(5);
         card.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #E2E8F0; -fx-border-width: 1px; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 8px 10px;");
-        card.prefWidthProperty().bind(listCatalogProducts.widthProperty().subtract(30));
+        card.prefWidthProperty().bind(listCatalogProducts.widthProperty().subtract(22));
         card.setMaxWidth(Region.USE_PREF_SIZE);
 
-        // Line 1: Code badge + full English Product Name (never squished!)
-        HBox topRow = new HBox(7);
-        topRow.setAlignment(Pos.CENTER_LEFT);
-
-        Label code = new Label(item.getCode() != null ? item.getCode() : "-");
-        code.getStyleClass().add("product-cell-code");
-        code.setMinWidth(Region.USE_PREF_SIZE);
-        topRow.getChildren().add(code);
-
-        ImageView thumb = ProductCell.thumbnail(item, 28);
-        if (thumb != null) topRow.getChildren().add(thumb);
+        // Top row: Name (+ Tamil) on left, compact Stock pill on right
+        HBox topRow = new HBox(8);
+        topRow.setAlignment(Pos.TOP_LEFT);
 
         VBox nameBox = new VBox(1);
         HBox.setHgrow(nameBox, Priority.ALWAYS);
         nameBox.setMinWidth(0);
 
         Label name = new Label(item.getName());
-        name.getStyleClass().add("product-cell-name");
-        name.setStyle("-fx-font-size: 13px; -fx-font-weight: 700;");
+        name.setStyle("-fx-font-size: 12.5px; -fx-font-weight: 700; -fx-text-fill: #0F172A;");
         name.setWrapText(true);
         name.setMaxWidth(Double.MAX_VALUE);
         nameBox.getChildren().add(name);
 
         if (item.getNameTamil() != null && !item.getNameTamil().isBlank()) {
             Label ta = new Label(item.getNameTamil());
-            ta.getStyleClass().add("product-cell-tamil");
-            ta.setStyle("-fx-font-size: 12px;");
-            ta.setWrapText(true);
+            ta.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
             ta.setMaxWidth(Double.MAX_VALUE);
             nameBox.getChildren().add(ta);
         }
 
-        String cat = (item.getCategoryName() != null && !item.getCategoryName().isBlank()) ? item.getCategoryName() : "Uncategorized";
-        int pack = item.getPackSize() > 0 ? item.getPackSize() : 1;
-        String metaTxt = cat + " • Stk: " + item.getCurrentStock() + " • Box=" + pack + "pc";
-        Label meta = new Label(metaTxt);
-        meta.getStyleClass().add(item.getCurrentStock() <= item.getMinStock() ? "product-cell-meta-low" : "product-cell-meta");
-        meta.setWrapText(true);
-        nameBox.getChildren().add(meta);
+        boolean lowStk = item.getCurrentStock() <= item.getMinStock();
+        Label stkBadge = new Label("Stk " + item.getCurrentStock());
+        stkBadge.setMinWidth(Region.USE_PREF_SIZE);
+        stkBadge.setStyle(lowStk
+                ? "-fx-background-color: #FEF2F2; -fx-text-fill: #DC2626; -fx-font-size: 10.5px; -fx-font-weight: 700; -fx-padding: 2px 7px; -fx-background-radius: 999px;"
+                : "-fx-background-color: #F1F5F9; -fx-text-fill: #475569; -fx-font-size: 10.5px; -fx-font-weight: 700; -fx-padding: 2px 7px; -fx-background-radius: 999px;");
 
-        topRow.getChildren().add(nameBox);
+        topRow.getChildren().addAll(nameBox, stkBadge);
 
-        // Line 2: Clear Purchase Prices on left + [+ Pc] [+ Box] [Edit] on right
-        HBox bottomRow = new HBox(6);
+        // Bottom row: Active mode buy rate on left + compact [+ Pc] [+ Box] [Edit] on right
+        HBox bottomRow = new HBox(5);
         bottomRow.setAlignment(Pos.CENTER_LEFT);
-        bottomRow.setPadding(new Insets(1, 0, 0, 0));
 
-        Label lblPieceRate = new Label("Pc ₹" + FormatUtils.formatTwoDecimals(item.getPurchaseRate()));
-        lblPieceRate.setStyle(!isBoxMode
-                ? "-fx-font-size: 12px; -fx-font-weight: 800; -fx-text-fill: #059669;"
-                : "-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: #64748B;");
-        lblPieceRate.setMinWidth(Region.USE_PREF_SIZE);
-
-        Label lblSep = new Label("|");
-        lblSep.setStyle("-fx-text-fill: #CBD5E1;");
-
-        Label lblBoxRate = new Label("Box ₹" + FormatUtils.formatTwoDecimals(item.getBoxBuyPrice()));
-        lblBoxRate.setStyle(isBoxMode
-                ? "-fx-font-size: 12px; -fx-font-weight: 800; -fx-text-fill: #1D4ED8;"
-                : "-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: #64748B;");
-        lblBoxRate.setMinWidth(Region.USE_PREF_SIZE);
+        int pack = item.getPackSize() > 0 ? item.getPackSize() : 1;
+        String rateText = isBoxMode
+                ? "Box ₹" + FormatUtils.formatTwoDecimals(item.getBoxBuyPrice()) + " (" + pack + "pc)"
+                : "₹" + FormatUtils.formatTwoDecimals(item.getPurchaseRate()) + " / pc";
+        Label lblRate = new Label(rateText);
+        lblRate.setStyle(isBoxMode
+                ? "-fx-font-size: 12px; -fx-font-weight: 800; -fx-text-fill: #2563EB;"
+                : "-fx-font-size: 12px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
+        lblRate.setMinWidth(Region.USE_PREF_SIZE);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Button btnAddPc = new Button("+ Pc");
-        btnAddPc.setStyle("-fx-background-color: #ECFDF5; -fx-text-fill: #059669; -fx-border-color: #A7F3D0; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-padding: 3px 8px; -fx-cursor: hand;");
+        btnAddPc.setStyle("-fx-background-color: #F8FAFC; -fx-text-fill: #059669; -fx-border-color: #A7F3D0; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-padding: 3px 8px; -fx-cursor: hand;");
         btnAddPc.setMinWidth(Region.USE_PREF_SIZE);
         btnAddPc.setOnAction(ev -> {
             addProductToPurchase(item, false);
@@ -409,7 +391,7 @@ public class PurchaseEntryView {
         });
 
         Button btnAddBox = new Button("+ Box");
-        btnAddBox.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #1D4ED8; -fx-border-color: #BFDBFE; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-padding: 3px 8px; -fx-cursor: hand;");
+        btnAddBox.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #2563EB; -fx-border-color: #BFDBFE; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-padding: 3px 8px; -fx-cursor: hand;");
         btnAddBox.setMinWidth(Region.USE_PREF_SIZE);
         btnAddBox.setOnAction(ev -> {
             addProductToPurchase(item, true);
@@ -417,12 +399,12 @@ public class PurchaseEntryView {
         });
 
         Button btnEditProd = new Button();
-        btnEditProd.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("edit", "#475569", 0.54));
+        btnEditProd.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("edit", "#64748B", 0.52));
         btnEditProd.getStyleClass().add("btn-action-icon");
         btnEditProd.setTooltip(new Tooltip("Edit Product Details"));
         btnEditProd.setOnAction(ev -> showQuickEditProductDialog(item));
 
-        bottomRow.getChildren().addAll(lblPieceRate, lblSep, lblBoxRate, spacer, btnAddPc, btnAddBox, btnEditProd);
+        bottomRow.getChildren().addAll(lblRate, spacer, btnAddPc, btnAddBox, btnEditProd);
 
         card.getChildren().addAll(topRow, bottomRow);
         return card;
@@ -631,12 +613,14 @@ public class PurchaseEntryView {
         });
 
         // Inline Editable HSN Code
+        @SuppressWarnings("unused")
         TableColumn<PurchaseItem, String> colHsn = makeTextEditCol("HSN", 72,
                 PurchaseItem::getHsn,
                 (itm, txt) -> itm.setHsn(txt.trim()),
                 Pos.CENTER);
 
         // Inline Editable MRP
+        @SuppressWarnings("unused")
         TableColumn<PurchaseItem, Double> colMrp = makeDoubleEditCol("MRP", 58,
                 PurchaseItem::getMrp,
                 (itm, val) -> itm.setMrp(Math.max(0, val)));
@@ -917,6 +901,7 @@ public class PurchaseEntryView {
         });
 
         // Inline Editable Discount Amount
+        @SuppressWarnings("unused")
         TableColumn<PurchaseItem, Double> colDis = makeDoubleEditCol("Dis (₹)", 54,
                 PurchaseItem::getDiscount,
                 (itm, val) -> {
@@ -1800,6 +1785,7 @@ public class PurchaseEntryView {
         });
     }
 
+    @SuppressWarnings("unused")
     private void showLegacyQuickAddUnused() {
         Stage dialog = new Stage();
         dialog.initModality(Modality.APPLICATION_MODAL);
@@ -2241,6 +2227,7 @@ public class PurchaseEntryView {
         });
     }
 
+    @SuppressWarnings("unused")
     private void showLegacyQuickEditUnused(Product p) {
         if (p == null) return;
 

@@ -7,7 +7,6 @@ import com.cooldrinks.erp.repository.ReportRepository.*;
 import com.cooldrinks.erp.utils.AlertUtils;
 import com.cooldrinks.erp.utils.ExcelExporter;
 import com.cooldrinks.erp.utils.FormatUtils;
-import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;

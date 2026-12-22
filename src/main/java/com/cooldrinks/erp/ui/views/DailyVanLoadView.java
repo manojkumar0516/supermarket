@@ -5,7 +5,6 @@ import com.cooldrinks.erp.repository.*;
 import com.cooldrinks.erp.service.AuthenticationService;
 import com.cooldrinks.erp.ui.MainLayout;
 import com.cooldrinks.erp.utils.AlertUtils;
-import com.cooldrinks.erp.utils.ExcelExporter;
 import com.cooldrinks.erp.utils.FormatUtils;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleObjectProperty;
@@ -19,26 +18,23 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.util.StringConverter;
 
 
-import java.io.File;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 public class DailyVanLoadView {
     private final ContextMenu autoCompletePopup = new ContextMenu();
+    @SuppressWarnings("unused")
     private final MainLayout mainLayout;
     private final VanLoadRepository vanLoadRepository = new VanLoadRepository();
     private final ProductRepository productRepository = new ProductRepository();
     private final RouteRepository routeRepository = new RouteRepository();
-    private final SettingsRepository settingsRepository = new SettingsRepository();
 
     // Tab 1: Load Controls
     private DatePicker loadDatePicker;

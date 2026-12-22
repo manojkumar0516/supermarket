@@ -6,7 +6,6 @@ import com.cooldrinks.erp.repository.CategoryRepository;
 import com.cooldrinks.erp.repository.ProductRepository;
 import com.cooldrinks.erp.repository.ProductRepository.BatchInfo;
 import com.cooldrinks.erp.utils.AlertUtils;
-import com.cooldrinks.erp.utils.ExcelExporter;
 import com.cooldrinks.erp.utils.ExcelInventoryImporter;
 import com.cooldrinks.erp.utils.FormatUtils;
 import javafx.beans.property.SimpleDoubleProperty;
@@ -24,7 +23,6 @@ import javafx.stage.Stage;
 
 import java.io.File;
 import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;

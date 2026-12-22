@@ -7,8 +7,6 @@ import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import javafx.scene.paint.Color;
-import javafx.scene.shape.Rectangle;
 import javafx.stage.Stage;
 
 public class LoginView {
@@ -57,7 +55,8 @@ public class LoginView {
         txtUsername.setStyle("-fx-padding: 10px 14px; -fx-font-size: 14px; -fx-border-color: #CBD5E1; -fx-border-radius: 6px;");
 
         PasswordField txtPassword = new PasswordField();
-        txtPassword.setStyle("-fx-padding: 10px 14px; -fx-font-size: 14px; -fx-border-color: #CBD5E1; -fx-border-radius: 6px;");
+        txtPassword.setPromptText("Password");
+        txtPassword.setStyle("-fx-padding: 10px 14px; -fx-font-size: 14px; -fx-border-color: #CBD5E1; -fx-border-radius: 7px; -fx-background-radius: 7px;");
 
         Label lblError = new Label();
         lblError.setStyle("-fx-text-fill: #EF4444; -fx-font-weight: bold; -fx-font-size: 12px;");
@@ -83,18 +82,35 @@ public class LoginView {
 
         Hyperlink forgot = new Hyperlink("Forgot password?");
         forgot.setOnAction(e -> {
-            Alert a = new Alert(Alert.AlertType.INFORMATION);
+            Alert a = new Alert(Alert.AlertType.CONFIRMATION);
             a.initOwner(stage);
-            a.setTitle("Forgot Password");
-            a.setHeaderText("How to reset the password");
-            a.setContentText("Staff: ask the shop owner (admin) to set a new password for you.\n\n"
-                    + "Owner / admin forgot the password:\n"
-                    + "1. Close this app.\n"
-                    + "2. In the app folder, double-click  Reset_Admin_Password.bat\n"
-                    + "3. Sign in as  admin  with password  admin123\n"
-                    + "4. The app will ask you to set a new password straight away.\n\n"
-                    + "Only someone with access to this computer can do this. Bills and data are not changed.");
-            a.showAndWait();
+            a.setTitle("Reset Admin Password");
+            a.setHeaderText("Forgot admin password?");
+            a.setContentText("Staff: ask the shop owner (admin) to reset your password.\n\n"
+                    + "Store Owner on this PC: click 'Reset to admin123' below to restore admin login "
+                    + "(bills, products, and customers are NOT changed), or run Reset_Admin_Password.bat.");
+            ButtonType btnResetNow = new ButtonType("Reset to admin123", ButtonBar.ButtonData.OK_DONE);
+            ButtonType btnClose = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+            a.getButtonTypes().setAll(btnResetNow, btnClose);
+            try {
+                var css = LoginView.class.getResource("/css/styles.css");
+                if (css != null) a.getDialogPane().getStylesheets().add(css.toExternalForm());
+            } catch (Exception ignored) {}
+            a.showAndWait().ifPresent(bt -> {
+                if (bt == btnResetNow) {
+                    if (com.cooldrinks.erp.Launcher.resetAdminPassword()) {
+                        txtUsername.setText("admin");
+                        txtPassword.setText("admin123");
+                        lblError.setManaged(false);
+                        lblError.setVisible(false);
+                        com.cooldrinks.erp.utils.AlertUtils.showSuccess("Password Reset",
+                                "Admin password reset to: admin123\nClick 'SIGN IN TO POS' and set your new password.");
+                    } else {
+                        com.cooldrinks.erp.utils.AlertUtils.showError("Reset Failed",
+                                "Could not reset password. Close other POS windows and try Reset_Admin_Password.bat.");
+                    }
+                }
+            });
         });
 
         Runnable doLogin = () -> {

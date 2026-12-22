@@ -1,6 +1,5 @@
 package com.cooldrinks.erp.service;
 
-import com.cooldrinks.erp.config.AppConfig;
 import com.cooldrinks.erp.model.CompanySettings;
 import com.cooldrinks.erp.model.Sale;
 import com.cooldrinks.erp.model.SaleItem;
@@ -31,7 +30,6 @@ import java.io.File;
 import java.io.InputStream;
 import java.text.AttributedCharacterIterator;
 import java.text.AttributedString;
-import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;

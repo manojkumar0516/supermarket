@@ -9,16 +9,26 @@ echo   Close the POS app before continuing.
 echo ============================================================
 echo.
 set /p ok=Type YES and press Enter to reset:
+if /i "%ok%"=="Y" set ok=YES
 if /i not "%ok%"=="YES" (
     echo Cancelled. Nothing was changed.
     pause
     exit /b
 )
 
-if exist "target\cooldrinks-erp-1.0.0.jar" (
+where java >nul 2>nul
+if %errorlevel% neq 0 (
+    echo [ERROR] Java 17 or higher is not installed or not in PATH.
+    pause
+    exit /b 1
+)
+
+if exist "cooldrinks-erp-1.0.0.jar" (
+    java -jar "cooldrinks-erp-1.0.0.jar" --reset-admin-password
+) else if exist "target\cooldrinks-erp-1.0.0.jar" (
     java -jar "target\cooldrinks-erp-1.0.0.jar" --reset-admin-password
 ) else (
-    java -jar "cooldrinks-erp-1.0.0.jar" --reset-admin-password
+    echo [ERROR] cooldrinks-erp-1.0.0.jar not found in this folder.
 )
 echo.
 pause

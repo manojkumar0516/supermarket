@@ -12,7 +12,6 @@ import com.cooldrinks.erp.utils.ExcelExporter;
 import com.cooldrinks.erp.utils.FormatUtils;
 import com.cooldrinks.erp.utils.PDFUtils;
 import javafx.application.Platform;
-import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
@@ -144,7 +143,7 @@ public class GSTComplianceView {
         // 1. Clean Header + Period Filter
         HBox headerBar = new HBox(12);
         headerBar.setAlignment(Pos.CENTER_LEFT);
-        headerBar.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 12px 16px; -fx-background-radius: 10px; -fx-border-color: #E2E8F0;");
+        headerBar.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 12px 16px; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
 
         VBox titleStack = new VBox(2);
         lblReportTitle = new Label("EASY GST MANAGER");
@@ -184,30 +183,31 @@ public class GSTComplianceView {
         lblKpiNetGst = new Label("₹ 0.00");
         lblKpiNetGst.setStyle("-fx-font-size: 18px; -fx-font-weight: 800; -fx-text-fill: #DC2626;");
 
-        VBox k1 = kpiCard("SALES GST COLLECTED (WITHIN MRP)", lblKpiSalesGst, "#EFF6FF", "#93C5FD");
-        VBox k2 = kpiCard("PURCHASE GST CREDIT (ITC PAID)", lblKpiPurchaseGst, "#ECFDF5", "#6EE7B7");
-        VBox k3 = kpiCard("NET GST PAYABLE (SALES - PURCHASE)", lblKpiNetGst, "#FEF2F2", "#FCA5A5");
+        VBox k1 = kpiCard("SALES GST COLLECTED (WITHIN MRP)", lblKpiSalesGst, "#FFFFFF", "#2563EB");
+        VBox k2 = kpiCard("PURCHASE GST CREDIT (ITC PAID)", lblKpiPurchaseGst, "#FFFFFF", "#059669");
+        VBox k3 = kpiCard("NET GST PAYABLE (SALES - PURCHASE)", lblKpiNetGst, "#FFFFFF", "#DC2626");
         HBox.setHgrow(k1, Priority.ALWAYS);
         HBox.setHgrow(k2, Priority.ALWAYS);
         HBox.setHgrow(k3, Priority.ALWAYS);
         kpiRow.getChildren().addAll(k1, k2, k3);
 
-        // 3. Common-Man Friendly Tab Buttons
-        HBox tabBar = new HBox(8);
+        // 3. Modern Segmented Tab Bar
+        HBox tabBar = new HBox(4);
         tabBar.setAlignment(Pos.CENTER_LEFT);
+        tabBar.setStyle("-fx-background-color: #F1F5F9; -fx-padding: 4px; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
 
-        btnTabMaster = createTabButton("Products GST Setup (Easy)", "MASTER");
-        btnTabCbic = createTabButton("What GST% to Use? (42 Items)", "CBIC");
-        btnTabGstr1 = createTabButton("Sales Bills GST (GSTR-1)", "GSTR1");
+        btnTabMaster = createTabButton("Products GST Setup", "MASTER");
+        btnTabCbic = createTabButton("GST% Guide (42 Items)", "CBIC");
+        btnTabGstr1 = createTabButton("Sales GST (GSTR-1)", "GSTR1");
         btnTabGstr2 = createTabButton("Purchase GST (GSTR-2)", "GSTR2");
-        btnTabGstr3b = createTabButton("Monthly Tax Summary (GSTR-3B)", "GSTR3B");
+        btnTabGstr3b = createTabButton("Monthly Summary (GSTR-3B)", "GSTR3B");
 
         tabBar.getChildren().addAll(btnTabMaster, btnTabCbic, btnTabGstr1, btnTabGstr2, btnTabGstr3b);
 
         // 4. Content Container
         VBox cardContainer = new VBox(10);
         VBox.setVgrow(cardContainer, Priority.ALWAYS);
-        cardContainer.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-padding: 14px;");
+        cardContainer.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px; -fx-padding: 14px;");
 
         lblBreakdownTitle = new Label("Products GST Setup");
         lblBreakdownTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: 800; -fx-text-fill: #1E293B;");
@@ -232,16 +232,16 @@ public class GSTComplianceView {
 
     private Button createTabButton(String title, String tabId) {
         Button btn = new Button(title);
-        btn.setPadding(new Insets(8, 14, 8, 14));
-        btn.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-text-fill: #475569; -fx-font-weight: bold; -fx-font-size: 12.5px; -fx-background-radius: 8px; -fx-cursor: hand;");
+        btn.setPadding(new Insets(7, 14, 7, 14));
+        btn.setStyle("-fx-background-color: transparent; -fx-text-fill: #64748B; -fx-font-weight: 600; -fx-font-size: 12.5px; -fx-background-radius: 7px; -fx-cursor: hand;");
         btn.setOnAction(e -> switchTab(tabId));
         return btn;
     }
 
     private void switchTab(String tabId) {
         activeTab = tabId;
-        String inactive = "-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-text-fill: #475569; -fx-font-weight: bold; -fx-font-size: 12.5px; -fx-background-radius: 8px; -fx-cursor: hand;";
-        String active = "-fx-background-color: #2563EB; -fx-border-color: #2563EB; -fx-text-fill: #FFFFFF; -fx-font-weight: bold; -fx-font-size: 12.5px; -fx-background-radius: 8px; -fx-cursor: hand;";
+        String inactive = "-fx-background-color: transparent; -fx-text-fill: #64748B; -fx-font-weight: 600; -fx-font-size: 12.5px; -fx-background-radius: 7px; -fx-cursor: hand;";
+        String active = "-fx-background-color: #FFFFFF; -fx-text-fill: #2563EB; -fx-font-weight: 700; -fx-font-size: 12.5px; -fx-background-radius: 7px; -fx-effect: dropshadow(gaussian, rgba(15,23,42,0.08), 6, 0, 0, 1); -fx-cursor: hand;";
 
         btnTabMaster.setStyle(inactive);
         btnTabCbic.setStyle(inactive);
@@ -819,12 +819,12 @@ public class GSTComplianceView {
         }
     }
 
-    private static VBox kpiCard(String title, Label val, String bg, String border) {
+    private static VBox kpiCard(String title, Label val, String bg, String accent) {
         VBox b = new VBox(4);
-        b.setPadding(new Insets(10, 14, 10, 14));
-        b.setStyle(String.format("-fx-background-color: %s; -fx-border-color: %s; -fx-border-radius: 10px; -fx-background-radius: 10px;", bg, border));
+        b.setPadding(new Insets(12, 16, 12, 16));
+        b.setStyle(String.format("-fx-background-color: %s; -fx-border-color: #E2E8F0 #E2E8F0 #E2E8F0 %s; -fx-border-width: 1px 1px 1px 3.5px; -fx-border-radius: 10px; -fx-background-radius: 10px;", bg, accent));
         Label t = new Label(title);
-        t.setStyle("-fx-font-size: 10px; -fx-font-weight: 800; -fx-text-fill: #334155;");
+        t.setStyle("-fx-font-size: 10.5px; -fx-font-weight: 700; -fx-text-fill: #64748B;");
         b.getChildren().addAll(t, val);
         return b;
     }

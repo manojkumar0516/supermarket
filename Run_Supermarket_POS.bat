@@ -15,6 +15,12 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
+if exist "cooldrinks-erp-1.0.0.jar.new" (
+    echo [INFO] Applying staged software update...
+    if exist "cooldrinks-erp-1.0.0.jar" move /y "cooldrinks-erp-1.0.0.jar" "cooldrinks-erp-1.0.0.jar.bak" >nul
+    move /y "cooldrinks-erp-1.0.0.jar.new" "cooldrinks-erp-1.0.0.jar" >nul
+)
+
 if exist "cooldrinks-erp-1.0.0.jar" (
     java -jar "cooldrinks-erp-1.0.0.jar"
 ) else if exist "target\cooldrinks-erp-1.0.0.jar" (

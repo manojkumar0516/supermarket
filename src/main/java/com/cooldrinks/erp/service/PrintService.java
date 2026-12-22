@@ -807,6 +807,7 @@ public class PrintService {
         return b.toString();
     }
 
+    @SuppressWarnings("unused")
     private static class GstTaxSummary {
         String hsn;
         double rate;

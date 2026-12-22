@@ -18,23 +18,34 @@ public class Launcher {
 
     /**
      * Owner forgot the password: sets user "admin" back to admin123 (and makes it active).
-     * On the next sign-in the app forces a new password. Needs access to this computer.
+     * Creates "admin" if it was deleted/renamed. Needs access to this computer.
      */
-    private static void resetAdminPassword() {
+    public static boolean resetAdminPassword() {
         try {
             DatabaseInitializer.initialize();
-            try (Connection c = DatabaseManager.getConnection();
-                 PreparedStatement ps = c.prepareStatement("UPDATE users SET password_hash = ?, active = 1 WHERE username = 'admin';")) {
-                ps.setString(1, PasswordUtils.hashPassword("admin123"));
-                int n = ps.executeUpdate();
+            String hash = PasswordUtils.hashPassword("admin123");
+            try (Connection c = DatabaseManager.getConnection()) {
+                int n;
+                try (PreparedStatement ps = c.prepareStatement(
+                        "UPDATE users SET password_hash = ?, active = 1, role = 'ADMIN' WHERE LOWER(username) = 'admin';")) {
+                    ps.setString(1, hash);
+                    n = ps.executeUpdate();
+                }
+                if (n == 0) {
+                    try (PreparedStatement ins = c.prepareStatement(
+                            "INSERT INTO users (username, password_hash, full_name, role, active) VALUES ('admin', ?, 'System Administrator', 'ADMIN', 1);")) {
+                        ins.setString(1, hash);
+                        n = ins.executeUpdate();
+                    }
+                }
                 if (n > 0) {
                     System.out.println("Done. Sign in as  admin  /  admin123  and set a new password.");
-                } else {
-                    System.out.println("No user named 'admin' was found.");
+                    return true;
                 }
             }
         } catch (Exception e) {
             System.out.println("Could not reset the password: " + e.getMessage());
         }
+        return false;
     }
 }

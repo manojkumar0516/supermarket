@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Annachi Supermarket POS — Software Updates</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 32px 16px; }
+    .card { max-width: 620px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; box-shadow: 0 4px 16px rgba(15,23,42,0.06); }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .badge { display: inline-block; background: #dcfce7; color: #166534; font-weight: 700; font-size: 13px; padding: 4px 10px; border-radius: 999px; margin-bottom: 14px; }
+    .safe { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 12px 14px; border-radius: 8px; font-size: 14px; margin: 14px 0; }
+    .btn { display: inline-block; background: #2563eb; color: #fff; text-decoration: none; font-weight: 700; padding: 12px 20px; border-radius: 8px; margin-top: 10px; }
+    .btn:hover { background: #1d4ed8; }
+    pre { background: #f1f5f9; padding: 12px; border-radius: 8px; white-space: pre-wrap; font-size: 13px; }
+    .steps { font-size: 14px; color: #475569; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Annachi Supermarket POS</h1>
+    <div id="verBadge" class="badge">Loading latest version...</div>
+    <div class="safe">
+      <strong>Your Store Database is Safe:</strong><br/>
+      Your bills, products, customers, and settings are stored in <code>%APPDATA%\SupermarketPOS\database\supermarket_pos.db</code> — updating the app never overwrites your database.
+    </div>
+    <h3>What's New</h3>
+    <pre id="notes">Checking version.json...</pre>
+    <a id="dlBtn" class="btn" href="#">Download Latest Update (JAR)</a>
+    <h3>Manual Update Steps (if updating without in-app updater)</h3>
+    <ol class="steps">
+      <li>Close Annachi Supermarket POS.</li>
+      <li>Download <code>cooldrinks-erp-1.0.0.jar</code> above and replace the old <code>cooldrinks-erp-1.0.0.jar</code> in your POS folder.</li>
+      <li>Double-click <code>Run_Supermarket_POS.bat</code>. Your existing store data will load automatically.</li>
+    </ol>
+  </div>
+  <script>
+    fetch('version.json?t=' + Date.now())
+      .then(r => r.json())
+      .then(d => {
+        document.getElementById('verBadge').textContent = 'Latest Version: v' + d.version;
+        document.getElementById('notes').textContent = d.notes || 'Latest release ready.';
+        document.getElementById('dlBtn').href = d.jarUrl;
+      })
+      .catch(() => {
+        document.getElementById('verBadge').textContent = 'Update Manifest Unavailable';
+      });
+  </script>
+</body>
+</html>

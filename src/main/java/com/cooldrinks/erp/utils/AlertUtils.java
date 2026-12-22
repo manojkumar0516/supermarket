@@ -18,11 +18,20 @@ public class AlertUtils {
             }
         } catch (Exception ignored) {}
 
+        alert.getDialogPane().setMinWidth(380);
+        alert.getDialogPane().setMaxWidth(480);
+
         StackPane badge = new StackPane(IconFactory.createIcon(iconName, colorHex, 0.95));
-        badge.setPrefSize(38, 38);
-        badge.setMinSize(38, 38);
+        badge.setPrefSize(40, 40);
+        badge.setMinSize(40, 40);
         badge.setStyle("-fx-background-color: " + bgHex + "; -fx-background-radius: 10px; -fx-border-color: " + borderHex + "; -fx-border-radius: 10px;");
         alert.setGraphic(badge);
+
+        javafx.scene.Node okBtn = alert.getDialogPane().lookupButton(ButtonType.OK);
+        if (okBtn instanceof javafx.scene.control.Button b) {
+            b.setDefaultButton(true);
+            b.setStyle("-fx-background-color: #2563EB; -fx-text-fill: #FFFFFF; -fx-font-weight: 700; -fx-padding: 7px 18px; -fx-background-radius: 7px;");
+        }
     }
 
     public static void showSuccess(String title, String message) {

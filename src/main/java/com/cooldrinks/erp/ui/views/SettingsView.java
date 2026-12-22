@@ -5,7 +5,9 @@ import com.cooldrinks.erp.model.CompanySettings;
 import com.cooldrinks.erp.model.User;
 import com.cooldrinks.erp.repository.SettingsRepository;
 import com.cooldrinks.erp.repository.UserRepository;
+import com.cooldrinks.erp.service.AppUpdateService;
 import com.cooldrinks.erp.service.BackupService;
+import com.cooldrinks.erp.service.CatalogSyncService;
 import com.cooldrinks.erp.service.ReceiptPrinter;
 import com.cooldrinks.erp.utils.AlertUtils;
 import com.cooldrinks.erp.utils.FormatUtils;
@@ -14,7 +16,6 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
-import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.stage.FileChooser;
@@ -69,7 +70,11 @@ public class SettingsView {
         tabLoyalty.setClosable(false);
         tabLoyalty.setContent(createLoyaltySettingsTab());
 
-        tabPane.getTabs().addAll(tabShop, tabBilling, tabLoyalty, tabPrinter, tabTax, tabUsers, tabBackup);
+        Tab tabUpdates = new Tab("App Updates");
+        tabUpdates.setClosable(false);
+        tabUpdates.setContent(createUpdatesTab());
+
+        tabPane.getTabs().addAll(tabShop, tabBilling, tabLoyalty, tabPrinter, tabTax, tabUsers, tabBackup, tabUpdates);
         root.getChildren().add(tabPane);
         return root;
     }
@@ -698,6 +703,56 @@ public class SettingsView {
         passRowSettings.setAlignment(Pos.CENTER_LEFT);
         transferCard.getChildren().addAll(lblTransferTitle, lblTransferDesc, passRowSettings, transferActions);
 
+        // 2b. Safe Product Catalog Sync (Add products without deleting existing store data)
+        VBox catalogCard = new VBox(10);
+        catalogCard.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #E2E8F0; -fx-border-radius: 10px; -fx-background-radius: 10px; -fx-padding: 16px;");
+
+        Label lblCatalogTitle = new Label("Safe Product Catalog Sync (Add Products Without Deleting Existing)");
+        lblCatalogTitle.setStyle("-fx-font-weight: 800; -fx-font-size: 13px; -fx-text-fill: #0F172A;");
+
+        Label lblCatalogDesc = new Label("Export all active products to a portable pack (.tsv), or merge a pack into this store's database. Existing products, stock, and prices are never deleted; duplicates (matched by barcode, code, or name) are safely skipped/enriched.");
+        lblCatalogDesc.setWrapText(true);
+        lblCatalogDesc.setStyle("-fx-text-fill: #475569; -fx-font-size: 12px;");
+
+        Button btnExportCatalog = new Button("Export Product Pack");
+        btnExportCatalog.getStyleClass().add("btn-subtle");
+        btnExportCatalog.setOnAction(e -> {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Export Product Catalog Pack");
+            fc.setInitialFileName("default_catalog.tsv");
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Catalog Pack (*.tsv)", "*.tsv"));
+            File out = fc.showSaveDialog(root.getScene().getWindow());
+            if (out != null) {
+                try {
+                    int n = CatalogSyncService.exportCatalogPack(out);
+                    AlertUtils.showSuccess("Catalog Exported", "Exported " + n + " products to " + out.getName()
+                            + "\n\nTip: Place this file at src/main/resources/catalog/default_catalog.tsv before building to auto-merge on app update, or use 'Merge Product Pack' on the store PC.");
+                } catch (Exception ex) {
+                    AlertUtils.showError("Export Failed", ex.getMessage());
+                }
+            }
+        });
+
+        Button btnMergeCatalog = new Button("Merge Product Pack (Keep Existing)");
+        btnMergeCatalog.getStyleClass().add("btn-primary");
+        btnMergeCatalog.setOnAction(e -> {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Select Product Catalog Pack to Merge");
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Catalog Pack (*.tsv)", "*.tsv"));
+            File in = fc.showOpenDialog(root.getScene().getWindow());
+            if (in != null) {
+                try {
+                    CatalogSyncService.SyncResult res = CatalogSyncService.mergeCatalogPack(in);
+                    AlertUtils.showSuccess("Catalog Synced Safely", res.message());
+                } catch (Exception ex) {
+                    AlertUtils.showError("Merge Failed", ex.getMessage());
+                }
+            }
+        });
+
+        HBox catalogActions = new HBox(10, btnExportCatalog, btnMergeCatalog);
+        catalogCard.getChildren().addAll(lblCatalogTitle, lblCatalogDesc, catalogActions);
+
         // 3. Fresh Start / Clear Dummy Data
         VBox resetCard = new VBox(10);
         resetCard.setStyle("-fx-background-color: #FEF2F2; -fx-border-color: #FECACA; -fx-border-radius: 10px; -fx-background-radius: 10px; -fx-padding: 16px;");
@@ -729,11 +784,162 @@ public class SettingsView {
 
         resetCard.getChildren().addAll(lblResetTitle, lblResetDesc, btnReset);
 
-        root.getChildren().addAll(dbCard, transferCard, resetCard);
+        root.getChildren().addAll(dbCard, transferCard, catalogCard, resetCard);
         ScrollPane scroll = new ScrollPane(root);
         scroll.setFitToWidth(true);
         scroll.getStyleClass().add("hidden-scroll");
         scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
         return scroll;
+    }
+
+    private Node createUpdatesTab() {
+        VBox box = new VBox(14);
+        box.setPadding(new Insets(20));
+
+        Label lblHeader = new Label("Continuous Software Updates");
+        lblHeader.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
+
+        Label lblSub = new Label("Installed Version: v" + AppConfig.APP_VERSION
+                + "   |   Database (preserved automatically): " + AppConfig.getDbPath());
+        lblSub.setWrapText(true);
+        lblSub.setStyle("-fx-font-size: 12px; -fx-text-fill: #475569;");
+
+        Label lblSafe = new Label("Your store database is stored separately from the application JAR and is automatically backed up before every update.");
+        lblSafe.setWrapText(true);
+        lblSafe.setStyle("-fx-font-size: 12px; -fx-text-fill: #15803D; -fx-font-weight: 600;");
+
+        GridPane urlGrid = new GridPane();
+        urlGrid.setHgap(10);
+        urlGrid.setVgap(8);
+
+        TextField txtUrl = new TextField(AppUpdateService.getUpdateUrl());
+        txtUrl.setPrefWidth(460);
+        txtUrl.setPromptText("https://your-free-domain.com/version.json or GitHub Releases API URL");
+
+        Button btnSaveUrl = new Button("Save URL");
+        btnSaveUrl.getStyleClass().add("btn-subtle");
+        btnSaveUrl.setOnAction(e -> {
+            AppUpdateService.setUpdateUrl(txtUrl.getText());
+            AlertUtils.showSuccess("Saved", "Update server URL saved.");
+        });
+
+        Button btnResetUrl = new Button("Default");
+        btnResetUrl.getStyleClass().add("btn-subtle");
+        btnResetUrl.setOnAction(e -> {
+            AppUpdateService.setUpdateUrl(null);
+            txtUrl.setText(AppUpdateService.getUpdateUrl());
+        });
+
+        urlGrid.add(new Label("Update Manifest URL:"), 0, 0);
+        urlGrid.add(txtUrl, 1, 0);
+        urlGrid.add(btnSaveUrl, 2, 0);
+        urlGrid.add(btnResetUrl, 3, 0);
+
+        Label lblStatus = new Label("Click 'Check for Updates' to check online for a newer release.");
+        lblStatus.setWrapText(true);
+        lblStatus.setStyle("-fx-font-size: 12px; -fx-text-fill: #334155;");
+
+        TextArea txtNotes = new TextArea();
+        txtNotes.setEditable(false);
+        txtNotes.setWrapText(true);
+        txtNotes.setPrefRowCount(5);
+        txtNotes.setPromptText("Release notes will appear here when an update is found...");
+        txtNotes.setVisible(false);
+        txtNotes.setManaged(false);
+
+        ProgressBar progressBar = new ProgressBar(0);
+        progressBar.setPrefWidth(360);
+        progressBar.setVisible(false);
+        progressBar.setManaged(false);
+
+        final AppUpdateService.UpdateInfo[] foundUpdate = new AppUpdateService.UpdateInfo[1];
+
+        Button btnCheck = new Button("Check for Updates");
+        btnCheck.getStyleClass().add("btn-primary");
+
+        Button btnInstall = new Button("Download & Install Update");
+        btnInstall.getStyleClass().add("btn-success");
+        btnInstall.setDisable(true);
+        btnInstall.setVisible(false);
+        btnInstall.setManaged(false);
+
+        btnCheck.setOnAction(e -> {
+            AppUpdateService.setUpdateUrl(txtUrl.getText());
+            btnCheck.setDisable(true);
+            lblStatus.setText("Checking for updates...");
+            lblStatus.setStyle("-fx-font-size: 12px; -fx-text-fill: #2563EB;");
+            new Thread(() -> {
+                AppUpdateService.CheckResult res = AppUpdateService.checkForUpdate();
+                javafx.application.Platform.runLater(() -> {
+                    btnCheck.setDisable(false);
+                    lblStatus.setText(res.message());
+                    if (res.updateAvailable() && res.info() != null) {
+                        foundUpdate[0] = res.info();
+                        lblStatus.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: #15803D;");
+                        txtNotes.setText(res.info().notes() != null && !res.info().notes().isBlank()
+                                ? res.info().notes()
+                                : "Update v" + res.info().version() + " ready to download.");
+                        txtNotes.setVisible(true);
+                        txtNotes.setManaged(true);
+                        btnInstall.setText("Download & Install v" + res.info().version());
+                        btnInstall.setDisable(false);
+                        btnInstall.setVisible(true);
+                        btnInstall.setManaged(true);
+                    } else {
+                        lblStatus.setStyle("-fx-font-size: 12px; -fx-text-fill: #475569;");
+                    }
+                });
+            }, "pos-update-check").start();
+        });
+
+        btnInstall.setOnAction(e -> {
+            AppUpdateService.UpdateInfo info = foundUpdate[0];
+            if (info == null) return;
+            if (!AlertUtils.showConfirmation("Install Update v" + info.version(),
+                    "This will:\n"
+                    + "1. Automatically back up your current database.\n"
+                    + "2. Download v" + info.version() + " and verify integrity.\n"
+                    + "3. Restart Annachi Supermarket POS with your existing data intact.\n\nProceed?")) {
+                return;
+            }
+            btnCheck.setDisable(true);
+            btnInstall.setDisable(true);
+            progressBar.setProgress(ProgressBar.INDETERMINATE_PROGRESS);
+            progressBar.setVisible(true);
+            progressBar.setManaged(true);
+            lblStatus.setText("Backing up database and downloading v" + info.version() + "...");
+
+            new Thread(() -> {
+                try {
+                    File staged = AppUpdateService.downloadAndStageUpdate(info, pct ->
+                            javafx.application.Platform.runLater(() -> progressBar.setProgress(pct)));
+                    boolean restarted = AppUpdateService.applyAndRestart(staged);
+                    if (!restarted) {
+                        javafx.application.Platform.runLater(() -> {
+                            progressBar.setVisible(false);
+                            progressBar.setManaged(false);
+                            btnCheck.setDisable(false);
+                            lblStatus.setText("Update downloaded to: " + staged.getAbsolutePath()
+                                    + " (replace your JAR or launch via Run_Supermarket_POS.bat).");
+                        });
+                    }
+                } catch (Exception ex) {
+                    javafx.application.Platform.runLater(() -> {
+                        progressBar.setVisible(false);
+                        progressBar.setManaged(false);
+                        btnCheck.setDisable(false);
+                        btnInstall.setDisable(false);
+                        lblStatus.setText("Update failed: " + ex.getMessage());
+                        lblStatus.setStyle("-fx-font-size: 12px; -fx-text-fill: #DC2626;");
+                    });
+                }
+            }, "pos-update-download").start();
+        });
+
+        HBox actions = new HBox(10, btnCheck, btnInstall);
+        actions.setAlignment(Pos.CENTER_LEFT);
+
+        box.getChildren().addAll(lblHeader, lblSub, lblSafe, urlGrid, actions, progressBar, lblStatus, txtNotes);
+        return box;
     }
 }

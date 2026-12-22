@@ -1,0 +1,6 @@
+{
+  "version": "2.0.0",
+  "jarUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.0.0/cooldrinks-erp-1.0.0.jar",
+  "notes": "Admin login & reset fix, safe non-destructive product catalog sync, modern minimal UI/UX, thermal receipt 76mm & sharp UPI QR, and automatic updates.",
+  "sha256": "762af557528108e2fe94821ba03b20e75ba2a22c151551866e94908d6f6231ea"
+}

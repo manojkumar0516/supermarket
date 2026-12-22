@@ -729,6 +729,9 @@ public class DatabaseInitializer {
             logger.error("Error initializing database schema", e);
             throw new RuntimeException("Database initialization failed", e);
         }
+
+        // Safely merge any bundled product catalog pack without deleting or overwriting existing store products
+        com.cooldrinks.erp.service.CatalogSyncService.mergeBundledCatalogIfNeeded();
     }
 
     /** Customer loyalty points: balances, per-bill points, settings and a full history table. */

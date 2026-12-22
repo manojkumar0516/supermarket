@@ -158,18 +158,70 @@ public class MainLayout {
         scroll.getStyleClass().add("sidebar-nav-scroll");
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
-        // Footer Sign out button
+        // Footer Update Badge (shown only if online & newer version found) + Sign out button
+        Button btnUpdate = new Button("Update Available");
+        btnUpdate.setMaxWidth(Double.MAX_VALUE);
+        btnUpdate.getStyleClass().addAll("button", "btn-success");
+        btnUpdate.setStyle("-fx-font-size: 11px; -fx-font-weight: 700;");
+        btnUpdate.setVisible(false);
+        btnUpdate.setManaged(false);
+
         Button btnLogout = new Button("Sign Out");
         btnLogout.setMaxWidth(Double.MAX_VALUE);
         btnLogout.getStyleClass().addAll("button", "btn-subtle");
         btnLogout.setStyle("-fx-margin: 8px; -fx-alignment: CENTER;");
         btnLogout.setOnAction(e -> logout());
 
-        VBox footerBox = new VBox(btnLogout);
+        VBox footerBox = new VBox(6, btnUpdate, btnLogout);
         footerBox.setPadding(new Insets(10));
         footerBox.setStyle("-fx-border-color: #E2E8F0 transparent transparent transparent; -fx-border-width: 1px 0 0 0;");
 
         side.getChildren().addAll(brandBox, scroll, footerBox);
+
+        // Silent background update check (never blocks or errors when store PC is offline)
+        Thread updateThread = new Thread(() -> {
+            com.cooldrinks.erp.service.AppUpdateService.CheckResult res =
+                    com.cooldrinks.erp.service.AppUpdateService.checkForUpdate();
+            if (res.updateAvailable() && res.info() != null) {
+                javafx.application.Platform.runLater(() -> {
+                    btnUpdate.setText("Update v" + res.info().version() + " Ready");
+                    btnUpdate.setVisible(true);
+                    btnUpdate.setManaged(true);
+                    btnUpdate.setOnAction(ev -> {
+                        if (com.cooldrinks.erp.utils.AlertUtils.showConfirmation("Update Available (v" + res.info().version() + ")",
+                                "A new version of Annachi Supermarket POS is ready.\n"
+                                + "Your database will be backed up automatically and preserved.\n\n"
+                                + "Download & restart now?")) {
+                            btnUpdate.setDisable(true);
+                            btnUpdate.setText("Updating...");
+                            new Thread(() -> {
+                                try {
+                                    java.io.File staged = com.cooldrinks.erp.service.AppUpdateService
+                                            .downloadAndStageUpdate(res.info(), null);
+                                    if (!com.cooldrinks.erp.service.AppUpdateService.applyAndRestart(staged)) {
+                                        javafx.application.Platform.runLater(() -> {
+                                            btnUpdate.setDisable(false);
+                                            btnUpdate.setText("Update v" + res.info().version() + " Ready");
+                                            com.cooldrinks.erp.utils.AlertUtils.showSuccess("Update Downloaded",
+                                                    "Saved to: " + staged.getAbsolutePath());
+                                        });
+                                    }
+                                } catch (Exception ex) {
+                                    javafx.application.Platform.runLater(() -> {
+                                        btnUpdate.setDisable(false);
+                                        btnUpdate.setText("Update v" + res.info().version() + " Ready");
+                                        com.cooldrinks.erp.utils.AlertUtils.showError("Update Failed", ex.getMessage());
+                                    });
+                                }
+                            }, "pos-sidebar-update").start();
+                        }
+                    });
+                });
+            }
+        }, "pos-startup-update-check");
+        updateThread.setDaemon(true);
+        updateThread.start();
+
         return side;
     }
 

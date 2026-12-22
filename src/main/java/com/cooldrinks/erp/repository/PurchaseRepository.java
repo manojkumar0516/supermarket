@@ -557,14 +557,6 @@ public class PurchaseRepository {
         return purchaseRate;
     }
 
-    private int calculateStockPieceQty(Connection conn, int productId, String unit, int qty) throws SQLException {
-        if (unit != null && unit.toUpperCase().contains("BOX")) {
-            int pack = resolveEffectivePackSize(conn, productId, 0);
-            return qty * pack;
-        }
-        return qty;
-    }
-
     public static class CategoryPurchaseSummary {
         private final String categoryName;
         private final int invoiceCount;
