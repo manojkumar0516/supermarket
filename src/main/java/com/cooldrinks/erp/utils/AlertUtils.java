@@ -1,7 +1,11 @@
 package com.cooldrinks.erp.utils;
 
 import com.cooldrinks.erp.ui.IconFactory;
+import com.cooldrinks.erp.ui.design.DesignTokens;
+import com.cooldrinks.erp.ui.design.ThemeManager;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.layout.StackPane;
 
@@ -9,28 +13,43 @@ import java.util.Optional;
 
 public class AlertUtils {
 
-    private static void styleAlert(Alert alert, String iconName, String colorHex, String bgHex, String borderHex) {
+    public static void styleAlert(Alert alert) {
         alert.setHeaderText(null);
-        try {
-            var css = AlertUtils.class.getResource("/css/styles.css");
-            if (css != null) {
-                alert.getDialogPane().getStylesheets().add(css.toExternalForm());
+        ThemeManager.apply(alert.getDialogPane().getScene());
+        alert.getDialogPane().setMinWidth(400);
+        alert.getDialogPane().setMaxWidth(520);
+        boolean isConfirmation = alert.getAlertType() == Alert.AlertType.CONFIRMATION;
+        for (ButtonType bt : alert.getButtonTypes()) {
+            if (alert.getDialogPane().lookupButton(bt) instanceof Button btn) {
+                if (bt.getButtonData() == ButtonBar.ButtonData.OK_DONE || bt == ButtonType.OK) {
+                    btn.getStyleClass().add("btn-primary");
+                    btn.setDefaultButton(!isConfirmation);
+                } else if (bt.getButtonData() == ButtonBar.ButtonData.CANCEL_CLOSE || bt == ButtonType.CANCEL) {
+                    btn.getStyleClass().add("btn-subtle");
+                }
             }
-        } catch (Exception ignored) {}
+        }
+    }
 
-        alert.getDialogPane().setMinWidth(380);
-        alert.getDialogPane().setMaxWidth(480);
+    private static void styleAlert(Alert alert, String iconName, String colorHex, String bgHex, String borderHex, boolean isConfirmation) {
+        alert.setHeaderText(null);
+        ThemeManager.apply(alert.getDialogPane().getScene());
+        alert.getDialogPane().setMinWidth(400);
+        alert.getDialogPane().setMaxWidth(500);
 
         StackPane badge = new StackPane(IconFactory.createIcon(iconName, colorHex, 0.95));
         badge.setPrefSize(40, 40);
         badge.setMinSize(40, 40);
-        badge.setStyle("-fx-background-color: " + bgHex + "; -fx-background-radius: 10px; -fx-border-color: " + borderHex + "; -fx-border-radius: 10px;");
+        badge.setStyle("-fx-background-color: " + bgHex + "; -fx-background-radius: 8px; -fx-border-color: " + borderHex + "; -fx-border-radius: 8px;");
         alert.setGraphic(badge);
 
-        javafx.scene.Node okBtn = alert.getDialogPane().lookupButton(ButtonType.OK);
-        if (okBtn instanceof javafx.scene.control.Button b) {
-            b.setDefaultButton(true);
-            b.setStyle("-fx-background-color: #2563EB; -fx-text-fill: #FFFFFF; -fx-font-weight: 700; -fx-padding: 7px 18px; -fx-background-radius: 7px;");
+        if (alert.getDialogPane().lookupButton(ButtonType.OK) instanceof Button okBtn) {
+            okBtn.getStyleClass().add("btn-primary");
+            // Prevent accidental Enter confirmation on confirmation dialogs
+            okBtn.setDefaultButton(!isConfirmation);
+        }
+        if (alert.getDialogPane().lookupButton(ButtonType.CANCEL) instanceof Button cancelBtn) {
+            cancelBtn.getStyleClass().add("btn-subtle");
         }
     }
 
@@ -38,7 +57,7 @@ public class AlertUtils {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle(title);
         alert.setContentText(message);
-        styleAlert(alert, "check", "#059669", "#ECFDF5", "#A7F3D0");
+        styleAlert(alert, "check", DesignTokens.SUCCESS, DesignTokens.SUCCESS_BG, "#BBF7D0", false);
         alert.showAndWait();
     }
 
@@ -46,7 +65,7 @@ public class AlertUtils {
         Alert alert = new Alert(Alert.AlertType.WARNING);
         alert.setTitle(title);
         alert.setContentText(message);
-        styleAlert(alert, "alert", "#D97706", "#FFFBEB", "#FDE68A");
+        styleAlert(alert, "alert", DesignTokens.WARNING, DesignTokens.WARNING_BG, "#FDE68A", false);
         alert.showAndWait();
     }
 
@@ -54,7 +73,7 @@ public class AlertUtils {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle(title);
         alert.setContentText(message);
-        styleAlert(alert, "alert", "#DC2626", "#FEF2F2", "#FECACA");
+        styleAlert(alert, "alert", DesignTokens.DANGER, DesignTokens.DANGER_BG, "#FECACA", false);
         alert.showAndWait();
     }
 
@@ -62,7 +81,7 @@ public class AlertUtils {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle(title);
         alert.setContentText(message);
-        styleAlert(alert, "check", "#2563EB", "#EFF6FF", "#BFDBFE");
+        styleAlert(alert, "info", DesignTokens.PRIMARY, DesignTokens.PRIMARY_LIGHT, DesignTokens.PRIMARY_BORDER, true);
         Optional<ButtonType> result = alert.showAndWait();
         return result.isPresent() && result.get() == ButtonType.OK;
     }

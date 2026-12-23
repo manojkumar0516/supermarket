@@ -217,9 +217,7 @@ public class ReceiptPrinter {
         root.setBottom(actions);
         scroll.getStyleClass().add(com.cooldrinks.erp.ui.TextSize.SKIP_CLASS);
         Scene scene = new Scene(root, Math.max(400, widthPoints(company) + 140), 660);
-        try {
-            scene.getStylesheets().add(ReceiptPrinter.class.getResource("/css/styles.css").toExternalForm());
-        } catch (Exception ignored) {}
+        com.cooldrinks.erp.ui.design.ThemeManager.apply(scene);
         stage.setScene(scene);
         stage.show();
     }

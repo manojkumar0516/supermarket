@@ -11,6 +11,14 @@ import com.cooldrinks.erp.repository.CustomerFinanceRepository.PeriodType;
 import com.cooldrinks.erp.repository.CustomerRepository;
 import com.cooldrinks.erp.service.AuthenticationService;
 import com.cooldrinks.erp.service.LoyaltyService;
+import com.cooldrinks.erp.ui.IconFactory;
+import com.cooldrinks.erp.ui.components.AppDialog;
+import com.cooldrinks.erp.ui.components.DataTable;
+import com.cooldrinks.erp.ui.components.FormField;
+import com.cooldrinks.erp.ui.components.FormSection;
+import com.cooldrinks.erp.ui.components.MetricCard;
+import com.cooldrinks.erp.ui.components.Notification;
+import com.cooldrinks.erp.ui.components.StatusBadge;
 import com.cooldrinks.erp.utils.AlertUtils;
 import com.cooldrinks.erp.utils.ExcelExporter;
 import com.cooldrinks.erp.utils.FormatUtils;
@@ -21,12 +29,9 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.stage.FileChooser;
-import javafx.stage.Modality;
-import javafx.stage.Stage;
 import javafx.stage.Window;
 
 import java.io.File;
@@ -48,16 +53,22 @@ public class CustomerFinanceDialog {
     private Customer customer;
     private final Runnable onChanged;
 
-    private Label lblBilledVal;
-    private Label lblPaidVal;
-    private Label lblOutstandingVal;
-    private Label lblPointsVal;
+    private MetricCard cardBilled;
+    private MetricCard cardPaid;
+    private MetricCard cardOutstanding;
+    private MetricCard cardPoints;
 
     private final ObservableList<PeriodBreakdownRow> breakdownRows = FXCollections.observableArrayList();
     private final ObservableList<Sale> salesRows = FXCollections.observableArrayList();
     private final ObservableList<LedgerEntry> ledgerRows = FXCollections.observableArrayList();
     private final ObservableList<Receipt> receiptRows = FXCollections.observableArrayList();
     private final ObservableList<LoyaltyService.Txn> pointsRows = FXCollections.observableArrayList();
+
+    private DataTable<PeriodBreakdownRow> breakdownTable;
+    private DataTable<Sale> salesTable;
+    private DataTable<LedgerEntry> ledgerTable;
+    private DataTable<Receipt> receiptTable;
+    private DataTable<LoyaltyService.Txn> pointsTable;
 
     private PeriodType selectedPeriodType = PeriodType.DAY;
     private String selectedBillsFilter = "ALL";
@@ -68,49 +79,33 @@ public class CustomerFinanceDialog {
     }
 
     public void show(Window owner) {
-        Stage stage = new Stage();
-        stage.initModality(Modality.APPLICATION_MODAL);
-        if (owner != null) stage.initOwner(owner);
-        stage.setTitle("Customer Finance - " + customer.getName());
-        stage.setMinWidth(900);
-        stage.setMinHeight(620);
-
-        VBox root = new VBox(14);
-        root.setPadding(new Insets(18));
-        root.setStyle("-fx-background-color: #F8FAFC;");
-
-        // 1. Header Card
-        HBox headerCard = new HBox(12);
-        headerCard.setAlignment(Pos.CENTER_LEFT);
-        headerCard.setPadding(new Insets(14, 16, 14, 16));
-        headerCard.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
-
-        Label lblName = new Label(customer.getName());
-        lblName.setStyle("-fx-font-size: 18px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
-
         String mobileStr = (customer.getMobile() != null && !customer.getMobile().isBlank()) ? customer.getMobile() : "No Mobile";
         String typeStr = (customer.getCustomerType() != null && !customer.getCustomerType().isBlank()) ? customer.getCustomerType() : "RETAIL";
-        Label lblMeta = new Label(customer.getCode() + "  •  " + mobileStr + "  •  " + typeStr);
-        lblMeta.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B; -fx-font-weight: 600;");
 
-        VBox titleBox = new VBox(2, lblName, lblMeta);
+        AppDialog dialog = new AppDialog(
+                owner,
+                "Customer Finance — " + customer.getName(),
+                customer.getCode() + "  •  " + mobileStr + "  •  " + typeStr,
+                AppDialog.Size.EXPANDED);
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
+        VBox root = new VBox(14);
+        root.setPadding(new Insets(16));
 
-        Button btnReceivePay = new Button("+ Receive Payment");
+        // 1. Action Toolbar
+        Button btnReceivePay = new Button("Receive Payment");
+        btnReceivePay.setGraphic(IconFactory.createSidebarIcon("plus", "#FFFFFF"));
         btnReceivePay.getStyleClass().add("btn-success");
-        btnReceivePay.setOnAction(e -> showReceivePaymentDialog(stage, customer, () -> {
+        btnReceivePay.setOnAction(e -> showReceivePaymentDialog(dialog.getStage(), customer, () -> {
             reloadAll();
             if (onChanged != null) onChanged.run();
         }));
 
         Button btnAddDue = new Button("+ Add Old Due");
-        btnAddDue.setStyle("-fx-background-color: #FEF3C7; -fx-text-fill: #92400E; -fx-border-color: #FCD34D; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-weight: 700; -fx-cursor: hand;");
-        btnAddDue.setOnAction(e -> showAdjustmentDialog(stage));
+        btnAddDue.getStyleClass().add("btn-subtle");
+        btnAddDue.setOnAction(e -> showAdjustmentDialog(dialog.getStage()));
 
-        Button btnManagePts = new Button("⭐ Points");
-        btnManagePts.setStyle("-fx-background-color: #FFFBEB; -fx-text-fill: #92400E; -fx-border-color: #FDE68A; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-weight: 700; -fx-cursor: hand;");
+        Button btnManagePts = new Button("Manage Points");
+        btnManagePts.getStyleClass().add("btn-subtle");
         btnManagePts.setOnAction(e -> {
             if ("WALK-IN".equalsIgnoreCase(customer.getCode())) {
                 AlertUtils.showWarning("No Points", "Walk-in customers do not collect points.");
@@ -123,75 +118,51 @@ public class CustomerFinanceDialog {
         });
 
         Button btnExport = new Button("Export Ledger");
+        btnExport.setGraphic(IconFactory.createSidebarIcon("download", "#1E293B"));
         btnExport.getStyleClass().add("btn-subtle");
-        btnExport.setOnAction(e -> exportCustomerLedger(stage));
+        btnExport.setOnAction(e -> exportCustomerLedger(dialog.getStage()));
 
-        headerCard.getChildren().addAll(titleBox, spacer, btnReceivePay, btnAddDue, btnManagePts, btnExport);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox actionRow = new HBox(10, spacer, btnExport, btnManagePts, btnAddDue, btnReceivePay);
+        actionRow.setAlignment(Pos.CENTER_RIGHT);
 
         // 2. KPI Summary Cards
-        lblBilledVal = new Label("₹ 0.00");
-        lblPaidVal = new Label("₹ 0.00");
-        lblOutstandingVal = new Label("₹ 0.00");
-        lblPointsVal = new Label("0");
-
-        HBox kpiRow = new HBox(12,
-                createKpiCard("TOTAL BILLED", lblBilledVal, "#EFF6FF", "#2563EB"),
-                createKpiCard("TOTAL PAID / COLLECTED", lblPaidVal, "#ECFDF5", "#059669"),
-                createKpiCard("OUTSTANDING DUE", lblOutstandingVal, "#FEF2F2", "#DC2626"),
-                createKpiCard("LOYALTY POINTS", lblPointsVal, "#FFFBEB", "#B45309")
-        );
+        cardBilled = new MetricCard("TOTAL BILLED", "₹ 0.00", "Lifetime billed value", "#2563EB");
+        cardPaid = new MetricCard("TOTAL COLLECTED", "₹ 0.00", "Bills + receipts collected", "#16A34A");
+        cardOutstanding = new MetricCard("OUTSTANDING DUE", "₹ 0.00", "Current receivable balance", "#DC2626");
+        cardPoints = new MetricCard("LOYALTY POINTS", "0", "Available redeemable balance", "#D97706");
+        HBox.setHgrow(cardBilled, Priority.ALWAYS);
+        HBox.setHgrow(cardPaid, Priority.ALWAYS);
+        HBox.setHgrow(cardOutstanding, Priority.ALWAYS);
+        HBox.setHgrow(cardPoints, Priority.ALWAYS);
+        HBox kpiRow = new HBox(12, cardBilled, cardPaid, cardOutstanding, cardPoints);
 
         // 3. Tabs
         TabPane tabs = new TabPane();
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        tabs.getStyleClass().add("surface-card");
         VBox.setVgrow(tabs, Priority.ALWAYS);
 
         Tab tabBreakdown = new Tab("Day / Week / Month", buildPeriodBreakdownTab());
         Tab tabBills = new Tab("Bills History", buildBillsHistoryTab());
         Tab tabLedger = new Tab("Outstanding Ledger", buildLedgerTab());
         Tab tabReceipts = new Tab("Payment Receipts", buildReceiptsTab());
-        Tab tabPoints = new Tab("⭐ Loyalty Points", buildPointsTab());
+        Tab tabPoints = new Tab("Loyalty Points", buildPointsTab());
 
         tabs.getTabs().addAll(tabBreakdown, tabBills, tabLedger, tabReceipts, tabPoints);
 
-        // Footer
-        HBox footer = new HBox();
-        footer.setAlignment(Pos.CENTER_RIGHT);
-        Button btnClose = new Button("Close");
-        btnClose.getStyleClass().add("btn-subtle");
-        btnClose.setOnAction(e -> stage.close());
-        footer.getChildren().add(btnClose);
-
-        root.getChildren().addAll(headerCard, kpiRow, tabs, footer);
+        root.getChildren().addAll(actionRow, kpiRow, tabs);
+        dialog.setContent(root);
+        dialog.getFooter().addSecondaryOutline("Close", dialog::closeForce);
 
         reloadAll();
-
-        Scene scene = new Scene(root, 980, 660);
-        try {
-            scene.getStylesheets().add(getClass().getResource("/css/styles.css").toExternalForm());
-        } catch (Exception ignored) {}
-
-        stage.setScene(scene);
-        stage.showAndWait();
-    }
-
-    private VBox createKpiCard(String title, Label valueLabel, String bgHex, String accentHex) {
-        VBox card = new VBox(4);
-        card.setPadding(new Insets(12, 14, 12, 14));
-        card.setStyle("-fx-background-color: " + bgHex + "; -fx-background-radius: 10px; -fx-border-color: " + accentHex + "33; -fx-border-radius: 10px;");
-        HBox.setHgrow(card, Priority.ALWAYS);
-
-        Label lblTitle = new Label(title);
-        lblTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: 800; -fx-text-fill: " + accentHex + ";");
-        valueLabel.setStyle("-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #0F172A;");
-        card.getChildren().addAll(lblTitle, valueLabel);
-        return card;
+        dialog.showAndWait();
     }
 
     private VBox buildPeriodBreakdownTab() {
-        VBox box = new VBox(10);
-        box.setPadding(new Insets(12));
-        box.setStyle("-fx-background-color: #FFFFFF;");
+        VBox box = new VBox(12);
+        box.setPadding(new Insets(14));
 
         ToggleGroup group = new ToggleGroup();
         ToggleButton btnDay = new ToggleButton("Day-wise");
@@ -200,8 +171,6 @@ public class CustomerFinanceDialog {
 
         for (ToggleButton tb : List.of(btnDay, btnWeek, btnMonth)) {
             tb.setToggleGroup(group);
-            tb.getStyleClass().add("btn-subtle");
-            tb.setStyle("-fx-padding: 6px 14px; -fx-font-weight: 700; -fx-cursor: hand;");
         }
         btnDay.setSelected(true);
         stylePeriodToggle(btnDay, btnWeek, btnMonth);
@@ -221,13 +190,13 @@ public class CustomerFinanceDialog {
         HBox filterBar = new HBox(8, new Label("View By:"), btnDay, btnWeek, btnMonth);
         filterBar.setAlignment(Pos.CENTER_LEFT);
 
-        TableView<PeriodBreakdownRow> table = new TableView<>(breakdownRows);
-        table.setPlaceholder(new Label("No purchases or payments recorded for this customer yet."));
-        VBox.setVgrow(table, Priority.ALWAYS);
+        breakdownTable = new DataTable<PeriodBreakdownRow>().setEntityName("periods");
+        breakdownTable.setEmpty("clock", "No activity yet", "No purchases or payments recorded for this customer yet.");
+        VBox.setVgrow(breakdownTable, Priority.ALWAYS);
 
         TableColumn<PeriodBreakdownRow, String> colPeriod = new TableColumn<>("Period");
         colPeriod.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getPeriodLabel()));
-        colPeriod.setPrefWidth(210);
+        colPeriod.setPrefWidth(200);
         colPeriod.setStyle("-fx-font-weight: 700;");
 
         TableColumn<PeriodBreakdownRow, Integer> colBills = new TableColumn<>("Bills");
@@ -237,23 +206,23 @@ public class CustomerFinanceDialog {
 
         TableColumn<PeriodBreakdownRow, String> colBilled = new TableColumn<>("Billed (Rs.)");
         colBilled.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(c.getValue().getTotalBilled())));
-        colBilled.setPrefWidth(130);
+        colBilled.setPrefWidth(125);
         colBilled.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 700;");
 
         TableColumn<PeriodBreakdownRow, String> colBillPaid = new TableColumn<>("Bill Paid (Rs.)");
         colBillPaid.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(c.getValue().getPaidInBills())));
-        colBillPaid.setPrefWidth(130);
+        colBillPaid.setPrefWidth(125);
         colBillPaid.setStyle("-fx-alignment: CENTER-RIGHT;");
 
         TableColumn<PeriodBreakdownRow, String> colRecPaid = new TableColumn<>("Due Collected (Rs.)");
         colRecPaid.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(c.getValue().getReceiptsCollected())));
-        colRecPaid.setPrefWidth(145);
+        colRecPaid.setPrefWidth(140);
         colRecPaid.setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #2563EB; -fx-font-weight: 700;");
 
         TableColumn<PeriodBreakdownRow, String> colTotalPaid = new TableColumn<>("Total Paid (Rs.)");
         colTotalPaid.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(c.getValue().getTotalPaid())));
-        colTotalPaid.setPrefWidth(130);
-        colTotalPaid.setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #059669; -fx-font-weight: 700;");
+        colTotalPaid.setPrefWidth(125);
+        colTotalPaid.setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #16A34A; -fx-font-weight: 700;");
 
         TableColumn<PeriodBreakdownRow, String> colNetDue = new TableColumn<>("Net Due Change (Rs.)");
         colNetDue.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(c.getValue().getNetDueChange())));
@@ -262,16 +231,16 @@ public class CustomerFinanceDialog {
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                if (empty || item == null) {
+                if (empty || item == null || getTableRow() == null || getTableRow().getItem() == null) {
                     setText(null);
                     setStyle("");
                 } else {
                     setText(item);
-                    double net = getTableView().getItems().get(getIndex()).getNetDueChange();
+                    double net = getTableRow().getItem().getNetDueChange();
                     if (net > 0.01) {
-                        setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #DC2626; -fx-font-weight: 800;");
+                        setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #DC2626; -fx-font-weight: 700;");
                     } else if (net < -0.01) {
-                        setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #059669; -fx-font-weight: 800;");
+                        setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #16A34A; -fx-font-weight: 700;");
                     } else {
                         setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #64748B;");
                     }
@@ -279,25 +248,21 @@ public class CustomerFinanceDialog {
             }
         });
 
-        table.getColumns().addAll(java.util.List.of(colPeriod, colBills, colBilled, colBillPaid, colRecPaid, colTotalPaid, colNetDue));
-        box.getChildren().addAll(filterBar, table);
+        breakdownTable.getTable().getColumns().addAll(List.of(colPeriod, colBills, colBilled, colBillPaid, colRecPaid, colTotalPaid, colNetDue));
+        box.getChildren().addAll(filterBar, breakdownTable);
         return box;
     }
 
     private void stylePeriodToggle(ToggleButton... buttons) {
         for (ToggleButton tb : buttons) {
-            if (tb.isSelected()) {
-                tb.setStyle("-fx-background-color: #2563EB; -fx-text-fill: #FFFFFF; -fx-padding: 6px 14px; -fx-font-weight: 700; -fx-background-radius: 6px;");
-            } else {
-                tb.setStyle("-fx-background-color: #F1F5F9; -fx-text-fill: #334155; -fx-padding: 6px 14px; -fx-font-weight: 600; -fx-background-radius: 6px;");
-            }
+            tb.getStyleClass().removeAll("btn-primary", "btn-subtle");
+            tb.getStyleClass().add(tb.isSelected() ? "btn-primary" : "btn-subtle");
         }
     }
 
     private VBox buildBillsHistoryTab() {
-        VBox box = new VBox(10);
-        box.setPadding(new Insets(12));
-        box.setStyle("-fx-background-color: #FFFFFF;");
+        VBox box = new VBox(12);
+        box.setPadding(new Insets(14));
 
         ToggleGroup group = new ToggleGroup();
         ToggleButton btnAll = new ToggleButton("All");
@@ -305,9 +270,7 @@ public class CustomerFinanceDialog {
         ToggleButton btnWeek = new ToggleButton("This Week");
         ToggleButton btnMonth = new ToggleButton("This Month");
 
-        for (ToggleButton tb : List.of(btnAll, btnToday, btnWeek, btnMonth)) {
-            tb.setToggleGroup(group);
-        }
+        for (ToggleButton tb : List.of(btnAll, btnToday, btnWeek, btnMonth)) tb.setToggleGroup(group);
         btnAll.setSelected(true);
         stylePeriodToggle(btnAll, btnToday, btnWeek, btnMonth);
 
@@ -327,107 +290,81 @@ public class CustomerFinanceDialog {
         HBox filterBar = new HBox(8, new Label("Filter:"), btnAll, btnToday, btnWeek, btnMonth);
         filterBar.setAlignment(Pos.CENTER_LEFT);
 
-        TableView<Sale> table = new TableView<>(salesRows);
-        table.setPlaceholder(new Label("No bills found for this customer in the selected period."));
-        VBox.setVgrow(table, Priority.ALWAYS);
+        salesTable = new DataTable<Sale>().setEntityName("bills");
+        salesTable.setEmpty("receipt", "No bills found", "No bills found for this customer in the selected period.");
+        VBox.setVgrow(salesTable, Priority.ALWAYS);
 
         TableColumn<Sale, String> colInv = new TableColumn<>("Bill #");
         colInv.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getInvoiceNo()));
-        colInv.setPrefWidth(160);
+        colInv.setPrefWidth(155);
         colInv.setStyle("-fx-font-weight: 700; -fx-text-fill: #2563EB;");
 
         TableColumn<Sale, String> colDate = new TableColumn<>("Date");
         colDate.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatDate(c.getValue().getInvoiceDate())));
-        colDate.setPrefWidth(120);
+        colDate.setPrefWidth(115);
 
         TableColumn<Sale, String> colMode = new TableColumn<>("Mode");
         colMode.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getPaymentType()));
-        colMode.setPrefWidth(100);
+        colMode.setPrefWidth(95);
         colMode.setStyle("-fx-alignment: CENTER;");
 
         TableColumn<Sale, String> colTotal = new TableColumn<>("Bill Total (Rs.)");
         colTotal.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(c.getValue().getGrandTotal())));
-        colTotal.setPrefWidth(130);
+        colTotal.setPrefWidth(125);
         colTotal.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 700;");
 
         TableColumn<Sale, String> colPaid = new TableColumn<>("Paid (Rs.)");
         colPaid.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(c.getValue().getPaidAmount())));
-        colPaid.setPrefWidth(120);
-        colPaid.setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #059669;");
+        colPaid.setPrefWidth(115);
+        colPaid.setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #16A34A;");
 
         TableColumn<Sale, String> colDue = new TableColumn<>("Balance Due (Rs.)");
         colDue.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(c.getValue().getBalanceAmount())));
-        colDue.setPrefWidth(135);
+        colDue.setPrefWidth(130);
         colDue.setCellFactory(col -> new TableCell<>() {
             @Override
             protected void updateItem(String val, boolean empty) {
                 super.updateItem(val, empty);
-                if (empty || val == null || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
+                if (empty || val == null || getTableRow() == null || getTableRow().getItem() == null) {
                     setText(null);
                     setStyle("");
                 } else {
-                    Sale s = getTableView().getItems().get(getIndex());
+                    Sale s = getTableRow().getItem();
                     setText(val);
-                    setAlignment(Pos.CENTER_RIGHT);
                     setStyle(s.getBalanceAmount() > 0.01
-                            ? "-fx-font-weight: 800; -fx-text-fill: #DC2626;"
-                            : "-fx-font-weight: 600; -fx-text-fill: #64748B;");
+                            ? "-fx-alignment: CENTER-RIGHT; -fx-font-weight: 700; -fx-text-fill: #DC2626;"
+                            : "-fx-alignment: CENTER-RIGHT; -fx-font-weight: 600; -fx-text-fill: #64748B;");
                 }
             }
         });
 
-        TableColumn<Sale, String> colStatus = new TableColumn<>("Status");
-        colStatus.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getStatus()));
-        colStatus.setPrefWidth(105);
-        colStatus.setCellFactory(col -> new TableCell<>() {
-            private final Label badge = new Label();
-            {
-                setAlignment(Pos.CENTER);
-            }
-
-            @Override
-            protected void updateItem(String status, boolean empty) {
-                super.updateItem(status, empty);
-                if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
-                    setGraphic(null);
-                } else {
-                    Sale s = getTableView().getItems().get(getIndex());
-                    boolean fullPaid = s.getBalanceAmount() <= 0.01 && !"PARTIAL".equalsIgnoreCase(status) && !"UNPAID".equalsIgnoreCase(status) && !"CREDIT".equalsIgnoreCase(status);
-                    String labelText = (status != null && !status.isBlank()) ? status.toUpperCase() : (fullPaid ? "PAID" : "UNPAID");
-                    badge.setText(labelText);
-                    badge.setStyle(fullPaid
-                            ? "-fx-background-color: #ECFDF5; -fx-text-fill: #059669; -fx-border-color: #A7F3D0; -fx-border-radius: 12px; -fx-background-radius: 12px; -fx-font-size: 11px; -fx-font-weight: 800; -fx-padding: 2px 10px;"
-                            : "-fx-background-color: #FEF2F2; -fx-text-fill: #DC2626; -fx-border-color: #FECACA; -fx-border-radius: 12px; -fx-background-radius: 12px; -fx-font-size: 11px; -fx-font-weight: 800; -fx-padding: 2px 10px;");
-                    setGraphic(badge);
-                }
-            }
-        });
-
-        TableColumn<Sale, Void> colAct = new TableColumn<>("Invoice");
-        colAct.setPrefWidth(68);
-        colAct.setMaxWidth(76);
-        colAct.setStyle("-fx-alignment: CENTER;");
-        colAct.setCellFactory(param -> new TableCell<>() {
-            private final Button btnView = new Button();
-            {
-                btnView.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("eye", "#2563EB", 0.58));
-                btnView.getStyleClass().add("btn-action-icon");
-                btnView.setTooltip(new Tooltip("View Bill Invoice"));
-                btnView.setOnAction(e -> {
-                    if (getIndex() >= 0 && getIndex() < getTableView().getItems().size()) {
-                        SalesListView.showBillViewer(getTableView().getItems().get(getIndex()));
-                    }
+        TableColumn<Sale, String> colStatus = DataTable.badgeColumn(
+                "Status",
+                110,
+                s -> {
+                    String status = s.getStatus();
+                    boolean fullPaid = s.getBalanceAmount() <= 0.01
+                            && !"PARTIAL".equalsIgnoreCase(status)
+                            && !"UNPAID".equalsIgnoreCase(status)
+                            && !"CREDIT".equalsIgnoreCase(status);
+                    return (status != null && !status.isBlank()) ? status.toUpperCase() : (fullPaid ? "PAID" : "UNPAID");
+                },
+                s -> {
+                    String status = s.getStatus();
+                    boolean fullPaid = s.getBalanceAmount() <= 0.01
+                            && !"PARTIAL".equalsIgnoreCase(status)
+                            && !"UNPAID".equalsIgnoreCase(status)
+                            && !"CREDIT".equalsIgnoreCase(status);
+                    return fullPaid ? StatusBadge.Tone.SUCCESS : StatusBadge.Tone.DANGER;
                 });
-            }
 
-            @Override
-            protected void updateItem(Void item, boolean empty) {
-                super.updateItem(item, empty);
-                setGraphic(empty ? null : btnView);
-            }
+        TableColumn<Sale, Void> colAct = DataTable.actionsMenuColumn(sale -> {
+            MenuItem view = new MenuItem("View Bill Invoice");
+            view.setOnAction(e -> SalesListView.showBillViewer(sale));
+            return List.of(view);
         });
 
-        table.setRowFactory(tv -> {
+        salesTable.getTable().setRowFactory(tv -> {
             TableRow<Sale> row = new TableRow<>();
             row.setStyle("-fx-cursor: hand;");
             row.setOnMouseClicked(ev -> {
@@ -443,20 +380,18 @@ public class CustomerFinanceDialog {
             return row;
         });
 
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        table.getColumns().addAll(java.util.List.of(colInv, colDate, colMode, colTotal, colPaid, colDue, colStatus, colAct));
-        box.getChildren().addAll(filterBar, table);
+        salesTable.getTable().getColumns().addAll(List.of(colInv, colDate, colMode, colTotal, colPaid, colDue, colStatus, colAct));
+        box.getChildren().addAll(filterBar, salesTable);
         return box;
     }
 
     private VBox buildLedgerTab() {
         VBox box = new VBox(10);
-        box.setPadding(new Insets(12));
-        box.setStyle("-fx-background-color: #FFFFFF;");
+        box.setPadding(new Insets(14));
 
-        TableView<LedgerEntry> table = new TableView<>(ledgerRows);
-        table.setPlaceholder(new Label("No outstanding / credit ledger transactions for this customer."));
-        VBox.setVgrow(table, Priority.ALWAYS);
+        ledgerTable = new DataTable<LedgerEntry>().setEntityName("ledger entries");
+        ledgerTable.setEmpty("book", "No ledger entries", "No outstanding / credit ledger transactions for this customer.");
+        VBox.setVgrow(ledgerTable, Priority.ALWAYS);
 
         TableColumn<LedgerEntry, String> colDate = new TableColumn<>("Date");
         colDate.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatDate(c.getValue().getDate())));
@@ -464,15 +399,15 @@ public class CustomerFinanceDialog {
 
         TableColumn<LedgerEntry, String> colPart = new TableColumn<>("Particulars");
         colPart.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getParticular()));
-        colPart.setPrefWidth(260);
+        colPart.setPrefWidth(250);
 
         TableColumn<LedgerEntry, String> colType = new TableColumn<>("Type");
         colType.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getVoucherType()));
-        colType.setPrefWidth(100);
+        colType.setPrefWidth(95);
 
         TableColumn<LedgerEntry, String> colVNo = new TableColumn<>("Ref #");
         colVNo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getVoucherNo()));
-        colVNo.setPrefWidth(140);
+        colVNo.setPrefWidth(135);
 
         TableColumn<LedgerEntry, String> colDebit = new TableColumn<>("Debit / Due (Rs.)");
         colDebit.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(c.getValue().getDebit())));
@@ -482,26 +417,25 @@ public class CustomerFinanceDialog {
         TableColumn<LedgerEntry, String> colCredit = new TableColumn<>("Credit / Paid (Rs.)");
         colCredit.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(c.getValue().getCredit())));
         colCredit.setPrefWidth(120);
-        colCredit.setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #059669;");
+        colCredit.setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #16A34A;");
 
         TableColumn<LedgerEntry, String> colBal = new TableColumn<>("Running Bal (Rs.)");
         colBal.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(c.getValue().getBalance())));
         colBal.setPrefWidth(125);
-        colBal.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 800;");
+        colBal.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 700;");
 
-        table.getColumns().addAll(java.util.List.of(colDate, colPart, colType, colVNo, colDebit, colCredit, colBal));
-        box.getChildren().add(table);
+        ledgerTable.getTable().getColumns().addAll(List.of(colDate, colPart, colType, colVNo, colDebit, colCredit, colBal));
+        box.getChildren().add(ledgerTable);
         return box;
     }
 
     private VBox buildReceiptsTab() {
         VBox box = new VBox(10);
-        box.setPadding(new Insets(12));
-        box.setStyle("-fx-background-color: #FFFFFF;");
+        box.setPadding(new Insets(14));
 
-        TableView<Receipt> table = new TableView<>(receiptRows);
-        table.setPlaceholder(new Label("No outstanding payment receipts recorded yet."));
-        VBox.setVgrow(table, Priority.ALWAYS);
+        receiptTable = new DataTable<Receipt>().setEntityName("receipts");
+        receiptTable.setEmpty("wallet", "No receipts recorded", "No outstanding payment receipts recorded yet.");
+        VBox.setVgrow(receiptTable, Priority.ALWAYS);
 
         TableColumn<Receipt, String> colNo = new TableColumn<>("Receipt #");
         colNo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getReceiptNo()));
@@ -520,18 +454,18 @@ public class CustomerFinanceDialog {
         TableColumn<Receipt, String> colAmt = new TableColumn<>("Amount (Rs.)");
         colAmt.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(c.getValue().getAmount())));
         colAmt.setPrefWidth(130);
-        colAmt.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 800; -fx-text-fill: #059669;");
+        colAmt.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 700; -fx-text-fill: #16A34A;");
 
         TableColumn<Receipt, String> colRef = new TableColumn<>("Reference #");
         colRef.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getReferenceNo() != null ? c.getValue().getReferenceNo() : "-"));
-        colRef.setPrefWidth(150);
+        colRef.setPrefWidth(145);
 
         TableColumn<Receipt, String> colRem = new TableColumn<>("Remarks");
         colRem.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getRemarks() != null ? c.getValue().getRemarks() : "-"));
-        colRem.setPrefWidth(250);
+        colRem.setPrefWidth(240);
 
-        table.getColumns().addAll(java.util.List.of(colNo, colDate, colMode, colAmt, colRef, colRem));
-        box.getChildren().add(table);
+        receiptTable.getTable().getColumns().addAll(List.of(colNo, colDate, colMode, colAmt, colRef, colRem));
+        box.getChildren().add(receiptTable);
         return box;
     }
 
@@ -543,26 +477,28 @@ public class CustomerFinanceDialog {
         double billed = stats != null ? stats.getTotalBilled() : 0.0;
         double paid = stats != null ? stats.getTotalPaid() : 0.0;
 
-        lblBilledVal.setText(FormatUtils.formatCurrency(billed));
-        lblPaidVal.setText(FormatUtils.formatCurrency(paid));
-        lblOutstandingVal.setText(FormatUtils.formatCurrency(customer.getOutstanding()));
-        lblPointsVal.setText("WALK-IN".equalsIgnoreCase(customer.getCode()) ? "-" : "⭐ " + customer.getLoyaltyPoints());
+        cardBilled.setValue(FormatUtils.formatCurrency(billed));
+        cardPaid.setValue(FormatUtils.formatCurrency(paid));
+        cardOutstanding.setValue(FormatUtils.formatCurrency(customer.getOutstanding()));
+        cardPoints.setValue("WALK-IN".equalsIgnoreCase(customer.getCode()) ? "-" : String.valueOf(customer.getLoyaltyPoints()));
 
         reloadBreakdown();
         reloadSales();
         ledgerRows.setAll(accountsRepository.getCustomerLedger(customer.getId()));
+        if (ledgerTable != null) ledgerTable.setItems(ledgerRows);
         receiptRows.setAll(financeRepo.getCustomerReceipts(customer.getId()));
+        if (receiptTable != null) receiptTable.setItems(receiptRows);
         pointsRows.setAll(LoyaltyService.history(customer.getId()));
+        if (pointsTable != null) pointsTable.setItems(pointsRows);
     }
 
     private VBox buildPointsTab() {
-        VBox box = new VBox(10);
-        box.setPadding(new Insets(12));
-        box.setStyle("-fx-background-color: #FFFFFF;");
+        VBox box = new VBox(12);
+        box.setPadding(new Insets(14));
 
-        TableView<LoyaltyService.Txn> table = new TableView<>(pointsRows);
-        table.setPlaceholder(new Label("No loyalty points earned or redeemed yet."));
-        VBox.setVgrow(table, Priority.ALWAYS);
+        pointsTable = new DataTable<LoyaltyService.Txn>().setEntityName("transactions");
+        pointsTable.setEmpty("award", "No points history", "No loyalty points earned or redeemed yet.");
+        VBox.setVgrow(pointsTable, Priority.ALWAYS);
 
         TableColumn<LoyaltyService.Txn, String> cDate = new TableColumn<>("Date");
         cDate.setCellValueFactory(c -> new SimpleStringProperty(FormatUtils.formatDate(c.getValue().date())));
@@ -570,7 +506,7 @@ public class CustomerFinanceDialog {
 
         TableColumn<LoyaltyService.Txn, String> cType = new TableColumn<>("Type");
         cType.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().type()));
-        cType.setPrefWidth(85);
+        cType.setPrefWidth(95);
 
         TableColumn<LoyaltyService.Txn, String> cPts = new TableColumn<>("Points");
         cPts.setCellValueFactory(c -> new SimpleStringProperty((c.getValue().points() > 0 ? "+" : "") + c.getValue().points()));
@@ -579,24 +515,24 @@ public class CustomerFinanceDialog {
 
         TableColumn<LoyaltyService.Txn, String> cBal = new TableColumn<>("Total Balance");
         cBal.setCellValueFactory(c -> new SimpleStringProperty(String.valueOf(c.getValue().balanceAfter())));
-        cBal.setPrefWidth(100);
-        cBal.setStyle("-fx-alignment: CENTER; -fx-font-weight: 800; -fx-text-fill: #92400E;");
+        cBal.setPrefWidth(105);
+        cBal.setStyle("-fx-alignment: CENTER; -fx-font-weight: 700; -fx-text-fill: #B45309;");
 
         TableColumn<LoyaltyService.Txn, String> cBill = new TableColumn<>("Bill No");
         cBill.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().invoiceNo() != null ? c.getValue().invoiceNo() : "-"));
-        cBill.setPrefWidth(140);
+        cBill.setPrefWidth(135);
 
         TableColumn<LoyaltyService.Txn, String> cDet = new TableColumn<>("Category Breakdown / Details");
         cDet.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().remarks() != null ? c.getValue().remarks() : ""));
-        cDet.setPrefWidth(340);
+        cDet.setPrefWidth(320);
 
-        table.getColumns().addAll(java.util.List.of(cDate, cType, cPts, cBal, cBill, cDet));
-        box.getChildren().add(table);
+        pointsTable.getTable().getColumns().addAll(List.of(cDate, cType, cPts, cBal, cBill, cDet));
+        box.getChildren().add(pointsTable);
 
         if (AuthenticationService.isAdmin() && !"WALK-IN".equalsIgnoreCase(customer.getCode())) {
             TextField txtPts = new TextField();
             txtPts.setPromptText("Points (e.g. 5 or -5)");
-            txtPts.setPrefWidth(145);
+            txtPts.setPrefWidth(150);
 
             TextField txtReason = new TextField();
             txtReason.setPromptText("Reason (e.g. Bonus, correction)");
@@ -619,12 +555,13 @@ public class CustomerFinanceDialog {
                     txtReason.clear();
                     reloadAll();
                     if (onChanged != null) onChanged.run();
+                    Notification.success("Loyalty points balance updated.");
                 } else {
                     AlertUtils.showError("Not Saved", "Could not update points (balance cannot go below zero).");
                 }
             });
 
-            HBox adjRow = new HBox(8, new Label("Adjust:"), txtPts, txtReason, btnApply);
+            HBox adjRow = new HBox(10, new Label("Adjust Points:"), txtPts, txtReason, btnApply);
             adjRow.setAlignment(Pos.CENTER_LEFT);
             box.getChildren().add(adjRow);
         }
@@ -633,6 +570,7 @@ public class CustomerFinanceDialog {
 
     private void reloadBreakdown() {
         breakdownRows.setAll(financeRepo.getCustomerPeriodBreakdown(customer.getId(), selectedPeriodType));
+        if (breakdownTable != null) breakdownTable.setItems(breakdownRows);
     }
 
     private void reloadSales() {
@@ -643,24 +581,21 @@ public class CustomerFinanceDialog {
             case "DAY" -> from = today;
             case "WEEK" -> from = today.with(DayOfWeek.MONDAY);
             case "MONTH" -> from = today.withDayOfMonth(1);
-            default -> { from = null; to = null; }
+            default -> {
+                from = null;
+                to = null;
+            }
         }
         salesRows.setAll(financeRepo.getCustomerSales(customer.getId(), from, to));
+        if (salesTable != null) salesTable.setItems(salesRows);
     }
 
     private void showAdjustmentDialog(Window owner) {
-        Stage dialog = new Stage();
-        dialog.initModality(Modality.APPLICATION_MODAL);
-        dialog.initOwner(owner);
-        dialog.setTitle("Balance Adjustment - " + customer.getName());
-        dialog.setResizable(false);
-
-        VBox root = new VBox(12);
-        root.setPadding(new Insets(18));
-        root.setStyle("-fx-background-color: #FFFFFF;");
-
-        Label title = new Label("ADD OLD DUE / ADJUST BALANCE");
-        title.setStyle("-fx-font-size: 14px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
+        AppDialog dialog = new AppDialog(
+                owner,
+                "Balance Adjustment",
+                "Adjust outstanding credit balance for " + customer.getName(),
+                AppDialog.Size.MEDIUM);
 
         ComboBox<String> comboType = new ComboBox<>();
         comboType.getItems().addAll("Add Old Due (+ Outstanding)", "Credit / Discount Adjustment (- Outstanding)");
@@ -676,28 +611,26 @@ public class CustomerFinanceDialog {
         TextField txtNote = new TextField();
         txtNote.setPromptText("Reason (e.g. Old notebook balance)");
 
-        GridPane grid = new GridPane();
-        grid.setHgap(10);
-        grid.setVgap(10);
-        grid.add(new Label("Type:"), 0, 0); grid.add(comboType, 1, 0);
-        grid.add(new Label("Date:"), 0, 1); grid.add(dpDate, 1, 1);
-        grid.add(new Label("Amount (Rs.) *:"), 0, 2); grid.add(txtAmount, 1, 2);
-        grid.add(new Label("Note:"), 0, 3); grid.add(txtNote, 1, 3);
+        FormField amountField = new FormField("Amount (Rs.)", true, txtAmount);
 
-        HBox btnRow = new HBox(10);
-        btnRow.setAlignment(Pos.CENTER_RIGHT);
-        Button btnCancel = new Button("Cancel");
-        btnCancel.getStyleClass().add("btn-subtle");
-        btnCancel.setOnAction(e -> dialog.close());
+        FormSection section = new FormSection("Adjustment Details", "Record opening due or discount write-off", 2);
+        section.add(new FormField("Adjustment Type", true, comboType), 0, 0, 2, 1);
+        section.add(new FormField("Entry Date", true, dpDate), 0, 1);
+        section.add(amountField, 1, 1);
+        section.add(new FormField("Note / Remarks", false, txtNote), 0, 2, 2, 1);
 
-        Button btnSave = new Button("Save Entry");
-        btnSave.getStyleClass().add("btn-primary");
-        btnSave.setOnAction(e -> {
+        VBox content = new VBox(section);
+        content.setPadding(new Insets(18));
+        dialog.setContent(content);
+
+        dialog.getFooter().addCancel("Cancel", dialog::closeForce);
+        dialog.getFooter().addPrimary("Save Entry", () -> {
+            amountField.clearError();
             try {
                 String cleanAmt = txtAmount.getText().trim().replaceAll("(?i)(rs\\.?|₹|,|\\s+)", "");
                 double amt = Double.parseDouble(cleanAmt);
                 if (amt <= 0) {
-                    AlertUtils.showWarning("Invalid Amount", "Please enter an amount greater than 0.");
+                    amountField.setError("Enter an amount greater than 0");
                     return;
                 }
                 boolean isDebit = comboType.getSelectionModel().getSelectedIndex() == 0;
@@ -706,25 +639,18 @@ public class CustomerFinanceDialog {
                 String dateStr = (dpDate.getValue() != null ? dpDate.getValue() : LocalDate.now()).toString();
 
                 if (financeRepo.addLedgerAdjustment(customer.getId(), dateStr, note, isDebit ? amt : 0.0, isDebit ? 0.0 : amt)) {
-                    AlertUtils.showSuccess("Saved", "Customer balance updated!");
-                    dialog.close();
+                    dialog.closeForce();
                     reloadAll();
                     if (onChanged != null) onChanged.run();
+                    Notification.success("Customer balance updated.");
                 } else {
                     AlertUtils.showError("Error", "Unable to save adjustment.");
                 }
             } catch (NumberFormatException ex) {
-                AlertUtils.showError("Invalid Amount", "Please enter a valid number for amount.");
+                amountField.setError("Enter a valid numeric amount");
             }
         });
-        btnRow.getChildren().addAll(btnCancel, btnSave);
 
-        root.getChildren().addAll(title, grid, btnRow);
-        Scene scene = new Scene(root, 460, 290);
-        try {
-            scene.getStylesheets().add(getClass().getResource("/css/styles.css").toExternalForm());
-        } catch (Exception ignored) {}
-        dialog.setScene(scene);
         Platform.runLater(txtAmount::requestFocus);
         dialog.showAndWait();
     }
@@ -747,29 +673,24 @@ public class CustomerFinanceDialog {
     }
 
     /**
-     * Reusable Receive Payment modal (can be invoked from CustomerMasterView or CustomerFinanceDialog).
+     * Reusable Receive Payment modal (invoked from CustomerMasterView or CustomerFinanceDialog).
      */
     public static void showReceivePaymentDialog(Window owner, Customer customer, Runnable onSaved) {
         CustomerFinanceRepository finRepo = new CustomerFinanceRepository();
         AccountsRepository accRepo = new AccountsRepository();
 
-        Stage dialog = new Stage();
-        dialog.initModality(Modality.APPLICATION_MODAL);
-        if (owner != null) dialog.initOwner(owner);
-        dialog.setTitle("Receive Payment - " + customer.getName());
-        dialog.setResizable(false);
-
-        VBox root = new VBox(12);
-        root.setPadding(new Insets(18));
-        root.setStyle("-fx-background-color: #FFFFFF;");
-
-        Label lblTitle = new Label("RECEIVE CUSTOMER PAYMENT");
-        lblTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
+        AppDialog dialog = new AppDialog(
+                owner,
+                "Receive Customer Payment",
+                "Collect outstanding dues from " + customer.getName(),
+                AppDialog.Size.MEDIUM);
 
         Label lblDue = new Label("Current Outstanding Due: " + FormatUtils.formatCurrency(customer.getOutstanding()));
-        lblDue.setStyle("-fx-font-size: 13px; -fx-font-weight: 800; -fx-text-fill: "
-                + (customer.getOutstanding() > 0 ? "#DC2626;" : "#059669;")
-                + " -fx-background-color: #F8FAFC; -fx-padding: 8px 10px; -fx-background-radius: 6px;");
+        lblDue.setStyle("-fx-font-size: 13px; -fx-font-weight: 700; -fx-text-fill: "
+                + (customer.getOutstanding() > 0 ? "#DC2626;" : "#16A34A;")
+                + " -fx-background-color: " + (customer.getOutstanding() > 0 ? "#FEF2F2;" : "#F0FDF4;")
+                + " -fx-border-color: " + (customer.getOutstanding() > 0 ? "#FECACA;" : "#BBF7D0;")
+                + " -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 10px 14px;");
         lblDue.setMaxWidth(Double.MAX_VALUE);
 
         TextField txtReceiptNo = new TextField(finRepo.generateNextReceiptNo());
@@ -783,7 +704,7 @@ public class CustomerFinanceDialog {
         btnFullDue.getStyleClass().add("btn-subtle");
         btnFullDue.setOnAction(e -> txtAmount.setText(FormatUtils.formatTwoDecimals(Math.max(0, customer.getOutstanding()))));
 
-        HBox amtBox = new HBox(6, txtAmount, btnFullDue);
+        HBox amtBox = new HBox(8, txtAmount, btnFullDue);
         HBox.setHgrow(txtAmount, Priority.ALWAYS);
 
         ComboBox<String> comboMode = new ComboBox<>();
@@ -797,31 +718,28 @@ public class CustomerFinanceDialog {
         TextField txtRemarks = new TextField();
         txtRemarks.setPromptText("Remarks (optional)");
 
-        GridPane grid = new GridPane();
-        grid.setHgap(12);
-        grid.setVgap(10);
-        grid.add(new Label("Receipt #:"), 0, 0); grid.add(txtReceiptNo, 1, 0);
-        grid.add(new Label("Date:"), 0, 1); grid.add(dpDate, 1, 1);
-        grid.add(new Label("Amount (Rs.) *:"), 0, 2); grid.add(amtBox, 1, 2);
-        grid.add(new Label("Payment Mode:"), 0, 3); grid.add(comboMode, 1, 3);
-        grid.add(new Label("Reference #:"), 0, 4); grid.add(txtRef, 1, 4);
-        grid.add(new Label("Remarks:"), 0, 5); grid.add(txtRemarks, 1, 5);
+        FormField amountField = new FormField("Amount Received (Rs.)", true, amtBox);
 
-        HBox btnRow = new HBox(10);
-        btnRow.setAlignment(Pos.CENTER_RIGHT);
+        FormSection section = new FormSection("Payment Receipt Details", "Recorded directly into customer ledger", 2);
+        section.add(new FormField("Receipt #", true, txtReceiptNo), 0, 0);
+        section.add(new FormField("Receipt Date", true, dpDate), 1, 0);
+        section.add(amountField, 0, 1);
+        section.add(new FormField("Payment Mode", true, comboMode), 1, 1);
+        section.add(new FormField("Reference #", false, txtRef), 0, 2);
+        section.add(new FormField("Remarks", false, txtRemarks), 1, 2);
 
-        Button btnCancel = new Button("Cancel");
-        btnCancel.getStyleClass().add("btn-subtle");
-        btnCancel.setOnAction(e -> dialog.close());
+        VBox content = new VBox(14, lblDue, section);
+        content.setPadding(new Insets(18));
+        dialog.setContent(content);
 
-        Button btnSave = new Button("Save Payment");
-        btnSave.getStyleClass().add("btn-success");
-        btnSave.setOnAction(e -> {
+        dialog.getFooter().addCancel("Cancel", dialog::closeForce);
+        dialog.getFooter().addPrimary("Save Payment", () -> {
+            amountField.clearError();
             try {
                 String cleanAmt = txtAmount.getText().trim().replaceAll("(?i)(rs\\.?|₹|,|\\s+)", "");
                 double amt = Double.parseDouble(cleanAmt);
                 if (amt <= 0) {
-                    AlertUtils.showWarning("Invalid Amount", "Please enter an amount greater than 0.");
+                    amountField.setError("Enter an amount greater than 0");
                     return;
                 }
                 Receipt r = new Receipt();
@@ -835,25 +753,17 @@ public class CustomerFinanceDialog {
                 r.setCreatedBy(AuthenticationService.getCurrentUser() != null ? AuthenticationService.getCurrentUser().getUsername() : "admin");
 
                 if (accRepo.saveReceipt(r)) {
-                    AlertUtils.showSuccess("Payment Saved", "Collected " + FormatUtils.formatCurrency(amt) + " from " + customer.getName() + "!");
-                    dialog.close();
+                    dialog.closeForce();
                     if (onSaved != null) onSaved.run();
+                    Notification.success("Collected " + FormatUtils.formatCurrency(amt) + " from " + customer.getName());
                 } else {
                     AlertUtils.showError("Save Error", "Unable to save payment receipt. Check Receipt # is unique.");
                 }
             } catch (NumberFormatException ex) {
-                AlertUtils.showError("Invalid Amount", "Please enter a valid numeric amount.");
+                amountField.setError("Enter a valid numeric amount");
             }
         });
 
-        btnRow.getChildren().addAll(btnCancel, btnSave);
-        root.getChildren().addAll(lblTitle, lblDue, grid, btnRow);
-
-        Scene scene = new Scene(root, 460, 385);
-        try {
-            scene.getStylesheets().add(CustomerFinanceDialog.class.getResource("/css/styles.css").toExternalForm());
-        } catch (Exception ignored) {}
-        dialog.setScene(scene);
         Platform.runLater(txtAmount::requestFocus);
         dialog.showAndWait();
     }

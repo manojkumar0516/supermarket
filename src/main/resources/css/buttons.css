@@ -1,0 +1,155 @@
+/* Enterprise Blue Button System */
+.button {
+    -fx-background-color: -pos-surface;
+    -fx-text-fill: -pos-text;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-padding: 8px 14px;
+    -fx-min-height: 36px;
+    -fx-background-radius: 6px;
+    -fx-border-color: -pos-input-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: -pos-surface-secondary;
+    -fx-border-color: #94A3B8;
+}
+
+.button:pressed {
+    -fx-background-color: #E2E8F0;
+}
+
+.btn-primary {
+    -fx-background-color: -pos-primary;
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: -pos-primary;
+    -fx-font-weight: 700;
+}
+
+.btn-primary:hover {
+    -fx-background-color: -pos-primary-hover;
+    -fx-border-color: -pos-primary-hover;
+}
+
+.btn-primary:pressed {
+    -fx-background-color: -pos-primary-pressed;
+    -fx-border-color: -pos-primary-pressed;
+}
+
+.btn-primary-outline {
+    -fx-background-color: -pos-surface;
+    -fx-text-fill: -pos-primary;
+    -fx-border-color: -pos-primary;
+    -fx-border-width: 1.5px;
+    -fx-font-weight: 700;
+}
+
+.btn-primary-outline:hover {
+    -fx-background-color: -pos-primary-light;
+    -fx-border-color: -pos-primary-hover;
+    -fx-text-fill: -pos-primary-hover;
+}
+
+.btn-subtle {
+    -fx-background-color: -pos-surface-secondary;
+    -fx-text-fill: -pos-text-secondary;
+    -fx-border-color: -pos-border;
+}
+
+.btn-subtle:hover {
+    -fx-background-color: #E2E8F0;
+    -fx-text-fill: -pos-text;
+}
+
+.btn-success {
+    -fx-background-color: -pos-success;
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: -pos-success;
+    -fx-font-weight: 700;
+}
+
+.btn-success:hover {
+    -fx-background-color: #15803D;
+    -fx-border-color: #15803D;
+}
+
+.btn-danger {
+    -fx-background-color: -pos-danger-bg;
+    -fx-text-fill: -pos-danger;
+    -fx-border-color: #FECACA;
+    -fx-font-weight: 700;
+}
+
+.btn-danger:hover {
+    -fx-background-color: -pos-danger;
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: -pos-danger;
+}
+
+.btn-danger-solid {
+    -fx-background-color: -pos-danger;
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: -pos-danger;
+    -fx-font-weight: 700;
+}
+
+.btn-danger-solid:hover {
+    -fx-background-color: #B91C1C;
+    -fx-border-color: #B91C1C;
+}
+
+.btn-action-icon {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 6px;
+    -fx-min-height: 30px;
+    -fx-min-width: 30px;
+    -fx-background-radius: 6px;
+    -fx-cursor: hand;
+}
+
+.btn-action-icon:hover {
+    -fx-background-color: -pos-surface-secondary;
+}
+
+.btn-language,
+.btn-text-size {
+    -fx-background-color: -pos-surface-secondary;
+    -fx-text-fill: -pos-text;
+    -fx-border-color: -pos-border;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 6px 11px;
+    -fx-min-height: 34px;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: 700;
+    -fx-cursor: hand;
+}
+
+.btn-language:hover,
+.btn-text-size:hover {
+    -fx-background-color: -pos-primary-light;
+    -fx-border-color: -pos-primary-border;
+    -fx-text-fill: -pos-primary;
+}
+
+.btn-update-pill {
+    -fx-background-color: -pos-primary-light;
+    -fx-text-fill: -pos-primary;
+    -fx-border-color: -pos-primary-border;
+    -fx-background-radius: 6px;
+    -fx-border-radius: 6px;
+    -fx-padding: 6px 10px;
+    -fx-min-height: 32px;
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-cursor: hand;
+}
+
+.btn-update-pill:hover {
+    -fx-background-color: -pos-primary;
+    -fx-text-fill: #FFFFFF;
+}

@@ -1,0 +1,156 @@
+/* Forms, Inputs, Dropdowns, Validation & Focus States */
+.text-field,
+.password-field,
+.text-area,
+.combo-box,
+.choice-box,
+.date-picker {
+    -fx-background-color: -pos-surface;
+    -fx-background-insets: 0;
+    -fx-border-color: -pos-input-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-font-size: 13.5px;
+    -fx-text-fill: -pos-text;
+    -fx-prompt-text-fill: -pos-text-muted;
+}
+
+.text-field,
+.password-field,
+.combo-box,
+.choice-box,
+.date-picker {
+    -fx-min-height: 38px;
+}
+
+.text-field,
+.password-field {
+    -fx-padding: 7px 11px;
+}
+
+.text-field:focused,
+.password-field:focused,
+.text-area:focused,
+.combo-box:focused,
+.date-picker:focused {
+    -fx-border-color: -pos-primary;
+    -fx-border-width: 1.5px;
+}
+
+.field-error,
+.field-error:focused {
+    -fx-border-color: -pos-danger;
+    -fx-border-width: 1.5px;
+    -fx-background-color: #FFFDFD;
+}
+
+.field-error-label {
+    -fx-font-size: 11.5px;
+    -fx-font-weight: 600;
+    -fx-text-fill: -pos-danger;
+}
+
+.combo-box .list-cell,
+.choice-box .label {
+    -fx-background-color: transparent;
+    -fx-text-fill: -pos-text;
+    -fx-padding: 6px 8px;
+}
+
+.combo-box .arrow-button,
+.date-picker > .arrow-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0 8px 0 4px;
+    -fx-cursor: hand;
+}
+
+.combo-box .arrow-button .arrow {
+    -fx-background-color: -pos-text-muted;
+}
+
+.combo-box:hover .arrow-button .arrow,
+.combo-box:showing .arrow-button .arrow {
+    -fx-background-color: -pos-primary;
+}
+
+.combo-box-popup .list-view,
+.context-menu {
+    -fx-background-color: -pos-surface;
+    -fx-border-color: -pos-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-padding: 4px;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.12), 12, 0, 0, 4);
+}
+
+.combo-box-popup .list-view .list-cell,
+.menu-item {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6px;
+    -fx-padding: 7px 10px;
+    -fx-text-fill: -pos-text;
+    -fx-cursor: hand;
+}
+
+.combo-box-popup .list-view .list-cell:filled:hover,
+.menu-item:focused,
+.menu-item:hover {
+    -fx-background-color: -pos-surface-secondary;
+}
+
+.combo-box-popup .list-view .list-cell:filled:selected {
+    -fx-background-color: -pos-primary-light;
+    -fx-text-fill: -pos-primary;
+    -fx-font-weight: 700;
+}
+
+.form-section-box {
+    -fx-background-color: -pos-surface;
+    -fx-border-color: -pos-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-padding: 16px;
+}
+
+.form-section-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -pos-text;
+}
+
+.search-input-box {
+    -fx-background-color: -pos-surface;
+    -fx-border-color: -pos-input-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 0 8px 0 10px;
+    -fx-min-height: 38px;
+}
+
+.search-input-box:focused-within {
+    -fx-border-color: -pos-primary;
+    -fx-border-width: 1.5px;
+}
+
+.search-input-field,
+.search-input-field:focused {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 6px 4px;
+    -fx-min-height: 34px;
+}
+
+.btn-eye {
+    -fx-background-color: -pos-surface;
+    -fx-border-color: -pos-input-border;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-min-height: 38px;
+    -fx-min-width: 38px;
+    -fx-cursor: hand;
+}

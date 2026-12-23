@@ -2,9 +2,12 @@ package com.cooldrinks.erp.ui.views;
 
 import com.cooldrinks.erp.model.Expense;
 import com.cooldrinks.erp.repository.AccountsRepository;
+import com.cooldrinks.erp.service.AuthenticationService;
+import com.cooldrinks.erp.ui.IconFactory;
+import com.cooldrinks.erp.ui.components.*;
+import com.cooldrinks.erp.ui.design.DesignTokens;
 import com.cooldrinks.erp.utils.AlertUtils;
 import com.cooldrinks.erp.utils.FormatUtils;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
@@ -17,56 +20,101 @@ import java.util.Map;
 
 /**
  * Shop expenses: add an expense (rent, salary, electricity, ...), see this month's list,
- * today's / month's totals and a total per head. Expenses are taken off profit in Reports.
+ * today's / month's totals and a total per head.
  */
 public class ExpensesView {
+    private static final List<String> PAY_MODES = List.of("CASH", "UPI", "CARD", "BANK TRANSFER", "CHEQUE");
+
     private final AccountsRepository accounts = new AccountsRepository();
-    private final TableView<Expense> table = new TableView<>();
-    private final Label lblToday = new Label();
-    private final Label lblMonth = new Label();
-    private final Label lblByHead = new Label();
+    private DataTable<Expense> dataTable;
+    private MetricCard cardToday;
+    private MetricCard cardMonth;
+    private MetricCard cardTopHead;
+    private SearchInput searchInput;
     private DatePicker dpMonth;
 
     public Node getView() {
-        VBox root = new VBox(12);
-        root.setPadding(new Insets(10));
+        VBox root = new VBox(16);
+        root.getStyleClass().add("page-container");
 
-        // ---- Add expense form ----
+        PageHeader header = new PageHeader(
+                "Shop Expenses",
+                "Record operating expenses (rent, salary, transport, utilities) factored into Profit & Loss reports."
+        );
+
+        // KPI Row
+        cardToday = new MetricCard("Today's Expenses", "₹0.00", "Recorded today", DesignTokens.PRIMARY);
+        cardMonth = new MetricCard("Month Total", "₹0.00", "Selected month", DesignTokens.DANGER);
+        cardTopHead = new MetricCard("Highest Head", "—", "Top category this month", DesignTokens.WARNING);
+        HBox kpiRow = new HBox(14, cardToday, cardMonth, cardTopHead);
+        for (Node n : kpiRow.getChildren()) HBox.setHgrow(n, Priority.ALWAYS);
+
+        // Add Expense Form Section
         DatePicker dpDate = new DatePicker(LocalDate.now());
-        dpDate.setPrefWidth(165);
+        dpDate.setMaxWidth(Double.MAX_VALUE);
+        FormField fDate = new FormField("Date", true, dpDate);
+
         ComboBox<String> cmbHead = new ComboBox<>();
         cmbHead.setEditable(true);
         cmbHead.getItems().setAll(accounts.findExpenseCategoryNames());
-        cmbHead.setPromptText("Expense head");
-        cmbHead.setPrefWidth(200);
-        cmbHead.setTooltip(new Tooltip("Pick a head or type a new one (e.g. Water Can)"));
+        cmbHead.setPromptText("Select or type head");
+        cmbHead.setMaxWidth(Double.MAX_VALUE);
+        FormField fHead = new FormField("Expense Head", true, cmbHead);
+
         TextField txtDesc = new TextField();
-        txtDesc.setPromptText("Details (e.g. December rent)");
-        HBox.setHgrow(txtDesc, Priority.ALWAYS);
+        txtDesc.setPromptText("Details (e.g. Shop rent)");
+        FormField fDesc = new FormField("Description", false, txtDesc);
+
         TextField txtAmount = new TextField();
-        txtAmount.setPromptText("Amount (Rs.)");
-        txtAmount.setPrefWidth(120);
+        txtAmount.setPromptText("0.00");
+        FormField fAmount = new FormField("Amount (₹)", true, txtAmount);
+
         ComboBox<String> cmbMode = new ComboBox<>();
         cmbMode.getItems().setAll(PAY_MODES);
         cmbMode.getSelectionModel().selectFirst();
-        Button btnAdd = new Button("+ ADD EXPENSE");
-        btnAdd.getStyleClass().add("btn-primary");
+        cmbMode.setMaxWidth(Double.MAX_VALUE);
+        FormField fMode = new FormField("Paid Via", false, cmbMode);
 
-        HBox form = new HBox(10, dpDate, cmbHead, txtDesc, txtAmount, cmbMode, btnAdd);
-        form.setAlignment(Pos.CENTER_LEFT);
-        form.getStyleClass().add("panel-card");
+        Button btnAdd = new Button("Add Expense");
+        btnAdd.setGraphic(IconFactory.createIcon("plus", "#FFFFFF", 0.72));
+        btnAdd.getStyleClass().add("btn-primary");
+        btnAdd.setMaxWidth(Double.MAX_VALUE);
+
+        GridPane formGrid = new GridPane();
+        formGrid.setHgap(12);
+        formGrid.setVgap(10);
+        double[] widths = {16, 22, 26, 14, 14, 14};
+        for (double w : widths) {
+            ColumnConstraints cc = new ColumnConstraints();
+            cc.setPercentWidth(w);
+            cc.setHgrow(Priority.ALWAYS);
+            formGrid.getColumnConstraints().add(cc);
+        }
+        VBox addWrap = new VBox(btnAdd);
+        addWrap.setAlignment(Pos.BOTTOM_RIGHT);
+        formGrid.add(fDate, 0, 0);
+        formGrid.add(fHead, 1, 0);
+        formGrid.add(fDesc, 2, 0);
+        formGrid.add(fAmount, 3, 0);
+        formGrid.add(fMode, 4, 0);
+        formGrid.add(addWrap, 5, 0);
+
+        VBox formCard = new VBox(10, formGrid);
+        formCard.getStyleClass().add("form-section-box");
 
         btnAdd.setOnAction(e -> {
+            fHead.clearError();
+            fAmount.clearError();
             String head = cmbHead.getEditor().getText() == null ? "" : cmbHead.getEditor().getText().trim();
             if (head.isEmpty() && cmbHead.getValue() != null) head = cmbHead.getValue().trim();
             double amt = parseAmount(txtAmount.getText());
             if (head.isEmpty()) {
-                AlertUtils.showWarning("Expense Head", "Choose or type what the expense is for (e.g. Shop Rent).");
+                fHead.setError("Enter expense head.");
                 cmbHead.requestFocus();
                 return;
             }
             if (amt <= 0) {
-                AlertUtils.showWarning("Amount", "Enter the amount (more than 0).");
+                fAmount.setError("Must be > 0.");
                 txtAmount.requestFocus();
                 return;
             }
@@ -83,6 +131,7 @@ public class ExpensesView {
                 txtDesc.clear();
                 txtAmount.clear();
                 if (!cmbHead.getItems().contains(head)) cmbHead.getItems().setAll(accounts.findExpenseCategoryNames());
+                Notification.success("Saved " + head + " (" + FormatUtils.formatCurrency(amt) + ").");
                 refresh();
                 txtAmount.requestFocus();
             } else {
@@ -91,55 +140,64 @@ public class ExpensesView {
         });
         txtAmount.setOnAction(e -> btnAdd.fire());
 
-        // ---- Totals ----
+        // Table Card with Month Selector & Search
+        TableToolbar toolbar = new TableToolbar();
+        searchInput = new SearchInput("Search head, description, or voucher...", q -> applySearch());
+        searchInput.setPrefWidth(280);
+
         dpMonth = new DatePicker(LocalDate.now());
-        dpMonth.setPrefWidth(165);
-        dpMonth.setTooltip(new Tooltip("Pick any day of the month to see"));
+        dpMonth.setPrefWidth(155);
+        dpMonth.setTooltip(new Tooltip("Pick any date inside the month to inspect"));
         dpMonth.valueProperty().addListener((o, a, b) -> refresh());
-        lblToday.getStyleClass().add("expense-total");
-        lblMonth.getStyleClass().add("expense-total");
-        lblByHead.getStyleClass().add("points-hint");
-        lblByHead.setWrapText(true);
-        HBox totals = new HBox(18, new Label("Month:"), dpMonth, lblToday, lblMonth);
-        totals.setAlignment(Pos.CENTER_LEFT);
 
-        // ---- List ----
-        table.setPlaceholder(new Label("No expenses this month. Add one above."));
-        table.getColumns().addAll(List.of(
-                col("Date", 100, (Expense x) -> FormatUtils.formatDate(x.getExpenseDate())),
-                col("Head", 170, Expense::getCategory),
-                col("Details", 260, Expense::getDescription),
-                money("Amount", (Expense x) -> x.getAmount()),
-                col("Paid by", 110, Expense::getPaymentMode),
-                col("Entered by", 100, Expense::getCreatedBy)));
-        TableColumn<Expense, Void> colDel = new TableColumn<>("");
-        colDel.setPrefWidth(80);
-        colDel.setCellFactory(p -> new TableCell<>() {
-            private final Button btn = new Button("Delete");
-            {
-                btn.getStyleClass().add("btn-link-danger");
-                btn.setOnAction(e -> {
-                    Expense x = getTableView().getItems().get(getIndex());
-                    if (AlertUtils.showConfirmation("Delete Expense", "Delete " + x.getCategory() + " " + FormatUtils.formatCurrency(x.getAmount()) + "?")) {
-                        accounts.deleteExpense(x.getId());
-                        refresh();
-                    }
-                });
-            }
-            @Override
-            protected void updateItem(Void v, boolean empty) {
-                super.updateItem(v, empty);
-                setGraphic(empty ? null : btn);
-            }
+        toolbar.addLeft(searchInput);
+        toolbar.addRight(new Label("Month:"), dpMonth);
+
+        dataTable = new DataTable<Expense>().setEntityName("expenses");
+        dataTable.setPaginationEnabled(true);
+        VBox.setVgrow(dataTable, Priority.ALWAYS);
+
+        toolbar.addColumnsButton(dataTable);
+        toolbar.addRefreshButton(this::refresh);
+
+        TableColumn<Expense, String> colHead = DataTable.twoLineColumn(
+                "Expense Head",
+                260,
+                "receipt",
+                Expense::getCategory,
+                x -> {
+                    String dt = FormatUtils.formatDate(x.getExpenseDate());
+                    String d = x.getDescription();
+                    return (d != null && !d.isBlank()) ? d + " · " + dt : dt;
+                },
+                null
+        );
+        TableColumn<Expense, String> colMode = DataTable.badgeColumn(
+                "Paid Via", 110, Expense::getPaymentMode, x -> StatusBadge.Tone.NEUTRAL);
+        TableColumn<Expense, Number> colAmount = DataTable.currencyColumn("Amount", 120, Expense::getAmount);
+        TableColumn<Expense, String> colBy = DataTable.textColumn("Entered By", 105,
+                x -> x.getCreatedBy() != null ? x.getCreatedBy() : "admin");
+        TableColumn<Expense, Void> colDel = DataTable.actionsMenuColumn(x -> {
+            MenuItem miDel = new MenuItem("Delete Expense", IconFactory.createIcon("delete", DesignTokens.DANGER, 0.65));
+            miDel.setStyle("-fx-text-fill: " + DesignTokens.DANGER + ";");
+            miDel.setOnAction(e -> {
+                if (AlertUtils.showConfirmation("Delete Expense",
+                        "Delete " + x.getCategory() + " " + FormatUtils.formatCurrency(x.getAmount()) + "?")) {
+                    accounts.deleteExpense(x.getId());
+                    Notification.success("Expense deleted.");
+                    refresh();
+                }
+            });
+            return List.of(miDel);
         });
-        table.getColumns().add(colDel);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        VBox.setVgrow(table, Priority.ALWAYS);
 
-        Label note = new Label("Expenses are taken off the profit in Reports (Profit & Loss, monthly report).");
-        note.getStyleClass().add("points-hint");
+        dataTable.getTable().getColumns().addAll(List.of(colHead, colMode, colAmount, colBy, colDel));
 
-        root.getChildren().addAll(form, totals, lblByHead, table, note);
+        VBox tableCard = new VBox(12, toolbar, dataTable);
+        tableCard.getStyleClass().add("table-card");
+        VBox.setVgrow(tableCard, Priority.ALWAYS);
+
+        root.getChildren().addAll(header, kpiRow, formCard, tableCard);
         refresh();
         return root;
     }
@@ -149,44 +207,31 @@ public class ExpensesView {
         LocalDate from = any.withDayOfMonth(1);
         LocalDate to = any.withDayOfMonth(any.lengthOfMonth());
         List<Expense> list = accounts.findExpensesBetween(from.toString(), to.toString());
-        table.getItems().setAll(list);
+        dataTable.setItems(list);
+        applySearch();
 
         String today = LocalDate.now().toString();
         double todayTotal = accounts.findExpensesBetween(today, today).stream().mapToDouble(Expense::getAmount).sum();
         double monthTotal = list.stream().mapToDouble(Expense::getAmount).sum();
-        lblToday.setText("Today: " + FormatUtils.formatCurrency(todayTotal));
-        lblMonth.setText(from.getMonth().toString().charAt(0) + from.getMonth().toString().substring(1).toLowerCase()
-                + " " + from.getYear() + " total: " + FormatUtils.formatCurrency(monthTotal));
+        cardToday.setValue(FormatUtils.formatCurrency(todayTotal));
+        cardMonth.setValue(FormatUtils.formatCurrency(monthTotal));
 
         Map<String, Double> byHead = new LinkedHashMap<>();
         for (Expense x : list) byHead.merge(x.getCategory(), x.getAmount(), Double::sum);
-        StringBuilder b = new StringBuilder();
-        byHead.entrySet().stream().sorted((a, c) -> Double.compare(c.getValue(), a.getValue())).forEach(en -> {
-            if (b.length() > 0) b.append("   |   ");
-            b.append(en.getKey()).append(": ").append(FormatUtils.formatCurrency(en.getValue()));
-        });
-        lblByHead.setText(b.length() == 0 ? "" : "By head: " + b);
-    }
-    // ---- small helpers ----
-    private static final List<String> PAY_MODES = List.of("CASH", "UPI", "CARD", "BANK TRANSFER", "CHEQUE");
-
-    private static <T> TableColumn<T, String> col(String title, double width, java.util.function.Function<T, String> value) {
-        TableColumn<T, String> c = new TableColumn<>(title);
-        c.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(nz(value.apply(cell.getValue()))));
-        c.setPrefWidth(width);
-        c.setStyle("-fx-alignment: CENTER-LEFT;");
-        return c;
+        var top = byHead.entrySet().stream().max(Map.Entry.comparingByValue());
+        cardTopHead.setValue(top.map(Map.Entry::getKey).orElse("None"));
+        cardTopHead.setSubtitle(top.map(e -> FormatUtils.formatCurrency(e.getValue())).orElse("No expenses"));
     }
 
-    private static <T> TableColumn<T, String> money(String title, java.util.function.Function<T, Double> value) {
-        TableColumn<T, String> c = new TableColumn<>(title);
-        c.setCellValueFactory(cell -> {
-            Double v = value.apply(cell.getValue());
-            return new javafx.beans.property.SimpleStringProperty(v == null || Math.abs(v) < 0.005 ? "-" : FormatUtils.formatTwoDecimals(v));
-        });
-        c.setPrefWidth(110);
-        c.setStyle("-fx-alignment: CENTER-RIGHT;");
-        return c;
+    private void applySearch() {
+        String q = searchInput != null ? searchInput.getText().toLowerCase() : "";
+        dataTable.setPredicate(x -> q.isEmpty()
+                || (x.getCategory() != null && x.getCategory().toLowerCase().contains(q))
+                || (x.getDescription() != null && x.getDescription().toLowerCase().contains(q))
+                || (x.getPaymentMode() != null && x.getPaymentMode().toLowerCase().contains(q)));
+        if (dataTable.getFilteredCount() == 0) {
+            dataTable.setEmpty("receipt", "No Expenses Found", "Add an expense above or pick another month.");
+        }
     }
 
     private static double parseAmount(String s) {
@@ -198,9 +243,7 @@ public class ExpensesView {
     }
 
     private static String currentUser() {
-        var u = com.cooldrinks.erp.service.AuthenticationService.getCurrentUser();
+        var u = AuthenticationService.getCurrentUser();
         return u != null ? u.getUsername() : "admin";
     }
-
-    private static String nz(String s) { return s == null ? "" : s; }
 }

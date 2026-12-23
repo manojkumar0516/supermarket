@@ -4,6 +4,7 @@ import com.cooldrinks.erp.model.*;
 import com.cooldrinks.erp.repository.*;
 import com.cooldrinks.erp.service.AuthenticationService;
 import com.cooldrinks.erp.ui.MainLayout;
+import com.cooldrinks.erp.ui.components.AppDialog;
 import com.cooldrinks.erp.utils.AlertUtils;
 import com.cooldrinks.erp.utils.FormatUtils;
 import javafx.beans.property.SimpleIntegerProperty;
@@ -15,11 +16,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import javafx.stage.Modality;
-import javafx.stage.Stage;
 import javafx.util.StringConverter;
 
 
@@ -253,6 +251,7 @@ public class DailyVanLoadView {
 
         // Items Table
         tableLoadItems = new TableView<>();
+        tableLoadItems.getStyleClass().add("enterprise-table");
         tableLoadItems.setItems(loadItemList);
         tableLoadItems.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
 
@@ -360,17 +359,21 @@ public class DailyVanLoadView {
     }
 
     private void showProductSearchDialog() {
-        Stage dialog = new Stage();
-        dialog.initModality(Modality.APPLICATION_MODAL);
-        dialog.setTitle("Select Product to Load onto Van");
+        AppDialog dialog = new AppDialog(
+                txtProductSearch != null && txtProductSearch.getScene() != null ? txtProductSearch.getScene().getWindow() : null,
+                "Select Product to Load",
+                "Choose a product from godown inventory to add to the van load",
+                AppDialog.Size.MEDIUM);
 
-        VBox box = new VBox(10);
-        box.setPadding(new Insets(15));
+        VBox box = new VBox(12);
+        box.setPadding(new Insets(16));
 
         TextField txtSearch = new TextField();
         txtSearch.setPromptText("Type product name or code to filter...");
 
         TableView<Product> table = new TableView<>();
+        table.getStyleClass().add("enterprise-table");
+        VBox.setVgrow(table, Priority.ALWAYS);
         TableColumn<Product, String> cCode = new TableColumn<>("Code");
         cCode.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getCode()));
 
@@ -396,24 +399,21 @@ public class DailyVanLoadView {
             if (e.getClickCount() == 2 && table.getSelectionModel().getSelectedItem() != null) {
                 Product p = table.getSelectionModel().getSelectedItem();
                 addProductToLoadTable(p, spinLoadQty.getValue());
-                dialog.close();
+                dialog.closeForce();
             }
         });
 
-        Button btnSelect = new Button("Add Selected Product to Load");
-        btnSelect.setStyle("-fx-background-color: #2563EB; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 6px 14px; -fx-cursor: hand;");
-        btnSelect.setOnAction(e -> {
+        box.getChildren().addAll(txtSearch, table);
+        dialog.setContent(box);
+        dialog.getFooter().addCancel("Cancel", dialog::closeForce);
+        dialog.getFooter().addPrimary("Add Selected Product", () -> {
             Product p = table.getSelectionModel().getSelectedItem();
             if (p != null) {
                 addProductToLoadTable(p, spinLoadQty.getValue());
-                dialog.close();
+                dialog.closeForce();
             }
         });
-
-        box.getChildren().addAll(new Label("Select Product from Main Godown Catalog:"), txtSearch, table, btnSelect);
-        Scene scene = new Scene(box, 620, 430);
-        dialog.setScene(scene);
-        dialog.show();
+        dialog.showAndWait();
     }
 
     private void processSaveLoadSheet() {
@@ -493,6 +493,7 @@ public class DailyVanLoadView {
 
         // Settlement Table
         tableSettlementItems = new TableView<>();
+        tableSettlementItems.getStyleClass().add("enterprise-table");
         tableSettlementItems.setItems(settlementItemList);
         tableSettlementItems.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
 
@@ -681,6 +682,7 @@ public class DailyVanLoadView {
         lblTitle.setStyle("-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #0F172A;");
 
         tableHistory = new TableView<>();
+        tableHistory.getStyleClass().add("enterprise-table");
         tableHistory.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
 
         TableColumn<VanLoad, String> colNo = new TableColumn<>("LOAD NO");

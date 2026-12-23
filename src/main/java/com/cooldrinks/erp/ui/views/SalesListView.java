@@ -3,18 +3,25 @@ package com.cooldrinks.erp.ui.views;
 import com.cooldrinks.erp.model.Sale;
 import com.cooldrinks.erp.repository.SalesRepository;
 import com.cooldrinks.erp.service.PrintService;
+import com.cooldrinks.erp.service.ReceiptPrinter;
+import com.cooldrinks.erp.ui.IconFactory;
 import com.cooldrinks.erp.ui.MainLayout;
+import com.cooldrinks.erp.ui.components.*;
+import com.cooldrinks.erp.ui.design.DesignTokens;
+import com.cooldrinks.erp.ui.design.ThemeManager;
 import com.cooldrinks.erp.utils.AlertUtils;
 import com.cooldrinks.erp.utils.ExcelExporter;
 import com.cooldrinks.erp.utils.FormatUtils;
-import javafx.beans.property.SimpleStringProperty;
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.print.PrinterJob;
 import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.collections.FXCollections;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import javafx.scene.web.WebView;
 import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -23,154 +30,196 @@ import java.io.File;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 public class SalesListView {
     private final MainLayout mainLayout;
     private final SalesRepository salesRepository = new SalesRepository();
     private final PrintService printService = new PrintService();
+
+    private DataTable<Sale> dataTable;
     private TableView<Sale> tableSales;
+    private SearchInput searchInput;
+    private ComboBox<String> comboStatus;
+    private ComboBox<String> comboType;
 
     public SalesListView(MainLayout mainLayout) {
         this.mainLayout = mainLayout;
     }
 
     public Node getView() {
-        VBox root = new VBox(15);
-        root.setPadding(new Insets(10));
+        VBox root = new VBox(16);
+        root.getStyleClass().add("page-container");
 
-        // Search & Filter Toolbar
-        HBox toolbar = new HBox(12);
-        toolbar.setAlignment(Pos.CENTER_LEFT);
-        toolbar.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 12px; -fx-background-radius: 8px; -fx-border-color: #E2E8F0;");
-
-        TextField txtSearch = new TextField();
-        txtSearch.setPromptText("Search by Invoice No or Customer Name...");
-        HBox.setHgrow(txtSearch, Priority.ALWAYS);
-
-        Button btnExportExcel = new Button("EXPORT EXCEL");
-        btnExportExcel.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("reports", "#334155"));
-        btnExportExcel.getStyleClass().add("btn-secondary");
+        Button btnExportExcel = new Button("Export");
+        btnExportExcel.setGraphic(IconFactory.createIcon("download", DesignTokens.TEXT_SECONDARY, 0.68));
+        btnExportExcel.getStyleClass().add("btn-subtle");
         btnExportExcel.setOnAction(e -> exportExcel());
 
-        Button btnNewSale = new Button("NEW SALE");
-        btnNewSale.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("add", "#FFFFFF"));
+        Button btnNewSale = new Button("New Sale");
+        btnNewSale.setGraphic(IconFactory.createIcon("plus", "#FFFFFF", 0.72));
         btnNewSale.getStyleClass().add("btn-primary");
         btnNewSale.setOnAction(e -> mainLayout.loadSalesBillingView());
 
-        toolbar.getChildren().addAll(new Label("Filter:"), txtSearch, btnExportExcel, btnNewSale);
+        PageHeader header = new PageHeader(
+                "Sales History",
+                "Browse completed invoices, reprint thermal or A4 bills, edit sales, or export registers.",
+                btnExportExcel, btnNewSale
+        );
 
-        // Sales Invoices Table
-        tableSales = new TableView<>();
-        VBox.setVgrow(tableSales, Priority.ALWAYS);
+        TableToolbar toolbar = new TableToolbar();
+        searchInput = new SearchInput("Search invoice no or customer name...", q -> applyFilters());
+        searchInput.setPrefWidth(300);
 
-        TableColumn<Sale, String> colInv = new TableColumn<>("Invoice No");
-        colInv.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getInvoiceNo()));
+        comboType = new ComboBox<>(FXCollections.observableArrayList("All Types", "Retail", "Wholesale"));
+        comboType.getSelectionModel().select(0);
+        comboType.setPrefWidth(130);
+        comboType.setOnAction(e -> applyFilters());
 
-        TableColumn<Sale, String> colDate = new TableColumn<>("Date");
-        colDate.setCellValueFactory(cell -> new SimpleStringProperty(FormatUtils.formatDate(cell.getValue().getInvoiceDate())));
+        comboStatus = new ComboBox<>(FXCollections.observableArrayList("All Status", "PAID", "PARTIAL"));
+        comboStatus.getSelectionModel().select(0);
+        comboStatus.setPrefWidth(125);
+        comboStatus.setOnAction(e -> applyFilters());
 
-        TableColumn<Sale, String> colCust = new TableColumn<>("Customer Name");
-        colCust.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getCustomerName()));
-        colCust.setPrefWidth(220);
+        toolbar.addLeft(searchInput);
+        toolbar.addRight(comboType, comboStatus);
 
-        TableColumn<Sale, String> colPayment = new TableColumn<>("Payment Mode");
-        colPayment.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getPaymentType()));
+        dataTable = new DataTable<Sale>().setEntityName("invoices");
+        dataTable.setPaginationEnabled(true);
+        tableSales = dataTable.getTable();
+        VBox.setVgrow(dataTable, Priority.ALWAYS);
 
-        TableColumn<Sale, String> colTotal = new TableColumn<>("Grand Total");
-        colTotal.setCellValueFactory(cell -> new SimpleStringProperty(FormatUtils.formatCurrency(cell.getValue().getGrandTotal())));
+        toolbar.addColumnsButton(dataTable);
+        toolbar.addRefreshButton(this::loadSales);
 
-        TableColumn<Sale, String> colStatus = new TableColumn<>("Status");
-        colStatus.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getStatus()));
+        TableColumn<Sale, String> colInv = DataTable.twoLineColumn(
+                "Invoice & Customer",
+                250,
+                "receipt",
+                Sale::getInvoiceNo,
+                s -> (s.getCustomerName() != null ? s.getCustomerName() : "Walk-in")
+                        + " · " + FormatUtils.formatDate(s.getInvoiceDate()),
+                null
+        );
 
-        TableColumn<Sale, Void> colActions = new TableColumn<>("Actions");
-        colActions.setPrefWidth(115);
-        colActions.setMinWidth(108);
-        colActions.setStyle("-fx-alignment: CENTER;");
-        colActions.setCellFactory(param -> new TableCell<>() {
-            private final Button btnPrint = new Button();
-            private final Button btnEdit = new Button();
-            private final Button btnDelete = new Button();
-            private final HBox container = new HBox(6, btnPrint, btnEdit, btnDelete);
-            {
-                btnPrint.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("printer", "#2563EB", 0.62));
-                btnPrint.getStyleClass().add("btn-action-icon");
-                btnPrint.setTooltip(new Tooltip("View / Print Bill"));
-                btnPrint.setOnAction(e -> {
-                    Sale sale = getTableView().getItems().get(getIndex());
-                    showPrintDialog(sale);
-                });
+        TableColumn<Sale, String> colType = DataTable.badgeColumn(
+                "Type",
+                100,
+                s -> s.isWholesale() ? "Wholesale" : "Retail",
+                s -> s.isWholesale() ? StatusBadge.Tone.INFO : StatusBadge.Tone.NEUTRAL
+        );
 
-                btnEdit.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("edit", "#D97706", 0.62));
-                btnEdit.getStyleClass().add("btn-action-icon");
-                btnEdit.setTooltip(new Tooltip("Edit Bill"));
-                btnEdit.setOnAction(e -> {
-                    Sale s = getTableView().getItems().get(getIndex());
-                    salesRepository.getSaleByInvoiceNo(s.getInvoiceNo()).ifPresent(fullSale -> {
-                        mainLayout.loadSalesBillingView(fullSale);
-                    });
-                });
+        TableColumn<Sale, String> colPayment = DataTable.textColumn("Mode", 90,
+                s -> s.getPaymentType() != null ? s.getPaymentType() : "CASH");
 
-                btnDelete.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("delete", "#DC2626", 0.62));
-                btnDelete.getStyleClass().add("btn-action-icon");
-                btnDelete.setTooltip(new Tooltip("Delete Invoice"));
-                btnDelete.setOnAction(e -> {
-                    Sale s = getTableView().getItems().get(getIndex());
-                    boolean confirm = AlertUtils.showConfirmation("Delete Sales Invoice",
-                            "Are you sure you want to delete invoice '" + s.getInvoiceNo() + "'?\nThis will revert stock and customer ledger debits.");
-                    if (confirm) {
-                        boolean ok = salesRepository.deleteSaleInTransaction(s.getInvoiceNo());
-                        if (ok) {
-                            AlertUtils.showSuccess("Invoice Deleted", "Sales Invoice '" + s.getInvoiceNo() + "' deleted and stock reverted.");
-                            loadSales();
-                        } else {
-                            AlertUtils.showError("Delete Failed", "Unable to delete sales invoice.");
-                        }
-                    }
-                });
-            }
+        TableColumn<Sale, Number> colTotal = DataTable.currencyColumn("Grand Total", 110, Sale::getGrandTotal);
 
+        TableColumn<Sale, Number> colDue = new TableColumn<>("Due");
+        colDue.setMinWidth(95);
+        colDue.setCellValueFactory(c -> new javafx.beans.property.SimpleDoubleProperty(c.getValue().getBalanceAmount()));
+        colDue.setCellFactory(tc -> new TableCell<>() {
             @Override
-            protected void updateItem(Void item, boolean empty) {
+            protected void updateItem(Number item, boolean empty) {
                 super.updateItem(item, empty);
-                if (empty) setGraphic(null);
-                else setGraphic(container);
+                if (empty || item == null) {
+                    setText(null);
+                    setStyle("");
+                    getStyleClass().remove("table-cell-numeric");
+                } else {
+                    double v = item.doubleValue();
+                    setText(v > 0.005 ? FormatUtils.formatCurrency(v) : "-");
+                    setStyle(v > 0.005 ? "-fx-text-fill: " + DesignTokens.DANGER + "; -fx-font-weight: 700;" : "");
+                    if (!getStyleClass().contains("table-cell-numeric")) {
+                        getStyleClass().add("table-cell-numeric");
+                    }
+                }
             }
         });
 
-        TableColumn<Sale, String> colType = new TableColumn<>("Type");
-        colType.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().isWholesale() ? "Wholesale" : "Retail"));
-        TableColumn<Sale, String> colDue = new TableColumn<>("Due");
-        colDue.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getBalanceAmount() > 0.005
-                ? FormatUtils.formatCurrency(cell.getValue().getBalanceAmount()) : "-"));
-        colDue.setStyle("-fx-alignment: CENTER-RIGHT; -fx-text-fill: #DC2626; -fx-font-weight: bold;");
-        tableSales.getColumns().addAll(java.util.List.of(colInv, colDate, colCust, colType, colPayment, colTotal, colDue, colStatus, colActions));
-        loadSales();
+        TableColumn<Sale, String> colStatus = DataTable.badgeColumn(
+                "Status",
+                95,
+                s -> s.getStatus() != null ? s.getStatus() : "PAID",
+                s -> "PAID".equalsIgnoreCase(s.getStatus()) ? StatusBadge.Tone.SUCCESS : StatusBadge.Tone.WARNING
+        );
 
-        txtSearch.textProperty().addListener((obs, oldVal, newVal) -> {
-            filterSales(newVal);
+        TableColumn<Sale, Void> colActions = DataTable.actionsMenuColumn(s -> {
+            MenuItem miPrint = new MenuItem("View / Print Bill", IconFactory.createIcon("printer", DesignTokens.PRIMARY, 0.65));
+            miPrint.setOnAction(e -> showPrintDialog(s));
+
+            MenuItem miEdit = new MenuItem("Edit Bill", IconFactory.createIcon("edit", DesignTokens.TEXT_SECONDARY, 0.65));
+            miEdit.setOnAction(e -> salesRepository.getSaleByInvoiceNo(s.getInvoiceNo()).ifPresent(mainLayout::loadSalesBillingView));
+
+            MenuItem miDelete = new MenuItem("Delete Invoice", IconFactory.createIcon("delete", DesignTokens.DANGER, 0.65));
+            miDelete.setStyle("-fx-text-fill: " + DesignTokens.DANGER + ";");
+            miDelete.setOnAction(e -> {
+                if (AlertUtils.showConfirmation("Delete Sales Invoice",
+                        "Are you sure you want to delete invoice '" + s.getInvoiceNo() + "'?\nThis will revert stock and customer ledger debits.")) {
+                    if (salesRepository.deleteSaleInTransaction(s.getInvoiceNo())) {
+                        Notification.success("Sales Invoice '" + s.getInvoiceNo() + "' deleted and stock reverted.");
+                        loadSales();
+                    } else {
+                        AlertUtils.showError("Delete Failed", "Unable to delete sales invoice.");
+                    }
+                }
+            });
+            return List.of(miPrint, miEdit, miDelete);
         });
 
-        root.getChildren().addAll(toolbar, tableSales);
+        tableSales.getColumns().addAll(List.of(colInv, colType, colPayment, colTotal, colDue, colStatus, colActions));
+        tableSales.setRowFactory(tv -> {
+            TableRow<Sale> row = new TableRow<>();
+            row.setOnMouseClicked(e -> {
+                if (e.getClickCount() == 2 && !row.isEmpty()) showPrintDialog(row.getItem());
+            });
+            return row;
+        });
+
+        VBox tableCard = new VBox(12, toolbar, dataTable);
+        tableCard.getStyleClass().add("table-card");
+        VBox.setVgrow(tableCard, Priority.ALWAYS);
+
+        root.getChildren().addAll(header, tableCard);
+        loadSales();
         return root;
     }
 
     private void loadSales() {
-        tableSales.getItems().setAll(salesRepository.findAllSales());
+        dataTable.setLoading("Loading sales invoices...");
+        CompletableFuture.supplyAsync(salesRepository::findAllSales)
+                .thenAccept(rows -> Platform.runLater(() -> {
+                    dataTable.setItems(rows);
+                    applyFilters();
+                }))
+                .exceptionally(ex -> {
+                    Platform.runLater(() -> dataTable.setError("Failed to Load Sales", ex.getMessage(), this::loadSales));
+                    return null;
+                });
     }
 
-    private void filterSales(String query) {
-        if (query == null || query.trim().isEmpty()) {
-            loadSales();
-            return;
+    private void applyFilters() {
+        String q = searchInput != null ? searchInput.getText().toLowerCase() : "";
+        String tFilter = comboType != null ? comboType.getValue() : "All Types";
+        String sFilter = comboStatus != null ? comboStatus.getValue() : "All Status";
+
+        dataTable.setPredicate(s -> {
+            boolean matchQ = q.isEmpty()
+                    || (s.getInvoiceNo() != null && s.getInvoiceNo().toLowerCase().contains(q))
+                    || (s.getCustomerName() != null && s.getCustomerName().toLowerCase().contains(q));
+            boolean matchT = "All Types".equals(tFilter)
+                    || ("Wholesale".equals(tFilter) && s.isWholesale())
+                    || ("Retail".equals(tFilter) && !s.isWholesale());
+            boolean matchS = "All Status".equals(sFilter)
+                    || (s.getStatus() != null && s.getStatus().equalsIgnoreCase(sFilter));
+            return matchQ && matchT && matchS;
+        });
+
+        if (dataTable.getFilteredCount() == 0) {
+            dataTable.setEmpty("receipt",
+                    dataTable.getTotalCount() == 0 ? "No Sales Yet" : "No Matching Invoices",
+                    dataTable.getTotalCount() == 0 ? "Complete a bill at Billing Counter to see it here." : "Try a different search or filter.");
         }
-        String l = query.toLowerCase();
-        List<Sale> filtered = new ArrayList<>();
-        for (Sale s : salesRepository.findAllSales()) {
-            if (s.getInvoiceNo().toLowerCase().contains(l) || s.getCustomerName().toLowerCase().contains(l)) {
-                filtered.add(s);
-            }
-        }
-        tableSales.getItems().setAll(filtered);
     }
 
     public static void showBillViewer(Sale sale) {
@@ -179,114 +228,109 @@ public class SalesListView {
     }
 
     private void showPrintDialog(Sale listRow) {
-        // The list row has no item lines: load the full bill so the receipt shows every item.
         Sale sale = salesRepository.getSaleByInvoiceNo(listRow.getInvoiceNo()).orElse(listRow);
         Stage dialog = new Stage();
         dialog.initModality(Modality.APPLICATION_MODAL);
-        dialog.setTitle("INVOICE VIEW - " + sale.getInvoiceNo());
+        dialog.setTitle("Invoice Viewer — " + sale.getInvoiceNo());
 
         String html = printService.generateInvoiceHtml(sale);
-        javafx.scene.web.WebView webView = new javafx.scene.web.WebView();
+        WebView webView = new WebView();
         webView.getEngine().loadContent(html);
 
-        Label lblTitle = new Label("INVOICE VIEW");
-        lblTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 900; -fx-text-fill: #1e293b;");
+        Label lblTitle = new Label("Invoice " + sale.getInvoiceNo());
+        lblTitle.getStyleClass().add("text-section-title");
 
         ComboBox<String> comboFormat = new ComboBox<>(FXCollections.observableArrayList("Thermal Receipt", "A4 Tax Invoice"));
         comboFormat.setValue("Thermal Receipt");
 
         ComboBox<String> comboLang = new ComboBox<>(FXCollections.observableArrayList("Tamil (தமிழ்)", "Tamil + English", "English"));
-        com.cooldrinks.erp.service.ReceiptPrinter.BillLanguage curLang = com.cooldrinks.erp.service.ReceiptPrinter.getBillLanguage();
+        ReceiptPrinter.BillLanguage curLang = ReceiptPrinter.getBillLanguage();
         comboLang.getSelectionModel().select(
-                curLang == com.cooldrinks.erp.service.ReceiptPrinter.BillLanguage.BILINGUAL ? 1
-                        : (curLang == com.cooldrinks.erp.service.ReceiptPrinter.BillLanguage.EN ? 2 : 0));
+                curLang == ReceiptPrinter.BillLanguage.BILINGUAL ? 1
+                        : (curLang == ReceiptPrinter.BillLanguage.EN ? 2 : 0));
 
-        java.util.function.Supplier<com.cooldrinks.erp.service.ReceiptPrinter.BillLanguage> selectedLang = () -> {
+        Supplier<ReceiptPrinter.BillLanguage> selectedLang = () -> {
             int idx = comboLang.getSelectionModel().getSelectedIndex();
-            return idx == 1 ? com.cooldrinks.erp.service.ReceiptPrinter.BillLanguage.BILINGUAL
-                    : (idx == 2 ? com.cooldrinks.erp.service.ReceiptPrinter.BillLanguage.EN
-                    : com.cooldrinks.erp.service.ReceiptPrinter.BillLanguage.TA);
+            return idx == 1 ? ReceiptPrinter.BillLanguage.BILINGUAL
+                    : (idx == 2 ? ReceiptPrinter.BillLanguage.EN : ReceiptPrinter.BillLanguage.TA);
         };
 
-        Button btnPrint = new Button("PRINT INVOICE");
-        btnPrint.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("printer", "#FFFFFF"));
-        btnPrint.setStyle("-fx-background-color: #2563eb; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
+        Button btnPrint = new Button("Print Invoice");
+        btnPrint.setGraphic(IconFactory.createIcon("printer", "#FFFFFF", 0.72));
+        btnPrint.getStyleClass().add("btn-primary");
         btnPrint.setOnAction(e -> {
             if ("Thermal Receipt".equals(comboFormat.getValue())) {
-                com.cooldrinks.erp.service.ReceiptPrinter.Result r = com.cooldrinks.erp.service.ReceiptPrinter.print(sale, dialog, true, selectedLang.get());
+                ReceiptPrinter.Result r = ReceiptPrinter.print(sale, dialog, true, selectedLang.get());
                 if (!r.ok() && !r.message().contains("cancelled")) {
-                    com.cooldrinks.erp.utils.AlertUtils.showError("Print", r.message());
+                    AlertUtils.showError("Print", r.message());
                 }
                 return;
             }
             try {
-                javafx.print.PrinterJob job = javafx.print.PrinterJob.createPrinterJob();
+                PrinterJob job = PrinterJob.createPrinterJob();
                 if (job != null) {
-                    boolean proceed = job.showPrintDialog(dialog);
-                    if (proceed) {
+                    if (job.showPrintDialog(dialog)) {
                         webView.getEngine().print(job);
                         job.endJob();
                     }
                 } else {
-                    com.cooldrinks.erp.utils.AlertUtils.showError("No Printer", "No printer installed or system print service is unavailable.");
+                    AlertUtils.showError("No Printer", "No printer installed or system print service is unavailable.");
                 }
             } catch (Exception ex) {
-                com.cooldrinks.erp.utils.AlertUtils.showError("Print Error", "Could not send job to printer: " + ex.getMessage());
+                AlertUtils.showError("Print Error", "Could not send job to printer: " + ex.getMessage());
             }
         });
 
-        Button btnWhatsApp = new Button("SHARE WHATSAPP");
-        btnWhatsApp.setStyle("-fx-background-color: #25D366; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
+        Button btnWhatsApp = new Button("WhatsApp");
+        btnWhatsApp.getStyleClass().add("btn-success");
         btnWhatsApp.setOnAction(e -> printService.sendWhatsApp(sale, null));
 
-        Button btnOpenPdf = new Button("OPEN PDF");
-        btnOpenPdf.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("eye", "#334155"));
-        btnOpenPdf.setStyle("-fx-background-color: #0EA5E9; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
+        Button btnOpenPdf = new Button("Open PDF");
+        btnOpenPdf.setGraphic(IconFactory.createIcon("eye", DesignTokens.PRIMARY, 0.70));
+        btnOpenPdf.getStyleClass().add("btn-primary-outline");
         btnOpenPdf.setOnAction(e -> {
-            com.cooldrinks.erp.service.ReceiptPrinter.Result r =
-                    com.cooldrinks.erp.service.ReceiptPrinter.openPdf(sale, dialog, selectedLang.get());
-            if (!r.ok()) com.cooldrinks.erp.utils.AlertUtils.showError("PDF", r.message());
+            ReceiptPrinter.Result r = ReceiptPrinter.openPdf(sale, dialog, selectedLang.get());
+            if (!r.ok()) AlertUtils.showError("PDF", r.message());
         });
 
-        Button btnExportPdf = new Button("EXPORT PDF");
-        btnExportPdf.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("file", "#FFFFFF"));
-        btnExportPdf.setStyle("-fx-background-color: #059669; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
+        Button btnExportPdf = new Button("Save PDF");
+        btnExportPdf.setGraphic(IconFactory.createIcon("file", DesignTokens.TEXT_SECONDARY, 0.70));
+        btnExportPdf.getStyleClass().add("btn-subtle");
         btnExportPdf.setOnAction(e -> {
-            javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+            FileChooser chooser = new FileChooser();
             chooser.setTitle("Save Invoice PDF");
             String safeInv = sale.getInvoiceNo().replaceAll("[^a-zA-Z0-9.-]", "_");
             chooser.setInitialFileName("Invoice_" + safeInv + ".pdf");
             File file = chooser.showSaveDialog(dialog.getScene().getWindow());
             if (file != null) {
-                // Same format as shown: Thermal = the shop bill, A4 = full-page tax invoice
                 boolean pdfSuccess = "A4 Tax Invoice".equals(comboFormat.getValue())
                         ? printService.generateA4InvoicePdf(sale, file)
-                        : com.cooldrinks.erp.service.ReceiptPrinter.savePdf(sale, file, selectedLang.get());
+                        : ReceiptPrinter.savePdf(sale, file, selectedLang.get());
                 if (pdfSuccess) {
-                    com.cooldrinks.erp.utils.AlertUtils.showSuccess("PDF Saved", "Invoice PDF saved successfully to " + file.getName());
+                    Notification.success("Saved PDF: " + file.getName());
                 } else {
-                    com.cooldrinks.erp.utils.AlertUtils.showError("PDF Export Failed", "Unable to generate invoice PDF.");
+                    AlertUtils.showError("PDF Export Failed", "Unable to generate invoice PDF.");
                 }
             }
         });
 
         Button btnClose = new Button("Close");
-        btnClose.setStyle("-fx-background-color: #64748b; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
+        btnClose.getStyleClass().add("btn-subtle");
         btnClose.setOnAction(e -> dialog.close());
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         HBox top = new HBox(10, lblTitle, comboFormat, comboLang, spacer, btnWhatsApp, btnOpenPdf, btnExportPdf, btnPrint, btnClose);
-        top.setPadding(new Insets(10, 15, 10, 15));
+        top.getStyleClass().add("app-dialog-header");
         top.setAlignment(Pos.CENTER_LEFT);
-        top.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-width: 0 0 1 0;");
 
         BorderPane border = new BorderPane();
+        border.getStyleClass().add("app-dialog-root");
         border.setTop(top);
         Runnable showPreview = () -> {
             if ("Thermal Receipt".equals(comboFormat.getValue())) {
-                border.setCenter(com.cooldrinks.erp.service.ReceiptPrinter.previewNode(sale, selectedLang.get()));
+                border.setCenter(ReceiptPrinter.previewNode(sale, selectedLang.get()));
             } else {
                 border.setCenter(webView);
             }
@@ -294,13 +338,14 @@ public class SalesListView {
         comboFormat.valueProperty().addListener((o, a, b) -> showPreview.run());
         comboLang.valueProperty().addListener((o, a, b) -> showPreview.run());
         showPreview.run();
-        // Buttons keep their full text; the title shortens first on small screens.
-        for (javafx.scene.Node n : List.of(comboFormat, comboLang, btnWhatsApp, btnOpenPdf, btnExportPdf, btnPrint, btnClose)) {
+
+        for (Node n : List.of(comboFormat, comboLang, btnWhatsApp, btnOpenPdf, btnExportPdf, btnPrint, btnClose)) {
             if (n instanceof Region r) r.setMinWidth(Region.USE_PREF_SIZE);
         }
         lblTitle.setMinWidth(0);
 
-        Scene scene = new Scene(border, 900, 700);
+        Scene scene = new Scene(border, 940, 700);
+        ThemeManager.apply(scene);
         dialog.setScene(scene);
         dialog.show();
     }
@@ -308,7 +353,7 @@ public class SalesListView {
     private void exportExcel() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Save Sales Register Excel");
-        chooser.setInitialFileName("Sales_Register_" + LocalDate.now().toString() + ".xlsx");
+        chooser.setInitialFileName("Sales_Register_" + LocalDate.now() + ".xlsx");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Excel Files", "*.xlsx"));
 
         File file = chooser.showSaveDialog(tableSales.getScene().getWindow());
@@ -319,6 +364,7 @@ public class SalesListView {
                 rows.add(List.of(s.getInvoiceNo(), s.getInvoiceDate(), s.getCustomerName(), s.getPaymentType(), s.getGrandTotal(), s.getStatus()));
             }
             ExcelExporter.exportToExcel("Sales Register", headers, rows, file);
+            Notification.success("Exported " + rows.size() + " invoice(s).");
         }
     }
 }

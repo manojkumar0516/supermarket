@@ -1,0 +1,127 @@
+/* Enterprise Data Tables — Minimal Clean Card Surface */
+.table-card {
+    -fx-background-color: -pos-surface;
+    -fx-border-color: -pos-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 12px;
+    -fx-background-radius: 12px;
+    -fx-padding: 14px 16px 8px 16px;
+}
+
+.enterprise-table,
+.table-view {
+    -fx-background-color: -pos-surface;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-background-radius: 8px;
+    -fx-table-cell-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.enterprise-table .column-header-background,
+.table-view .column-header-background {
+    -fx-background-color: -pos-surface;
+    -fx-border-color: transparent transparent -pos-border transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.enterprise-table .column-header,
+.table-view .column-header,
+.table-view .filler {
+    -fx-background-color: transparent;
+    -fx-size: 40px;
+    -fx-border-color: transparent;
+}
+
+.enterprise-table .column-header .label,
+.table-view .column-header .label {
+    -fx-font-size: 12.5px;
+    -fx-font-weight: 600;
+    -fx-text-fill: -pos-text-muted;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 0 10px;
+}
+
+.enterprise-table .table-row-cell,
+.table-view .table-row-cell {
+    -fx-background-color: -pos-surface;
+    -fx-cell-size: 54px;
+    -fx-border-color: transparent transparent #F1F5F9 transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.enterprise-table .table-row-cell:filled:hover,
+.table-view .table-row-cell:filled:hover {
+    -fx-background-color: #F8FAFC;
+}
+
+.enterprise-table .table-row-cell:filled:selected,
+.table-view .table-row-cell:filled:selected {
+    -fx-background-color: -pos-primary-light;
+}
+
+.enterprise-table .table-cell,
+.table-view .table-cell {
+    -fx-padding: 6px 10px;
+    -fx-text-fill: -pos-text;
+    -fx-font-size: 13px;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.table-cell-numeric {
+    -fx-alignment: CENTER_RIGHT;
+    -fx-font-weight: 600;
+}
+
+.table-cell-thumb-box {
+    -fx-background-color: -pos-surface-secondary;
+    -fx-background-radius: 8px;
+    -fx-border-radius: 8px;
+}
+
+.table-pagination-bar {
+    -fx-background-color: -pos-surface;
+    -fx-border-color: -pos-border transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+    -fx-padding: 10px 4px 4px 4px;
+}
+
+.button.page-nav-btn {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -pos-text-secondary;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-min-width: 30px;
+    -fx-min-height: 30px;
+    -fx-pref-height: 30px;
+    -fx-padding: 0 8px;
+    -fx-background-radius: 8px;
+    -fx-cursor: hand;
+}
+
+.button.page-nav-btn:hover {
+    -fx-background-color: -pos-surface-secondary;
+    -fx-text-fill: -pos-text;
+}
+
+.button.page-nav-btn-active {
+    -fx-background-color: -pos-primary-light;
+    -fx-text-fill: -pos-primary;
+    -fx-font-weight: 700;
+}
+
+.button.table-dots-btn {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 4px;
+    -fx-min-width: 30px;
+    -fx-min-height: 30px;
+    -fx-pref-height: 30px;
+    -fx-background-radius: 6px;
+    -fx-cursor: hand;
+}
+
+.button.table-dots-btn:hover {
+    -fx-background-color: -pos-surface-secondary;
+}

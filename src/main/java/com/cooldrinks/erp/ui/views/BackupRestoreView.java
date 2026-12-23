@@ -5,6 +5,8 @@ import com.cooldrinks.erp.repository.CustomerRepository;
 import com.cooldrinks.erp.repository.ProductRepository;
 import com.cooldrinks.erp.repository.SupplierRepository;
 import com.cooldrinks.erp.service.BackupService;
+import com.cooldrinks.erp.ui.IconFactory;
+import com.cooldrinks.erp.ui.components.PageHeader;
 import com.cooldrinks.erp.utils.AlertUtils;
 import com.cooldrinks.erp.utils.ExcelCustomerImporter;
 import com.cooldrinks.erp.utils.ExcelProductImporter;
@@ -25,17 +27,19 @@ public class BackupRestoreView {
     private final SupplierRepository supplierRepository = new SupplierRepository();
 
     public Node getView() {
-        VBox root = new VBox(20);
-        root.setPadding(new Insets(20));
+        VBox root = new VBox(18);
+        root.getStyleClass().add("page-container");
 
-        Label lblTitle = new Label("DATA MANAGEMENT CENTER (IMPORT / EXPORT / BACKUP)");
-        lblTitle.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #0F172A;");
+        PageHeader header = new PageHeader(
+                "Data Management & Backups",
+                "Export/import master Excel sheets and create encrypted store backups (.apos / .zip / .db)");
 
         ScrollPane scrollPane = new ScrollPane();
         scrollPane.setFitToWidth(true);
+        scrollPane.getStyleClass().add("hidden-scroll");
         scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
 
-        VBox contentBox = new VBox(20);
+        VBox contentBox = new VBox(18);
 
         // Grid for 3 Master Cards (Products, Customers, Suppliers)
         GridPane masterGrid = new GridPane();
@@ -82,19 +86,20 @@ public class BackupRestoreView {
         masterGrid.add(cardSuppliers, 2, 0);
 
         // Card 4: SQLite System Backup & Restore
-        VBox cardBackupRestore = new VBox(15);
-        cardBackupRestore.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 20px; -fx-background-radius: 12px; -fx-border-color: #E2E8F0; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.03), 5, 0, 0, 2);");
+        VBox cardBackupRestore = new VBox(14);
+        cardBackupRestore.getStyleClass().add("surface-card");
+        cardBackupRestore.setPadding(new Insets(18));
 
         Label lblSysHead = new Label("System Database Backup & Restore (.db)");
-        lblSysHead.setGraphic(com.cooldrinks.erp.ui.IconFactory.createCardIcon("database", "#2563EB"));
-        lblSysHead.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
+        lblSysHead.setGraphic(IconFactory.createCardIcon("database", "#2563EB"));
+        lblSysHead.getStyleClass().add("section-title");
 
         Label lblSysDesc = new Label("Perform complete binary backup of the SQLite database containing all bills, ledgers, routes, settings, and transactions. Restore anytime from a backup file.");
         lblSysDesc.setWrapText(true);
-        lblSysDesc.setStyle("-fx-text-fill: #64748B; -fx-font-size: 13px;");
+        lblSysDesc.getStyleClass().add("supporting-text");
 
         Label lblPath = new Label("Default Backup Directory: " + AppConfig.getBackupDirectory());
-        lblPath.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #475569;");
+        lblPath.getStyleClass().add("form-label");
 
         HBox sysButtons = new HBox(15);
         Button btnDoBackup = new Button("BACKUP DATABASE NOW (.db)");
@@ -151,14 +156,16 @@ public class BackupRestoreView {
 
         // Card 5: One-Click Secure Encrypted Database Export / Import (Any Computer)
         VBox cardPortable = new VBox(12);
-        cardPortable.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 20px; -fx-background-radius: 12px; -fx-border-color: #2563EB; -fx-border-width: 1.5px; -fx-border-radius: 12px;");
+        cardPortable.getStyleClass().add("surface-card");
+        cardPortable.setPadding(new Insets(18));
 
         Label lblPortHead = new Label("One-Click Secure Database Export & Import (Any Computer)");
-        lblPortHead.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: #1D4ED8;");
+        lblPortHead.getStyleClass().add("section-title");
+        lblPortHead.setStyle("-fx-text-fill: #1D4ED8;");
 
         Label lblPortDesc = new Label("Export an AES-256 encrypted, SHA-256 verified store backup (.apos) containing all bills, products, stock, customers, suppliers, electricity logs, photos & logo. Import with one click on any Windows or Mac computer.");
         lblPortDesc.setWrapText(true);
-        lblPortDesc.setStyle("-fx-text-fill: #475569; -fx-font-size: 13px;");
+        lblPortDesc.getStyleClass().add("supporting-text");
 
         PasswordField txtBackupPass = new PasswordField();
         txtBackupPass.setPromptText("Optional lock password (leave blank for instant 1-Click Auto-Secure)");
@@ -232,7 +239,7 @@ public class BackupRestoreView {
         contentBox.getChildren().addAll(cardPortable, masterGrid, cardBackupRestore);
         scrollPane.setContent(contentBox);
 
-        root.getChildren().addAll(lblTitle, scrollPane);
+        root.getChildren().addAll(header, scrollPane);
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         return root;
@@ -243,10 +250,12 @@ public class BackupRestoreView {
                            String btn2Text, javafx.event.EventHandler<javafx.event.ActionEvent> btn2Action,
                            String btn3Text, javafx.event.EventHandler<javafx.event.ActionEvent> btn3Action) {
         VBox card = new VBox(12);
-        card.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 18px; -fx-background-radius: 12px; -fx-border-color: #E2E8F0; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.03), 5, 0, 0, 2);");
+        card.getStyleClass().add("surface-card");
+        card.setPadding(new Insets(18));
 
         Label lblHead = new Label(title);
-        lblHead.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " + colorHex + ";");
+        lblHead.getStyleClass().add("section-title");
+        lblHead.setStyle("-fx-text-fill: " + colorHex + ";");
 
         Label lblDesc = new Label(desc);
         lblDesc.setWrapText(true);

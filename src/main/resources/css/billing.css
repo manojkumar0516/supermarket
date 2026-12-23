@@ -1,0 +1,191 @@
+/* Billing Counter, Catalog Tiles, Category Pills & Payment Workspace */
+.billing-header-bar {
+    -fx-background-color: -pos-surface;
+    -fx-border-color: -pos-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-padding: 10px 14px;
+}
+
+.billing-panel {
+    -fx-background-color: -pos-surface;
+    -fx-border-color: -pos-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-padding: 12px;
+}
+
+.category-pill {
+    -fx-background-color: -pos-surface-secondary;
+    -fx-text-fill: -pos-text-secondary;
+    -fx-border-color: -pos-border;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 6px 12px;
+    -fx-min-height: 32px;
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-cursor: hand;
+}
+
+.category-pill:hover {
+    -fx-background-color: #E2E8F0;
+    -fx-text-fill: -pos-text;
+}
+
+.category-pill-active {
+    -fx-background-color: -pos-primary;
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: -pos-primary;
+    -fx-font-weight: 700;
+}
+
+.pos-tile {
+    -fx-background-color: -pos-surface;
+    -fx-border-color: -pos-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-padding: 10px;
+    -fx-cursor: hand;
+}
+
+.pos-tile:hover {
+    -fx-border-color: -pos-primary;
+    -fx-background-color: #F8FAFF;
+}
+
+.pos-tile-out {
+    -fx-opacity: 0.65;
+    -fx-border-color: #FECACA;
+}
+
+.product-cell-code {
+    -fx-background-color: -pos-primary-light;
+    -fx-text-fill: -pos-primary;
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-padding: 2px 6px;
+    -fx-background-radius: 4px;
+}
+
+.product-cell-name,
+.cart-name {
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -pos-text;
+}
+
+.product-cell-price {
+    -fx-font-size: 13.5px;
+    -fx-font-weight: 800;
+    -fx-text-fill: -pos-primary;
+}
+
+.btn-tile-box {
+    -fx-background-color: -pos-primary-light;
+    -fx-text-fill: -pos-primary;
+    -fx-border-color: -pos-primary-border;
+    -fx-border-radius: 5px;
+    -fx-background-radius: 5px;
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-padding: 3px 8px;
+    -fx-min-height: 24px;
+    -fx-cursor: hand;
+}
+
+.btn-tile-box:hover {
+    -fx-background-color: -pos-primary;
+    -fx-text-fill: #FFFFFF;
+}
+
+.price-mode-switch {
+    -fx-background-color: -pos-surface-secondary;
+    -fx-padding: 3px;
+    -fx-background-radius: 6px;
+    -fx-border-color: -pos-border;
+    -fx-border-radius: 6px;
+}
+
+.price-mode-btn {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -pos-text-secondary;
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-padding: 4px 10px;
+    -fx-min-height: 28px;
+    -fx-background-radius: 5px;
+    -fx-cursor: hand;
+}
+
+.price-mode-btn-active {
+    -fx-background-color: -pos-primary;
+    -fx-text-fill: #FFFFFF;
+}
+
+.checkout-summary-box {
+    -fx-background-color: -pos-bg;
+    -fx-border-color: -pos-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-padding: 12px 14px;
+}
+
+.pay-method-toggle {
+    -fx-background-color: -pos-surface;
+    -fx-text-fill: -pos-text-secondary;
+    -fx-border-color: -pos-input-border;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-font-weight: 700;
+    -fx-min-height: 38px;
+    -fx-cursor: hand;
+}
+
+.pay-method-toggle:selected {
+    -fx-background-color: -pos-primary;
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: -pos-primary;
+}
+
+.points-badge {
+    -fx-background-color: -pos-warning-bg;
+    -fx-text-fill: -pos-warning;
+    -fx-border-color: #FDE68A;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 4px 10px;
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+}
+
+.status-bar-ok {
+    -fx-background-color: -pos-success-bg;
+    -fx-text-fill: -pos-success;
+    -fx-padding: 6px 10px;
+    -fx-background-radius: 6px;
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+}
+
+.status-bar-bad {
+    -fx-background-color: -pos-danger-bg;
+    -fx-text-fill: -pos-danger;
+    -fx-padding: 6px 10px;
+    -fx-background-radius: 6px;
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+}
+
+.status-bar-muted {
+    -fx-background-color: -pos-surface-secondary;
+    -fx-text-fill: -pos-text-muted;
+    -fx-padding: 6px 10px;
+    -fx-background-radius: 6px;
+    -fx-font-size: 12px;
+}
