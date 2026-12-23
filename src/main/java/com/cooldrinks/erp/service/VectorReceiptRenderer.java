@@ -1,6 +1,5 @@
 package com.cooldrinks.erp.service;
 
-import com.cooldrinks.erp.config.AppConfig;
 import com.cooldrinks.erp.model.CompanySettings;
 import com.cooldrinks.erp.model.Sale;
 import com.cooldrinks.erp.model.SaleItem;
@@ -31,7 +30,6 @@ import java.io.File;
 import java.io.InputStream;
 import java.text.AttributedCharacterIterator;
 import java.text.AttributedString;
-import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -100,20 +98,23 @@ final class VectorReceiptRenderer {
         return drawInternal(g2d, sale, company, widthPt, lang, false);
     }
 
-    /** Prints exact 203 DPI ESC/POS raster (GS v 0) bytes directly to a RAW-capable thermal PrintService. */
+    /** Prints exact 203 DPI ESC/POS raster (GS v 0) bytes centered cleanly on 58mm (384 dot) or 80mm (576 dot) thermal heads. */
     static boolean printEscPosDirect(PrintService service, Sale sale, CompanySettings company,
                                      double widthPt, ReceiptPrinter.BillLanguage lang) throws Exception {
-        int rollMm = company != null && company.getReceiptWidthMm() == 58 ? 58 : 76;
-        int targetDotsW = rollMm == 58 ? 384 : 512; // 203 DPI thermal head width (512 dots = ~64mm safe for 76mm paper)
-        double scale = targetDotsW / widthPt;
+        boolean is58 = company != null && company.getReceiptWidthMm() == 58;
+        int headDotsW = is58 ? 384 : 576;     // Full 203 DPI physical head width
+        int contentDotsW = is58 ? 360 : 528;  // Balanced symmetric side margins (12 dots on 58mm, 24 dots on 80mm)
+        int leftPadDots = (headDotsW - contentDotsW) / 2;
+        double scale = contentDotsW / widthPt;
         double hPt = measureHeight(sale, company, widthPt, lang);
         int targetDotsH = Math.max(64, (int) Math.ceil((hPt + 6) * scale));
 
-        BufferedImage img = new BufferedImage(targetDotsW, targetDotsH, BufferedImage.TYPE_INT_RGB);
+        BufferedImage img = new BufferedImage(headDotsW, targetDotsH, BufferedImage.TYPE_INT_RGB);
         Graphics2D g2d = img.createGraphics();
         try {
             g2d.setColor(Color.WHITE);
-            g2d.fillRect(0, 0, targetDotsW, targetDotsH);
+            g2d.fillRect(0, 0, headDotsW, targetDotsH);
+            g2d.translate(leftPadDots, 0);
             g2d.scale(scale, scale);
             drawInternal(g2d, sale, company, widthPt, lang, false);
         } finally {
@@ -121,10 +122,11 @@ final class VectorReceiptRenderer {
         }
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        // Initialize printer (ESC @) + select dark print density if supported
+        // Initialize printer (ESC @) + left margin 0 so full headDotsW raster prints dead center
         out.write(new byte[]{0x1B, 0x40});
+        out.write(new byte[]{0x1D, 0x4C, 0x00, 0x00});
 
-        int bytesPerRow = (targetDotsW + 7) / 8;
+        int bytesPerRow = (headDotsW + 7) / 8;
         int chunkMaxRows = 256;
         for (int startY = 0; startY < targetDotsH; startY += chunkMaxRows) {
             int chunkH = Math.min(chunkMaxRows, targetDotsH - startY);
@@ -144,7 +146,7 @@ final class VectorReceiptRenderer {
                     int b = 0;
                     for (int bit = 0; bit < 8; bit++) {
                         int px = bx * 8 + bit;
-                        if (px < targetDotsW) {
+                        if (px < headDotsW) {
                             int rgb = img.getRGB(px, py);
                             int r = (rgb >> 16) & 0xFF;
                             int g = (rgb >> 8) & 0xFF;
@@ -191,20 +193,22 @@ final class VectorReceiptRenderer {
         ReceiptPrinter.Words w = ReceiptPrinter.Words.of(lang);
         FontRenderContext frc = g2d.getFontRenderContext();
 
-        // ---- Logo (outlined monochrome variation for thermal bills) ----
-        BufferedImage logo = loadBillLogo(company);
-        if (logo != null && logo.getWidth() > 0 && logo.getHeight() > 0) {
-            double maxSz = narrow ? 34 : 42;
-            double sc = Math.min(maxSz / logo.getWidth(), maxSz / logo.getHeight());
-            double lw = logo.getWidth() * sc;
-            double lh = logo.getHeight() * sc;
-            if (!dryRun) {
-                AffineTransform at = new AffineTransform();
-                at.translate(x0 + (contentW - lw) / 2.0, y);
-                at.scale(sc, sc);
-                g2d.drawRenderedImage(logo, at);
+        // ---- Logo (only when With Logo is enabled in Settings / Billing) ----
+        if (company != null && company.isPrintLogo()) {
+            BufferedImage logo = loadBillLogo(company);
+            if (logo != null && logo.getWidth() > 0 && logo.getHeight() > 0) {
+                double maxSz = narrow ? 34 : 42;
+                double sc = Math.min(maxSz / logo.getWidth(), maxSz / logo.getHeight());
+                double lw = logo.getWidth() * sc;
+                double lh = logo.getHeight() * sc;
+                if (!dryRun) {
+                    AffineTransform at = new AffineTransform();
+                    at.translate(x0 + (contentW - lw) / 2.0, y);
+                    at.scale(sc, sc);
+                    g2d.drawRenderedImage(logo, at);
+                }
+                y += lh + 2;
             }
-            y += lh + 2;
         }
 
         // ---- Shop Header ----
@@ -355,16 +359,22 @@ final class VectorReceiptRenderer {
             y = drawLeftRight(g2d, frc, w.due(), money(sale.getBalanceAmount()), (float) base, true, true, x0, y, contentW, dryRun);
         }
 
-        // ---- GST ----
+        // ---- GST (always shown when items carry GST — included within MRP) ----
         double gst = sale.getCgst() + sale.getSgst() + sale.getIgst();
-        if (gst > 0.005 && gstShop) {
+        if (gst > 0.005) {
             y += 2;
             drawHLine(g2d, x0, y, x0 + contentW, 0.7f, dryRun);
             y += 3;
-            y = drawLeftRight(g2d, frc, w.taxable(), FormatUtils.formatTwoDecimals(sale.getSubtotal()), (float) (base - 1.2), false, false, x0, y, contentW, dryRun);
-            y = drawLeftRight(g2d, frc, "CGST + SGST",
-                    FormatUtils.formatTwoDecimals(sale.getCgst()) + " + " + FormatUtils.formatTwoDecimals(sale.getSgst()),
+            boolean taGst = lang != ReceiptPrinter.BillLanguage.EN;
+            String gstTitle = taGst ? "GST விவரம் (MRP-க்குள் அடக்கம்)" : "GST Included in MRP";
+            y = drawWrappedText(g2d, frc, gstTitle, (float) (base - 1.1), true, x0, y, contentW, Align.CENTER, dryRun);
+            y = drawLeftRight(g2d, frc, w.taxable(), "₹" + FormatUtils.formatTwoDecimals(sale.getSubtotal()),
                     (float) (base - 1.2), false, false, x0, y, contentW, dryRun);
+            y = drawLeftRight(g2d, frc, "CGST + SGST",
+                    "₹" + FormatUtils.formatTwoDecimals(sale.getCgst()) + " + ₹" + FormatUtils.formatTwoDecimals(sale.getSgst()),
+                    (float) (base - 1.2), false, false, x0, y, contentW, dryRun);
+            y = drawLeftRight(g2d, frc, taGst ? "மொத்த GST (MRP-ல் சேர்த்தது)" : "Total GST (Within MRP)",
+                    "₹" + FormatUtils.formatTwoDecimals(gst), (float) (base - 1.2), false, true, x0, y, contentW, dryRun);
         }
 
         // ---- Loyalty Points ----

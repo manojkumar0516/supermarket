@@ -3,209 +3,164 @@ package com.cooldrinks.erp.ui.views;
 import com.cooldrinks.erp.model.Sale;
 import com.cooldrinks.erp.repository.SalesRepository;
 import com.cooldrinks.erp.service.PrintService;
+import com.cooldrinks.erp.ui.IconFactory;
 import com.cooldrinks.erp.ui.MainLayout;
+import com.cooldrinks.erp.ui.components.ActionToolbar;
+import com.cooldrinks.erp.ui.components.AppDialog;
+import com.cooldrinks.erp.ui.components.DataTable;
+import com.cooldrinks.erp.ui.components.PageHeader;
+import com.cooldrinks.erp.ui.components.SearchInput;
+import com.cooldrinks.erp.ui.components.StatusBadge;
 import com.cooldrinks.erp.utils.AlertUtils;
 import com.cooldrinks.erp.utils.FormatUtils;
 import javafx.beans.property.SimpleStringProperty;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
-import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.collections.FXCollections;
+import javafx.geometry.Insets;
+import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import javafx.stage.Modality;
-import javafx.stage.Stage;
+import javafx.scene.web.WebView;
+import javafx.stage.Window;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public class EstimateBillsView {
     private final MainLayout mainLayout;
     private final SalesRepository salesRepository = new SalesRepository();
     private final PrintService printService = new PrintService();
-    private TableView<Sale> tableEstimates;
+    private DataTable<Sale> dtEstimates;
 
     public EstimateBillsView(MainLayout mainLayout) {
         this.mainLayout = mainLayout;
     }
 
     public Node getView() {
-        VBox root = new VBox(15);
-        root.setPadding(new Insets(10));
+        VBox root = new VBox(16);
+        root.getStyleClass().add("page-container");
 
-        // Header Toolbar
-        HBox toolbar = new HBox(12);
-        toolbar.setAlignment(Pos.CENTER_LEFT);
-        toolbar.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 12px; -fx-background-radius: 8px; -fx-border-color: #E2E8F0;");
+        Button btnNewEstimate = new Button("New Estimate");
+        btnNewEstimate.setGraphic(IconFactory.createSidebarIcon("plus", "#FFFFFF"));
+        btnNewEstimate.getStyleClass().add("btn-primary");
+        btnNewEstimate.setOnAction(e -> mainLayout.loadSalesBillingView());
 
-        TextField txtSearch = new TextField();
-        txtSearch.setPromptText("Search by Estimate No or Customer Name...");
-        HBox.setHgrow(txtSearch, Priority.ALWAYS);
+        PageHeader header = new PageHeader(
+                "Quotations & Estimates",
+                "View draft quotations, print estimates, or convert them to tax invoices",
+                btnNewEstimate);
 
-        Button btnNewEstimate = new Button("NEW ESTIMATE BILL");
-        btnNewEstimate.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("add", "#FFFFFF"));
-        btnNewEstimate.setStyle("-fx-background-color: #7C3AED; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
-        btnNewEstimate.setOnAction(e -> {
-            mainLayout.loadSalesBillingView();
+        SearchInput searchInput = new SearchInput("Search by Estimate No or Customer Name...", q -> {
+            String l = q != null ? q.trim().toLowerCase() : "";
+            dtEstimates.setPredicate(s -> l.isEmpty()
+                    || (s.getInvoiceNo() != null && s.getInvoiceNo().toLowerCase().contains(l))
+                    || (s.getCustomerName() != null && s.getCustomerName().toLowerCase().contains(l)));
         });
+        searchInput.setPrefWidth(320);
 
-        toolbar.getChildren().addAll(new Label("Filter Estimates:"), txtSearch, btnNewEstimate);
+        Button btnRefresh = new Button("Refresh");
+        btnRefresh.setGraphic(IconFactory.createSidebarIcon("refresh", "#334155"));
+        btnRefresh.getStyleClass().add("btn-subtle");
+        btnRefresh.setOnAction(e -> loadEstimates());
 
-        // Estimates Table
-        tableEstimates = new TableView<>();
-        VBox.setVgrow(tableEstimates, Priority.ALWAYS);
+        ActionToolbar toolbar = new ActionToolbar()
+                .addLeft(searchInput)
+                .addRight(btnRefresh);
+
+        dtEstimates = new DataTable<Sale>().setEntityName("estimates");
+        dtEstimates.setEmpty("file", "No estimates found", "Saved quotation estimates will appear here.");
+        VBox.setVgrow(dtEstimates, Priority.ALWAYS);
 
         TableColumn<Sale, String> colEstNo = new TableColumn<>("Estimate No");
         colEstNo.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getInvoiceNo()));
+        colEstNo.setPrefWidth(150);
+        colEstNo.setStyle("-fx-font-weight: 700; -fx-text-fill: #2563EB;");
 
         TableColumn<Sale, String> colDate = new TableColumn<>("Date");
         colDate.setCellValueFactory(cell -> new SimpleStringProperty(FormatUtils.formatDate(cell.getValue().getInvoiceDate())));
+        colDate.setPrefWidth(120);
 
         TableColumn<Sale, String> colCust = new TableColumn<>("Customer Name");
         colCust.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getCustomerName()));
-        colCust.setPrefWidth(220);
+        colCust.setPrefWidth(240);
 
         TableColumn<Sale, String> colTotal = new TableColumn<>("Estimate Total");
         colTotal.setCellValueFactory(cell -> new SimpleStringProperty(FormatUtils.formatCurrency(cell.getValue().getGrandTotal())));
+        colTotal.setPrefWidth(140);
+        colTotal.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 700;");
 
-        TableColumn<Sale, String> colStatus = new TableColumn<>("Status");
-        colStatus.setCellValueFactory(cell -> new SimpleStringProperty("DUMMY ESTIMATE"));
-        colStatus.setStyle("-fx-text-fill: #7C3AED; -fx-font-weight: bold;");
+        TableColumn<Sale, String> colStatus = DataTable.badgeColumn(
+                "Status",
+                140,
+                s -> "ESTIMATE",
+                s -> StatusBadge.Tone.INFO);
 
-        TableColumn<Sale, Void> colActions = new TableColumn<>("Actions");
-        colActions.setPrefWidth(135);
-        colActions.setStyle("-fx-alignment: CENTER;");
-        colActions.setCellFactory(param -> new TableCell<>() {
-            private final Button btnPrint = new Button();
-            private final Button btnConvert = new Button();
-            private final Button btnDelete = new Button();
-            private final HBox container = new HBox(6, btnPrint, btnConvert, btnDelete);
-            {
-                container.setAlignment(Pos.CENTER);
-                btnPrint.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("printer", "#475569", 0.62));
-                btnPrint.getStyleClass().add("btn-action-icon");
-                btnPrint.setTooltip(new Tooltip("Print Quote"));
-                btnPrint.setOnAction(e -> {
-                    Sale sale = getTableView().getItems().get(getIndex());
-                    salesRepository.getSaleByInvoiceNo(sale.getInvoiceNo()).ifPresent(fullSale -> showPrintPreviewDialog(fullSale));
-                });
+        TableColumn<Sale, Void> colActions = DataTable.actionsMenuColumn(sale -> {
+            MenuItem print = new MenuItem("Print Quotation");
+            print.setOnAction(e -> salesRepository.getSaleByInvoiceNo(sale.getInvoiceNo())
+                    .ifPresent(fullSale -> showPrintPreviewDialog(fullSale, dtEstimates.getScene() != null ? dtEstimates.getScene().getWindow() : null)));
 
-                btnConvert.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("billing", "#2563EB", 0.62));
-                btnConvert.getStyleClass().add("btn-action-icon");
-                btnConvert.setTooltip(new Tooltip("Convert to Tax Invoice"));
-                btnConvert.setOnAction(e -> {
-                    Sale s = getTableView().getItems().get(getIndex());
-                    salesRepository.getSaleByInvoiceNo(s.getInvoiceNo()).ifPresent(fullSale -> {
-                        mainLayout.loadSalesBillingView(fullSale);
-                    });
-                });
+            MenuItem convert = new MenuItem("Convert to Tax Invoice");
+            convert.setOnAction(e -> salesRepository.getSaleByInvoiceNo(sale.getInvoiceNo())
+                    .ifPresent(mainLayout::loadSalesBillingView));
 
-                btnDelete.setGraphic(com.cooldrinks.erp.ui.IconFactory.createIcon("delete", "#DC2626", 0.62));
-                btnDelete.getStyleClass().add("btn-action-icon");
-                btnDelete.setTooltip(new Tooltip("Delete Estimate"));
-                btnDelete.setOnAction(e -> {
-                    Sale s = getTableView().getItems().get(getIndex());
-                    boolean confirm = AlertUtils.showConfirmation("Delete Estimate",
-                            "Are you sure you want to delete estimate '" + s.getInvoiceNo() + "'?");
-                    if (confirm) {
-                        salesRepository.deleteSaleInTransaction(s.getInvoiceNo());
-                        loadEstimates();
-                    }
-                });
-            }
-
-            @Override
-            protected void updateItem(Void item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty) setGraphic(null);
-                else setGraphic(container);
-            }
+            MenuItem del = new MenuItem("Delete Estimate");
+            del.getStyleClass().add("danger-menu-item");
+            del.setOnAction(e -> {
+                if (AlertUtils.showConfirmation("Delete Estimate",
+                        "Are you sure you want to delete estimate '" + sale.getInvoiceNo() + "'?")) {
+                    salesRepository.deleteSaleInTransaction(sale.getInvoiceNo());
+                    loadEstimates();
+                }
+            });
+            return List.of(print, convert, del);
         });
 
-        tableEstimates.getColumns().addAll(java.util.List.of(colEstNo, colDate, colCust, colTotal, colStatus, colActions));
+        dtEstimates.getTable().getColumns().addAll(List.of(colEstNo, colDate, colCust, colTotal, colStatus, colActions));
         loadEstimates();
 
-        txtSearch.textProperty().addListener((obs, oldVal, newVal) -> {
-            filterEstimates(newVal);
-        });
-
-        root.getChildren().addAll(toolbar, tableEstimates);
+        root.getChildren().addAll(header, toolbar, dtEstimates);
         return root;
     }
 
     private void loadEstimates() {
-        tableEstimates.getItems().setAll(salesRepository.findEstimateSales());
+        dtEstimates.setItems(salesRepository.findEstimateSales());
     }
 
-    private void filterEstimates(String query) {
-        if (query == null || query.trim().isEmpty()) {
-            loadEstimates();
-            return;
-        }
-        String l = query.toLowerCase();
-        List<Sale> filtered = new ArrayList<>();
-        for (Sale s : salesRepository.findEstimateSales()) {
-            if (s.getInvoiceNo().toLowerCase().contains(l) || s.getCustomerName().toLowerCase().contains(l)) {
-                filtered.add(s);
-            }
-        }
-        tableEstimates.getItems().setAll(filtered);
-    }
-
-    private void showPrintPreviewDialog(Sale sale) {
-        Stage dialog = new Stage();
-        dialog.initModality(Modality.APPLICATION_MODAL);
-        dialog.setTitle("INVOICE VIEW - " + sale.getInvoiceNo());
+    private void showPrintPreviewDialog(Sale sale, Window owner) {
+        AppDialog dialog = new AppDialog(owner, "Quotation Preview — " + sale.getInvoiceNo(), "Review or print quotation", AppDialog.Size.EXPANDED);
 
         String html = printService.generateInvoiceHtml(sale);
-        javafx.scene.web.WebView webView = new javafx.scene.web.WebView();
+        WebView webView = new WebView();
         webView.getEngine().loadContent(html);
-
-        Label lblTitle = new Label("INVOICE VIEW");
-        lblTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 900; -fx-text-fill: #1e293b;");
+        VBox.setVgrow(webView, Priority.ALWAYS);
 
         ComboBox<String> comboFormat = new ComboBox<>(FXCollections.observableArrayList("A5 Split", "A4 Standard", "Thermal 3-Inch"));
         comboFormat.setValue("A5 Split");
 
-        Button btnPrint = new Button("PRINT QUOTATION");
-        btnPrint.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("printer", "#FFFFFF"));
-        btnPrint.setStyle("-fx-background-color: #2563eb; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
-        btnPrint.setOnAction(e -> {
+        HBox formatBar = new HBox(10, new Label("Format:"), comboFormat);
+        formatBar.setPadding(new Insets(12, 16, 0, 16));
+
+        VBox content = new VBox(10, formatBar, webView);
+        VBox.setVgrow(webView, Priority.ALWAYS);
+        dialog.setContent(content);
+
+        dialog.getFooter().addSecondaryOutline("Close", dialog::closeForce);
+        dialog.getFooter().addPrimary("Print Quotation", () -> {
             try {
                 javafx.print.PrinterJob job = javafx.print.PrinterJob.createPrinterJob();
                 if (job != null) {
-                    boolean proceed = job.showPrintDialog(dialog);
+                    boolean proceed = job.showPrintDialog(dialog.getStage());
                     if (proceed) {
                         webView.getEngine().print(job);
                         job.endJob();
                     }
                 } else {
-                    com.cooldrinks.erp.utils.AlertUtils.showError("No Printer", "No printer installed or system print service is unavailable.");
+                    AlertUtils.showError("No Printer", "No printer installed or system print service is unavailable.");
                 }
             } catch (Exception ex) {
-                com.cooldrinks.erp.utils.AlertUtils.showError("Print Error", "Could not send job to printer: " + ex.getMessage());
+                AlertUtils.showError("Print Error", "Could not send job to printer: " + ex.getMessage());
             }
         });
 
-        Button btnClose = new Button("Close");
-        btnClose.setStyle("-fx-background-color: #64748b; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
-        btnClose.setOnAction(e -> dialog.close());
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        HBox top = new HBox(12, lblTitle, comboFormat, spacer, btnPrint, btnClose);
-        top.setPadding(new Insets(10, 15, 10, 15));
-        top.setAlignment(Pos.CENTER_LEFT);
-        top.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-width: 0 0 1 0;");
-
-        BorderPane border = new BorderPane();
-        border.setTop(top);
-        border.setCenter(webView);
-
-        Scene scene = new Scene(border, 900, 700);
-        dialog.setScene(scene);
-        dialog.show();
+        dialog.showAndWait();
     }
 }

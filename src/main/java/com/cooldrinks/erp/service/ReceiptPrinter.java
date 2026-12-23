@@ -25,7 +25,6 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
-import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
@@ -39,7 +38,6 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -219,9 +217,7 @@ public class ReceiptPrinter {
         root.setBottom(actions);
         scroll.getStyleClass().add(com.cooldrinks.erp.ui.TextSize.SKIP_CLASS);
         Scene scene = new Scene(root, Math.max(400, widthPoints(company) + 140), 660);
-        try {
-            scene.getStylesheets().add(ReceiptPrinter.class.getResource("/css/styles.css").toExternalForm());
-        } catch (Exception ignored) {}
+        com.cooldrinks.erp.ui.design.ThemeManager.apply(scene);
         stage.setScene(scene);
         stage.show();
     }
@@ -235,7 +231,7 @@ public class ReceiptPrinter {
         CompanySettings company = new SettingsRepository().getCompanySettings();
         VBox receipt = buildReceipt(sale, company, widthPoints(company), lang);
         StackPane paper = new StackPane(receipt);
-        paper.setPadding(new Insets(12, 10, 14, 10));
+        paper.setPadding(new Insets(8, 8, 8, 8));
         paper.setStyle("-fx-background-color: white; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 12, 0, 0, 3);");
         paper.setScaleX(1.65);
         paper.setScaleY(1.65);
@@ -263,7 +259,7 @@ public class ReceiptPrinter {
                 CompanySettings company = new SettingsRepository().getCompanySettings();
                 VBox receipt = buildReceipt(sale, company, widthPoints(company), lang);
                 StackPane paper = new StackPane(receipt);
-                paper.setPadding(new Insets(12, 10, 14, 10));
+                paper.setPadding(new Insets(8, 8, 8, 8));
                 paper.setStyle("-fx-background-color: white;");
                 new Scene(new Group(paper));
                 paper.applyCss();
@@ -335,6 +331,10 @@ public class ReceiptPrinter {
                 if (it.getMrp() > it.getRate() + 0.005) sb.append("MRP ").append(money(it.getMrp())).append(" | ");
                 sb.append(w.rate()).append(" ").append(money(it.getRate())).append(" | ").append(w.qty()).append(" ").append(it.getQty());
                 if ("BOX".equalsIgnoreCase(it.getUnit())) sb.append(" ").append(w.box());
+                else if (it.getUnit() != null && !it.getUnit().isBlank()
+                        && !"PCS".equalsIgnoreCase(it.getUnit()) && !"WS".equalsIgnoreCase(it.getUnit())) {
+                    sb.append(" (").append(it.getUnit()).append(")");
+                }
                 sb.append("\n");
                 totalMrp += (it.getMrp() > 0 ? Math.max(it.getMrp(), it.getRate()) : it.getRate()) * it.getQty();
             }
@@ -361,6 +361,15 @@ public class ReceiptPrinter {
         double change = Math.round((received - moneyPaid) * 100.0) / 100.0;
         if (change > 0.005) sb.append(w.change()).append(" ").append(money(change)).append("\n");
         if (sale.getBalanceAmount() > 0.005) sb.append("*").append(w.due()).append(" ").append(money(sale.getBalanceAmount())).append("*\n");
+        double gstAmt = sale.getCgst() + sale.getSgst() + sale.getIgst();
+        if (gstAmt > 0.005) {
+            sb.append(line);
+            sb.append(lang != BillLanguage.EN ? "GST விவரம் (MRP-க்குள் அடக்கம்):\n" : "GST Included in MRP:\n");
+            sb.append(w.taxable()).append(": ").append(money(sale.getSubtotal()))
+              .append(" | CGST: ").append(money(sale.getCgst()))
+              .append(" | SGST: ").append(money(sale.getSgst()))
+              .append(" | Total GST: ").append(money(gstAmt)).append("\n");
+        }
         if (sale.getPointsEarned() > 0 || sale.getPointsRedeemed() > 0) {
             int balance = sale.getCustomerId() > 0 ? LoyaltyService.getBalance(sale.getCustomerId()) : sale.getPointsBalance();
             int prev = LoyaltyService.previousBalanceForSale(sale.getCustomerId(), sale.getId(), sale.getPointsEarned(), sale.getPointsRedeemed());
@@ -480,16 +489,18 @@ public class ReceiptPrinter {
 
         double contentW = width - 4;
 
-        // ---- Logo + Shop ----
-        double logoSize = narrow ? 34 : 42;
-        ImageView logoView = AppConfig.createBillLogoView(company != null ? company.getLogoPath() : null, logoSize, logoSize);
-        if (logoView != null) {
-            StackPane logoHolder = new StackPane(logoView);
-            logoHolder.setAlignment(Pos.CENTER);
-            logoHolder.setPrefWidth(contentW);
-            logoHolder.setMaxWidth(contentW);
-            logoHolder.setPadding(new Insets(0, 0, 1, 0));
-            box.getChildren().add(logoHolder);
+        // ---- Logo (only printed when With Logo is enabled; default is Without Logo) ----
+        if (company != null && company.isPrintLogo()) {
+            double logoSize = narrow ? 34 : 42;
+            ImageView logoView = AppConfig.createBillLogoView(company.getLogoPath(), logoSize, logoSize);
+            if (logoView != null) {
+                StackPane logoHolder = new StackPane(logoView);
+                logoHolder.setAlignment(Pos.CENTER);
+                logoHolder.setPrefWidth(contentW);
+                logoHolder.setMaxWidth(contentW);
+                logoHolder.setPadding(new Insets(0, 0, 1, 0));
+                box.getChildren().add(logoHolder);
+            }
         }
         box.getChildren().add(center(shopDisplayName(company, lang), family, base + 3.5, true, contentW));
         String place = joinNonEmpty("  |  ",
@@ -541,7 +552,7 @@ public class ReceiptPrinter {
 
         // Table column widths (sum == innerW)
         double snoW = narrow ? 18 : 22;
-        double qtyW = narrow ? 18 : 22;
+        double qtyW = narrow ? 24 : 28;
         double amtW = narrow ? 40 : 46;
         double itemW = Math.max(40, innerW - snoW - qtyW - amtW);
 
@@ -584,9 +595,18 @@ public class ReceiptPrinter {
             subLbl.setMaxWidth(itemW - 4);
             itemCellContent.getChildren().add(subLbl);
 
-            String qtyText = String.valueOf(it.getQty()) + ("BOX".equalsIgnoreCase(it.getUnit()) ? "\n" + w.box() : "");
-            Label qtyLbl = label(qtyText, family, base - 0.2, false);
+            String unitU = nz(it.getUnit()).toUpperCase();
+            String qtyText;
+            if ("BOX".equals(unitU)) {
+                qtyText = it.getQty() + "\n" + w.box();
+            } else if (!unitU.isEmpty() && !"PCS".equals(unitU) && !"WS".equals(unitU)) {
+                qtyText = it.getQty() == 1 ? nz(it.getUnit()) : it.getQty() + "×\n" + nz(it.getUnit());
+            } else {
+                qtyText = String.valueOf(it.getQty());
+            }
+            Label qtyLbl = label(qtyText, family, base - 0.7, false);
             qtyLbl.setTextAlignment(TextAlignment.CENTER);
+            qtyLbl.setWrapText(false);
 
             Label amtLbl = label(money(it.getTotal()), family, base, true);
             amtLbl.setWrapText(false);
@@ -639,12 +659,16 @@ public class ReceiptPrinter {
             box.getChildren().add(lr(w.due(), money(sale.getBalanceAmount()), family, base, true, contentW));
         }
 
-        // ---- GST (small): only for a GST-registered shop and a bill with tax ----
+        // ---- GST (shown on bill whenever items carry GST — always included within MRP) ----
         double gst = sale.getCgst() + sale.getSgst() + sale.getIgst();
-        if (gst > 0.005 && gstShop) {
+        if (gst > 0.005) {
             box.getChildren().add(thin(contentW));
-            box.getChildren().add(lr(w.taxable(), FormatUtils.formatTwoDecimals(sale.getSubtotal()), family, base - 1.5, false, contentW));
-            box.getChildren().add(lr("CGST + SGST", FormatUtils.formatTwoDecimals(sale.getCgst()) + " + " + FormatUtils.formatTwoDecimals(sale.getSgst()), family, base - 1.5, false, contentW));
+            box.getChildren().add(center(ta ? "GST விவரம் (MRP-க்குள் அடக்கம்)" : "GST Included in MRP",
+                    family, base - 1.2, true, contentW));
+            box.getChildren().add(lr(w.taxable(), money(sale.getSubtotal()), family, base - 1.5, false, contentW));
+            box.getChildren().add(lr("CGST + SGST", money(sale.getCgst()) + " + " + money(sale.getSgst()), family, base - 1.5, false, contentW));
+            box.getChildren().add(lr(ta ? "மொத்த GST (MRP-ல் சேர்த்தது)" : "Total GST (Within MRP)",
+                    money(gst), family, base - 1.4, true, contentW));
         }
 
         // ---- Points ----
@@ -907,47 +931,97 @@ public class ReceiptPrinter {
             awtJob.setJobName("Annachi POS Bill");
             awtJob.setPrintService(printService);
 
-            java.awt.print.PageFormat pf = awtJob.defaultPage();
-            java.awt.print.Paper initialPaper = new java.awt.print.Paper();
-            initialPaper.setSize(baseWidthPt, 842.0);
-            initialPaper.setImageableArea(0, 0, baseWidthPt, 842.0);
-            pf.setPaper(initialPaper);
-            pf.setOrientation(java.awt.print.PageFormat.PORTRAIT);
-            java.awt.print.PageFormat validatedPf = awtJob.validatePage(pf);
-
-            double targetW = validatedPf.getImageableWidth() > 40
-                    ? Math.min(baseWidthPt, validatedPf.getImageableWidth())
-                    : baseWidthPt;
-            double receiptHeightPt = VectorReceiptRenderer.measureHeight(sale, company, targetW, lang);
-
-            java.awt.print.Paper exactPaper = new java.awt.print.Paper();
-            double paperW = Math.max(validatedPf.getWidth(), targetW + validatedPf.getImageableX() * 2);
-            double paperH = Math.max(receiptHeightPt + 8, validatedPf.getImageableY() + receiptHeightPt + 8);
-            exactPaper.setSize(paperW, paperH);
-            exactPaper.setImageableArea(0, 0, paperW, paperH);
-            validatedPf.setPaper(exactPaper);
-
-            java.awt.print.Book book = new java.awt.print.Book();
-            book.append((graphics, pageFormat, pageIndex) -> {
-                if (pageIndex > 0) return java.awt.print.Printable.NO_SUCH_PAGE;
-                java.awt.Graphics2D g2d = (java.awt.Graphics2D) graphics;
-                g2d.translate(pageFormat.getImageableX(), pageFormat.getImageableY());
-                VectorReceiptRenderer.render(g2d, sale, company, targetW, lang);
-                return java.awt.print.Printable.PAGE_EXISTS;
-            }, validatedPf);
-
-            awtJob.setPageable(book);
             javax.print.attribute.PrintRequestAttributeSet attrs = new javax.print.attribute.HashPrintRequestAttributeSet();
             attrs.add(javax.print.attribute.standard.PrintQuality.HIGH);
-            if (askPrinter && !awtJob.printDialog(attrs)) {
-                return new Result(false, "Printing cancelled.");
+
+            if (askPrinter) {
+                buildCenteredThermalBook(awtJob, printService, sale, company, lang, baseWidthPt);
+                if (!awtJob.printDialog(attrs)) {
+                    return new Result(false, "Printing cancelled.");
+                }
+                javax.print.PrintService chosen = awtJob.getPrintService();
+                if (chosen != null) printService = chosen;
+
+                // Use the exact same ESC/POS 203 DPI path when enabled, even when printed from Preview
+                if (isEscPosDirect()
+                        && printService.isDocFlavorSupported(javax.print.DocFlavor.BYTE_ARRAY.AUTOSENSE)) {
+                    try {
+                        if (VectorReceiptRenderer.printEscPosDirect(printService, sale, company, baseWidthPt, lang)) {
+                            return new Result(true, "Printed (ESC/POS 203 DPI) on " + printService.getName());
+                        }
+                    } catch (Exception ex) {
+                        logger.warn("Direct ESC/POS print from preview failed on {}, falling back to centered vector driver print", printService.getName(), ex);
+                    }
+                }
             }
-            awtJob.print(attrs);
+
+            // Strip any Windows Print Dialog A4/Letter MediaPrintableArea/Media overrides so Preview & Print uses
+            // the exact same zero-padding centered Book PageFormat as straight printing
+            javax.print.attribute.PrintRequestAttributeSet cleanAttrs = new javax.print.attribute.HashPrintRequestAttributeSet();
+            cleanAttrs.add(javax.print.attribute.standard.PrintQuality.HIGH);
+            for (javax.print.attribute.Attribute a : attrs.toArray()) {
+                if (a instanceof javax.print.attribute.standard.Copies
+                        || a instanceof javax.print.attribute.standard.PageRanges
+                        || a instanceof javax.print.attribute.standard.Chromaticity
+                        || a instanceof javax.print.attribute.standard.PrintQuality) {
+                    cleanAttrs.add(a);
+                }
+            }
+
+            awtJob.setPrintService(printService);
+            buildCenteredThermalBook(awtJob, printService, sale, company, lang, baseWidthPt);
+            awtJob.print(cleanAttrs);
             return new Result(true, "Printed on " + printService.getName());
         } catch (Exception e) {
             logger.error("Receipt printing failed", e);
             return new Result(false, "Print error: " + e.getMessage());
         }
+    }
+
+    private static void buildCenteredThermalBook(java.awt.print.PrinterJob awtJob,
+                                                 javax.print.PrintService printService,
+                                                 Sale sale,
+                                                 CompanySettings company,
+                                                 BillLanguage lang,
+                                                 double baseWidthPt) throws Exception {
+        double physicalRollW = (company != null && company.getReceiptWidthMm() == 58 ? 58.0 : 80.0) * POINTS_PER_MM;
+        java.awt.print.PageFormat pf = awtJob.defaultPage();
+        java.awt.print.Paper initialPaper = new java.awt.print.Paper();
+        initialPaper.setSize(physicalRollW, 842.0);
+        initialPaper.setImageableArea(0, 0, physicalRollW, 842.0);
+        pf.setPaper(initialPaper);
+        pf.setOrientation(java.awt.print.PageFormat.PORTRAIT);
+        java.awt.print.PageFormat validatedPf = awtJob.validatePage(pf);
+
+        double imgW = validatedPf.getImageableWidth();
+        double targetW = imgW > 40 ? Math.min(baseWidthPt, imgW) : baseWidthPt;
+        double receiptHeightPt = VectorReceiptRenderer.measureHeight(sale, company, targetW, lang);
+
+        double hwLeft = Math.max(0, validatedPf.getImageableX());
+        double hwTop = Math.max(0, validatedPf.getImageableY());
+        double hwRight = Math.max(0, validatedPf.getWidth() - (hwLeft + validatedPf.getImageableWidth()));
+        double paperW = Math.max(validatedPf.getWidth(), Math.max(physicalRollW, targetW + Math.max(hwLeft, hwRight) * 2.0));
+        double paperH = Math.max(receiptHeightPt + 8, hwTop + receiptHeightPt + 8);
+
+        java.awt.print.Paper exactPaper = new java.awt.print.Paper();
+        exactPaper.setSize(paperW, paperH);
+        exactPaper.setImageableArea(hwLeft, hwTop, Math.max(targetW, paperW - hwLeft - hwRight), Math.max(receiptHeightPt + 4, paperH - hwTop));
+        validatedPf.setPaper(exactPaper);
+
+        java.awt.print.Book book = new java.awt.print.Book();
+        book.append((graphics, pageFormat, pageIndex) -> {
+            if (pageIndex > 0) return java.awt.print.Printable.NO_SUCH_PAGE;
+            java.awt.Graphics2D g2d = (java.awt.Graphics2D) graphics;
+            double idealCenterX = (pageFormat.getWidth() - targetW) / 2.0;
+            double minSafeX = pageFormat.getImageableX();
+            double maxSafeX = pageFormat.getImageableX() + Math.max(0, pageFormat.getImageableWidth() - targetW);
+            double drawX = Math.max(minSafeX, Math.min(maxSafeX, idealCenterX));
+            g2d.translate(drawX, pageFormat.getImageableY());
+            VectorReceiptRenderer.render(g2d, sale, company, targetW, lang);
+            return java.awt.print.Printable.PAGE_EXISTS;
+        }, validatedPf);
+
+        awtJob.setPageable(book);
     }
 
     private static javax.print.PrintService findAwtPrintService(String name) {

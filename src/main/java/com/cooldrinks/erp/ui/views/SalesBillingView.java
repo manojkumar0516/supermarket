@@ -1,14 +1,19 @@
 package com.cooldrinks.erp.ui.views;
 
+import com.cooldrinks.erp.config.AppConfig;
 import com.cooldrinks.erp.model.*;
 import com.cooldrinks.erp.repository.*;
 import com.cooldrinks.erp.service.AuthenticationService;
-import com.cooldrinks.erp.service.PrintService;
 import com.cooldrinks.erp.service.LoyaltyService;
 import com.cooldrinks.erp.service.ReceiptPrinter;
+import com.cooldrinks.erp.ui.IconFactory;
 import com.cooldrinks.erp.ui.MainLayout;
+import com.cooldrinks.erp.ui.SelectAllOnFocus;
+import com.cooldrinks.erp.ui.components.*;
+import com.cooldrinks.erp.ui.design.DesignTokens;
 import com.cooldrinks.erp.utils.AlertUtils;
 import com.cooldrinks.erp.utils.FormatUtils;
+import com.cooldrinks.erp.utils.MobileUtils;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -17,72 +22,76 @@ import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.*;
-import javafx.stage.Modality;
-import javafx.stage.Stage;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
+import javafx.stage.Window;
 
-import java.io.File;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.function.DoubleSupplier;
 import java.util.stream.Collectors;
 
 public class SalesBillingView {
+    private static final int DEFAULT_RESULT_LIMIT = 40;
+
     private final MainLayout mainLayout;
     private final CustomerRepository customerRepository = new CustomerRepository();
     private final ProductRepository productRepository = new ProductRepository();
     private final CategoryRepository categoryRepository = new CategoryRepository();
     private final SalesRepository salesRepository = new SalesRepository();
     private final SettingsRepository settingsRepository = new SettingsRepository();
-    private final PrintService printService = new PrintService();
+    private final AccountsRepository accountsRepository = new AccountsRepository();
 
     private boolean isEditMode = false;
     private Sale editingSale = null;
 
-    // Controls
+    // Catalog Controls
     private TextField txtBarcodeOrCode;
     private HBox categoryPillsBar;
-    private FlowPane productGridPane;
+    private GridPane productGridPane;
+    private Label lblCatalogMatchInfo;
+    private Button btnShowAllMatches;
+    private HBox matchBanner;
+    private boolean showAllMatches = false;
     private List<Product> currentFilteredProducts = new ArrayList<>();
+    private int totalMatchingCount = 0;
+
+    // Cart & Summary Controls
     private TableView<SaleItem> tableCart;
     private final ObservableList<SaleItem> cartItems = FXCollections.observableArrayList();
-
-    // Summary Labels
     private Label lblItemCount;
     private Label lblSubtotal;
     private Label lblGstTotal;
     private Label lblGrandTotal;
     private Label lblFeedbackStatus;
+    private Label lblPointsLine;
 
-    // Header fields
+    // Customer / Header Controls
     private TextField txtInvoiceNo;
     private Customer currentCustomer;
     private TextField txtCustomerMobile;
     private TextField txtCustomerName;
     private Label lblPointsBadge;
-    private com.cooldrinks.erp.ui.components.CustomerSuggest mobileSuggest;
-    private com.cooldrinks.erp.ui.components.CustomerSuggest nameSuggest;
-    /** Name filled in from a saved customer (cleared again if the mobile number changes). */
+    private CustomerSuggest mobileSuggest;
+    private CustomerSuggest nameSuggest;
     private String autoFilledName;
     private String lastInvoiceNo;
 
     private String selectedCategory = "ALL";
     private boolean isWholesaleMode = false;
-    /** Points line under the cart: available points and what this bill earns. */
-    private Label lblPointsLine;
-    /** Money handed over in the payment window (-1 = not given). */
     private double pendingCashReceived = -1;
-    private boolean pendingPrintOnSave = false;
     private ToggleButton btnRetailMode;
     private ToggleButton btnWholesaleMode;
+
+    private List<Product> productCache = new ArrayList<>();
 
     public SalesBillingView(MainLayout mainLayout) {
         this(mainLayout, null);
@@ -98,22 +107,23 @@ public class SalesBillingView {
 
     public Node getView() {
         BorderPane root = new BorderPane();
-        root.setPadding(new Insets(10));
+        root.setPadding(new Insets(12));
+        root.setStyle("-fx-background-color: " + DesignTokens.BG_APP + ";");
 
-        // 1. Top Mini Bar
+        // 1. Unified Top Billing Header Bar
         HBox topBar = createTopBar();
+        BorderPane.setMargin(topBar, new Insets(0, 0, 10, 0));
         root.setTop(topBar);
 
-        // 2. Center: Left Section (Scanner, Code & Categories) and Right Section (Cart & Pay)
+        // 2. Two-Pane Workspace: Left Catalog (~43%) | Right Billing Cart & Checkout (~57%)
         HBox centerBox = new HBox(12);
         HBox.setHgrow(centerBox, Priority.ALWAYS);
 
         VBox leftSection = createLeftScanSection();
         VBox rightSection = createRightCartSection();
 
-        // Product catalog grid gets ~56% width; right billing cart & quick-pay panel gets ~44%
-        leftSection.prefWidthProperty().bind(centerBox.widthProperty().multiply(0.56));
-        leftSection.setMinWidth(460);
+        leftSection.prefWidthProperty().bind(centerBox.widthProperty().multiply(0.41));
+        leftSection.setMinWidth(370);
         HBox.setHgrow(rightSection, Priority.ALWAYS);
 
         centerBox.getChildren().addAll(leftSection, rightSection);
@@ -121,12 +131,13 @@ public class SalesBillingView {
 
         initDefaults();
 
-        // Keyboard shortcuts (F1/F2/F5/F9) - active only while this billing screen is shown
-        com.cooldrinks.erp.ui.components.ScreenShortcuts.whileShowing(root, this::handleKeyboardShortcuts);
+        // Screen shortcuts (F1/F2/F3/F4/F5/F9)
+        ScreenShortcuts.whileShowing(root, this::handleKeyboardShortcuts);
 
-        // Route USB barcode scanner input cleanly to txtBarcodeOrCode even if focus drifted to a button/table
+        // Route barcode scanner keystrokes cleanly when focus is not in a text input
         root.addEventFilter(KeyEvent.KEY_TYPED, event -> {
-            if (txtBarcodeOrCode == null || event.isControlDown() || event.isAltDown() || event.isMetaDown() || event.isShortcutDown()) {
+            if (txtBarcodeOrCode == null || event.isControlDown() || event.isAltDown() || event.isMetaDown()
+                    || event.isShortcutDown()) {
                 return;
             }
             if (root.getScene() != null && root.getScene().getFocusOwner() instanceof TextInputControl) {
@@ -141,7 +152,6 @@ public class SalesBillingView {
             }
         });
 
-        // Auto-focus barcode/code input
         Platform.runLater(() -> {
             if (txtBarcodeOrCode != null) {
                 txtBarcodeOrCode.requestFocus();
@@ -152,116 +162,161 @@ public class SalesBillingView {
     }
 
     private HBox createTopBar() {
-        HBox bar = new HBox(10);
+        HBox bar = new HBox(8);
         bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(8, 14, 8, 14));
-        bar.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 8px; -fx-border-color: #E2E8F0; -fx-border-radius: 8px;");
+        bar.getStyleClass().add("billing-header-bar");
 
-        javafx.scene.image.ImageView cornerLogo = com.cooldrinks.erp.config.AppConfig.createLogoView(
-                settingsRepository.getCompanySettings().getLogoPath(), 34, 34);
-
-        Label lblInvTag = new Label("Bill No:");
-        lblInvTag.setStyle("-fx-font-weight: 700; -fx-text-fill: #64748B; -fx-font-size: 11px;");
-
+        Label lblInvTag = new Label("Bill #");
+        lblInvTag.getStyleClass().add("text-field-label");
         txtInvoiceNo = new TextField();
         txtInvoiceNo.setEditable(false);
-        txtInvoiceNo.setPrefWidth(160);
-        txtInvoiceNo.setStyle("-fx-font-weight: 700; -fx-background-color: #F8FAFC; -fx-text-fill: #0F172A; -fx-font-size: 12px;");
+        txtInvoiceNo.setPrefWidth(124);
+        txtInvoiceNo.setMinWidth(114);
+        txtInvoiceNo.setStyle("-fx-font-weight: 700; -fx-background-color: #F8FAFC; -fx-min-height: 32px; -fx-pref-height: 32px; -fx-font-size: 11.5px;");
 
-        Label lblCustTag = new Label("Name:");
-        lblCustTag.setStyle("-fx-font-weight: 700; -fx-text-fill: #64748B; -fx-font-size: 11px; -fx-padding: 0 0 0 8px;");
-
-        // Customer Name Input
-        txtCustomerName = new TextField();
-        txtCustomerName.setPromptText("Customer name (optional)");
-        txtCustomerName.setPrefWidth(175);
-        txtCustomerName.setStyle("-fx-font-size: 12px; -fx-font-weight: 600;");
-
-        Label lblMobTag = new Label("Mobile:");
-        lblMobTag.setStyle("-fx-font-weight: 700; -fx-text-fill: #64748B; -fx-font-size: 11px;");
-
-        // Customer Mobile Input with auto-lookup on enter or when 10 digits typed
+        Label lblMobTag = new Label("Mobile");
+        lblMobTag.getStyleClass().add("text-field-label");
         txtCustomerMobile = new TextField();
-        txtCustomerMobile.setPromptText("10-digit Mobile No");
-        // Digits only, max 10
-        txtCustomerMobile.setTextFormatter(new TextFormatter<String>(change ->
-                change.getControlNewText().matches("\\d{0,10}") ? change : null));
-        txtCustomerMobile.setPrefWidth(160);
-        txtCustomerMobile.setStyle("-fx-font-size: 12px;");
+        txtCustomerMobile.setPromptText("10-digit mobile");
+        txtCustomerMobile.setTextFormatter(
+                new TextFormatter<>(change -> change.getControlNewText().matches("\\d{0,10}") ? change : null));
+        txtCustomerMobile.setPrefWidth(106);
+        txtCustomerMobile.setMinWidth(96);
+        txtCustomerMobile.setStyle("-fx-min-height: 32px; -fx-pref-height: 32px; -fx-font-size: 11.5px;");
+
         txtCustomerMobile.textProperty().addListener((obs, oldV, newV) -> {
             if (newV != null && newV.trim().length() == 10) {
-                txtCustomerMobile.getStyleClass().remove("input-error");
+                txtCustomerMobile.getStyleClass().remove("field-error");
                 lookupCustomerByMobile(newV.trim());
             } else {
-                // Number changed: forget the customer found for the old number (and the name we filled in).
                 clearLinkedCustomer();
                 showPointsBadge(null);
             }
         });
+        txtCustomerMobile.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.ENTER) {
+                lookupCustomerByMobile(txtCustomerMobile.getText().trim());
+                if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
+            }
+        });
+
+        Label lblCustTag = new Label("Name");
+        lblCustTag.getStyleClass().add("text-field-label");
+        txtCustomerName = new TextField();
+        txtCustomerName.setPromptText("Walk-in");
+        txtCustomerName.setPrefWidth(104);
+        txtCustomerName.setMinWidth(88);
+        txtCustomerName.setStyle("-fx-min-height: 32px; -fx-pref-height: 32px; -fx-font-size: 11.5px;");
 
         lblPointsBadge = new Label();
         lblPointsBadge.getStyleClass().add("points-badge");
         lblPointsBadge.setVisible(false);
         lblPointsBadge.setManaged(false);
-        txtCustomerMobile.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.ENTER) {
-                lookupCustomerByMobile(txtCustomerMobile.getText().trim());
-                if (txtBarcodeOrCode != null) {
-                    txtBarcodeOrCode.requestFocus();
-                }
-            }
-        });
 
-        // Customer suggestions while typing: digits in Mobile, letters in Name.
-        mobileSuggest = new com.cooldrinks.erp.ui.components.CustomerSuggest(txtCustomerMobile, com.cooldrinks.erp.ui.components.CustomerSuggest.Mode.MOBILE,
+        mobileSuggest = new CustomerSuggest(txtCustomerMobile, CustomerSuggest.Mode.MOBILE,
                 customerRepository::findAll, this::pickCustomer);
-        nameSuggest = new com.cooldrinks.erp.ui.components.CustomerSuggest(txtCustomerName, com.cooldrinks.erp.ui.components.CustomerSuggest.Mode.NAME,
+        nameSuggest = new CustomerSuggest(txtCustomerName, CustomerSuggest.Mode.NAME,
                 customerRepository::findAll, this::pickCustomer);
-        txtCustomerMobile.setTooltip(new Tooltip("Type the mobile number - matching customers are shown as you type"));
-        txtCustomerName.setTooltip(new Tooltip("Optional. Type a name to find a saved customer"));
+        txtCustomerMobile.setTooltip(new Tooltip("Type 10-digit mobile number to look up saved customer & points"));
+        txtCustomerName.setTooltip(new Tooltip("Optional customer name"));
+
+        // Retail / Wholesale Segmented Switch
+        ToggleGroup priceModeGroup = new ToggleGroup();
+        btnRetailMode = new ToggleButton("Retail");
+        btnWholesaleMode = new ToggleButton("Wholesale");
+        btnRetailMode.setToggleGroup(priceModeGroup);
+        btnWholesaleMode.setToggleGroup(priceModeGroup);
+        btnRetailMode.setSelected(true);
+        btnRetailMode.setMinWidth(Region.USE_PREF_SIZE);
+        btnWholesaleMode.setMinWidth(Region.USE_PREF_SIZE);
+        btnRetailMode.setTooltip(new Tooltip("Retail price mode (F4)"));
+        btnWholesaleMode.setTooltip(new Tooltip("Wholesale price mode (F4)"));
+
+        Runnable syncModeStyles = () -> {
+            btnRetailMode.getStyleClass().setAll("price-mode-btn");
+            btnWholesaleMode.getStyleClass().setAll("price-mode-btn");
+            if (btnRetailMode.isSelected()) btnRetailMode.getStyleClass().add("price-mode-btn-active");
+            if (btnWholesaleMode.isSelected()) btnWholesaleMode.getStyleClass().add("price-mode-btn-active");
+        };
+        syncModeStyles.run();
+        priceModeGroup.selectedToggleProperty().addListener((obs, oldT, newT) -> {
+            if (newT == null) {
+                if (oldT != null) oldT.setSelected(true);
+                return;
+            }
+            syncModeStyles.run();
+            applyPriceMode(newT == btnWholesaleMode);
+        });
+        HBox priceModeSwitch = new HBox(3, btnRetailMode, btnWholesaleMode);
+        priceModeSwitch.setAlignment(Pos.CENTER);
+        priceModeSwitch.getStyleClass().add("price-mode-switch");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
+        ToggleButton btnLogoToggle = new ToggleButton();
+        CompanySettings curComp = settingsRepository.getCompanySettings();
+        btnLogoToggle.setSelected(curComp.isPrintLogo());
+        Runnable updateLogoBtn = () -> {
+            boolean on = btnLogoToggle.isSelected();
+            btnLogoToggle.setText(on ? "Logo: ON" : "Logo: OFF");
+            btnLogoToggle.getStyleClass().setAll(on ? "btn-primary-outline" : "btn-subtle");
+            btnLogoToggle.setStyle("-fx-min-height: 30px; -fx-padding: 3px 8px; -fx-font-size: 11.5px;");
+        };
+        updateLogoBtn.run();
+        btnLogoToggle.setTooltip(new Tooltip("Print store logo on thermal bills"));
+        btnLogoToggle.setOnAction(e -> {
+            CompanySettings cs = settingsRepository.getCompanySettings();
+            cs.setPrintLogo(btnLogoToggle.isSelected());
+            settingsRepository.saveOrUpdate(cs);
+            updateLogoBtn.run();
+        });
+
+        Button btnLastBill = new Button("Reprint");
+        btnLastBill.setGraphic(IconFactory.createIcon("receipt", DesignTokens.TEXT_SECONDARY, 0.65));
+        btnLastBill.getStyleClass().add("btn-subtle");
+        btnLastBill.setStyle("-fx-min-height: 30px; -fx-padding: 3px 8px; -fx-font-size: 12px;");
+        btnLastBill.setTooltip(new Tooltip("Reprint the last completed receipt (F9)"));
+        btnLastBill.setOnAction(e -> reprintLastBill());
+
+        Button btnBillPdf = new Button("PDF");
+        btnBillPdf.setGraphic(IconFactory.createIcon("reports", DesignTokens.PRIMARY, 0.65));
+        btnBillPdf.getStyleClass().add("btn-primary-outline");
+        btnBillPdf.setStyle("-fx-min-height: 30px; -fx-padding: 3px 8px; -fx-font-size: 12px;");
+        btnBillPdf.setTooltip(new Tooltip("Open last bill as PDF"));
+        btnBillPdf.setOnAction(e -> openLastBillPdf());
+
+        Button btnSalesHistory = new Button("Sales History");
+        btnSalesHistory.getStyleClass().add("btn-subtle");
+        btnSalesHistory.setStyle("-fx-min-height: 30px; -fx-padding: 3px 8px; -fx-font-size: 12px;");
+        btnSalesHistory.setTooltip(new Tooltip("Open completed sales bills & invoices"));
+        btnSalesHistory.setOnAction(e -> mainLayout.loadSalesListView());
+
         Button btnClearCart = new Button("Clear");
-        btnClearCart.setTooltip(new Tooltip("Remove all items from this bill"));
-        btnClearCart.getStyleClass().add("btn-subtle");
+        btnClearCart.getStyleClass().add("btn-danger");
+        btnClearCart.setStyle("-fx-min-height: 30px; -fx-padding: 3px 8px; -fx-font-size: 12px;");
+        btnClearCart.setTooltip(new Tooltip("Clear all items from the current bill"));
         btnClearCart.setOnAction(e -> {
-            if (!cartItems.isEmpty()) {
-                if (AlertUtils.showConfirmation("Clear Bill", "Remove all scanned items in this bill?")) {
-                    cartItems.clear();
-                    recalculateTotals();
-                    txtBarcodeOrCode.requestFocus();
-                }
+            if (!cartItems.isEmpty() && AlertUtils.showConfirmation("Clear Bill", "Remove all scanned items in this bill?")) {
+                cartItems.clear();
+                recalculateTotals();
+                txtBarcodeOrCode.requestFocus();
             }
         });
 
-        Button btnPrintLast = new Button("Last Bill (F9)");
-        btnPrintLast.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("receipt", "#334155"));
-        btnPrintLast.setTooltip(new Tooltip("Print the receipt of the last bill again"));
-        btnPrintLast.getStyleClass().add("btn-subtle");
-        btnPrintLast.setOnAction(e -> reprintLastBill());
+        bar.getChildren().addAll(
+                lblInvTag, txtInvoiceNo,
+                lblMobTag, txtCustomerMobile,
+                lblCustTag, txtCustomerName,
+                lblPointsBadge,
+                priceModeSwitch,
+                spacer,
+                btnLogoToggle, btnLastBill, btnBillPdf, btnSalesHistory, btnClearCart
+        );
 
-        Button btnBillPdf = new Button("Bill PDF");
-        btnBillPdf.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("reports", "#059669"));
-        btnBillPdf.setTooltip(new Tooltip("Generate & view the last bill as a PDF (no printer needed)"));
-        btnBillPdf.setStyle("-fx-background-color: #ECFDF5; -fx-text-fill: #059669; -fx-border-color: #A7F3D0; -fx-font-weight: 700;");
-        btnBillPdf.setOnAction(e -> openLastBillPdf());
-
-        Button btnSalesHistory = new Button("History");
-        btnSalesHistory.setTooltip(new Tooltip("Open all old bills"));
-        btnSalesHistory.getStyleClass().add("btn-subtle");
-        btnSalesHistory.setOnAction(e -> mainLayout.loadSalesListView());
-
-        if (cornerLogo != null) bar.getChildren().add(cornerLogo);
-        bar.getChildren().addAll(lblInvTag, txtInvoiceNo, lblCustTag, txtCustomerName, lblMobTag, txtCustomerMobile, lblPointsBadge, spacer, btnClearCart, btnPrintLast, btnBillPdf, btnSalesHistory);
-        // Labels and buttons keep their full text; only the text boxes shrink on small screens.
-        for (javafx.scene.Node n : bar.getChildren()) {
+        for (Node n : bar.getChildren()) {
             if (n instanceof Labeled l) l.setMinWidth(Region.USE_PREF_SIZE);
         }
-        txtInvoiceNo.setMinWidth(150);
-        txtCustomerName.setMinWidth(120);
-        txtCustomerMobile.setMinWidth(150);
         return bar;
     }
 
@@ -272,35 +327,30 @@ public class SalesBillingView {
             if (mob.equals(c.getMobile()) && !"WALK-IN".equalsIgnoreCase(c.getCode())) {
                 this.currentCustomer = c;
                 autoFilledName = c.getName();
-                if (nameSuggest != null) nameSuggest.setTextQuietly(c.getName()); else txtCustomerName.setText(c.getName());
-                if (lblFeedbackStatus != null) {
-                    lblFeedbackStatus.setText("Existing Customer: " + c.getName() + " (" + c.getMobile() + ")");
-                }
+                if (nameSuggest != null) nameSuggest.setTextQuietly(c.getName());
+                else txtCustomerName.setText(c.getName());
+                setStatus("Customer selected: " + c.getName() + " (" + c.getMobile() + ")", true);
                 showPointsBadge(c);
                 return;
             }
         }
-        // Not saved yet: a new customer. Remove a name left over from a previous number.
         clearLinkedCustomer();
-        if (com.cooldrinks.erp.utils.MobileUtils.isValid(mob)) {
-            showNewCustomerBadge();
-        } else {
-            showPointsBadge(null);
-        }
+        if (MobileUtils.isValid(mob)) showNewCustomerBadge();
+        else showPointsBadge(null);
     }
 
-    /** A customer was picked from the suggestions under Mobile or Name. */
     private void pickCustomer(Customer c) {
         if (c == null) return;
-        if (mobileSuggest != null) mobileSuggest.setTextQuietly(c.getMobile()); else txtCustomerMobile.setText(c.getMobile());
+        if (mobileSuggest != null) mobileSuggest.setTextQuietly(c.getMobile());
+        else txtCustomerMobile.setText(c.getMobile());
         lookupCustomerByMobile(c.getMobile());
         if (txtBarcodeOrCode != null) Platform.runLater(txtBarcodeOrCode::requestFocus);
     }
 
-    /** Forgets the customer found by mobile number, and clears the name if we filled it in. */
     private void clearLinkedCustomer() {
         if (autoFilledName != null && txtCustomerName != null && autoFilledName.equals(txtCustomerName.getText())) {
-            if (nameSuggest != null) nameSuggest.setTextQuietly(""); else txtCustomerName.setText("");
+            if (nameSuggest != null) nameSuggest.setTextQuietly("");
+            else txtCustomerName.setText("");
         }
         autoFilledName = null;
         if (currentCustomer == null || !"WALK-IN".equalsIgnoreCase(currentCustomer.getCode())) {
@@ -308,29 +358,28 @@ public class SalesBillingView {
         }
     }
 
-    /** Shows the customer's loyalty points next to the mobile number (hidden for walk-in / unknown). */
     private void showPointsBadge(Customer c) {
         if (lblPointsBadge == null) return;
         LoyaltyService.Rules rules = LoyaltyService.loadRules();
         boolean show = c != null && rules.enabled && !"WALK-IN".equalsIgnoreCase(c.getCode());
-        lblPointsBadge.getStyleClass().remove("points-badge-new");
+        lblPointsBadge.getStyleClass().remove("badge-info");
         if (show) {
             int pts = LoyaltyService.getBalance(c.getId());
-            lblPointsBadge.setText("⭐ " + pts + " pts");
-            lblPointsBadge.setTooltip(new Tooltip("Worth " + FormatUtils.formatCurrency(pts * rules.pointValue)
-                    + (pts > 0 ? " - can be used on this bill" : "")));
+            lblPointsBadge.setText(pts + " pts");
+            lblPointsBadge.setTooltip(new Tooltip("Worth " + FormatUtils.formatCurrency(pts * rules.pointValue)));
         }
         lblPointsBadge.setVisible(show);
         lblPointsBadge.setManaged(show);
         updatePointsLine();
     }
 
-    /** Shows "New customer" next to a valid mobile number that is not saved yet. */
     private void showNewCustomerBadge() {
         if (lblPointsBadge == null) return;
-        lblPointsBadge.setText("New customer");
-        lblPointsBadge.setTooltip(new Tooltip("This number is not saved yet. The customer is added when the bill is completed."));
-        if (!lblPointsBadge.getStyleClass().contains("points-badge-new")) lblPointsBadge.getStyleClass().add("points-badge-new");
+        lblPointsBadge.setText("New Customer");
+        if (!lblPointsBadge.getStyleClass().contains("badge-info")) {
+            lblPointsBadge.getStyleClass().add("badge-info");
+        }
+        lblPointsBadge.setTooltip(new Tooltip("Will be saved when the bill completes."));
         lblPointsBadge.setVisible(true);
         lblPointsBadge.setManaged(true);
         updatePointsLine();
@@ -338,39 +387,57 @@ public class SalesBillingView {
 
     private VBox createLeftScanSection() {
         VBox box = new VBox(10);
-        box.setPadding(new Insets(12));
-        box.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
+        box.getStyleClass().add("billing-panel");
 
-        // 1. Smart Live Search & Barcode Input
+        // 1. Search & Barcode Bar
+        HBox searchRow = new HBox(8);
+        searchRow.setAlignment(Pos.CENTER_LEFT);
+        searchRow.getStyleClass().add("search-input-box");
+        searchRow.setStyle("-fx-min-height: 44px; -fx-padding: 4px 12px;");
+
+        Node searchIcon = IconFactory.createIcon("search", DesignTokens.PRIMARY, 0.85);
         txtBarcodeOrCode = new TextField();
-        txtBarcodeOrCode.setPromptText("Search name, Tamil, code (101), 101b for box, or scan barcode [F2]");
-        txtBarcodeOrCode.getStyleClass().add("barcode-input-large");
+        txtBarcodeOrCode.setPromptText("Scan barcode, type code (101 / 101b), or search English/Tamil [F2]");
+        txtBarcodeOrCode.getStyleClass().addAll("search-input-field", "tamil-text");
+        txtBarcodeOrCode.setStyle("-fx-font-size: 14px; -fx-font-weight: 600;");
+        HBox.setHgrow(txtBarcodeOrCode, Priority.ALWAYS);
 
-        txtBarcodeOrCode.textProperty().addListener((obs, oldV, newV) -> filterQuickProducts(newV));
+        Button btnClearSearch = new Button();
+        btnClearSearch.setGraphic(IconFactory.createIcon("close", DesignTokens.TEXT_MUTED, 0.65));
+        btnClearSearch.getStyleClass().add("btn-action-icon");
+        btnClearSearch.setVisible(false);
+        btnClearSearch.setManaged(false);
+        btnClearSearch.setOnAction(e -> {
+            txtBarcodeOrCode.clear();
+            txtBarcodeOrCode.requestFocus();
+        });
 
+        txtBarcodeOrCode.textProperty().addListener((obs, oldV, newV) -> {
+            boolean has = newV != null && !newV.isEmpty();
+            btnClearSearch.setVisible(has);
+            btnClearSearch.setManaged(has);
+            showAllMatches = false;
+            filterQuickProducts(newV);
+        });
         txtBarcodeOrCode.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ENTER) {
                 handleScanOrCodeInput();
             }
         });
+        searchRow.getChildren().addAll(searchIcon, txtBarcodeOrCode, btnClearSearch);
 
-        // 2. Single-row Horizontal Scrollable Category Pills (no visible scrollbar, never clipped vertically)
+        // 2. Category Pills Strip
         categoryPillsBar = new HBox(6);
         categoryPillsBar.setAlignment(Pos.CENTER_LEFT);
-        categoryPillsBar.setPadding(new Insets(2, 4, 2, 4));
+        categoryPillsBar.setPadding(new Insets(2));
         buildCategoryPills();
 
         ScrollPane catScroll = new ScrollPane(categoryPillsBar);
         catScroll.setFitToHeight(true);
-        catScroll.setPannable(true);
         catScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         catScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        catScroll.setMinHeight(Region.USE_PREF_SIZE);
-        catScroll.setPrefHeight(Region.USE_COMPUTED_SIZE);
         catScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-border-width: 0; -fx-padding: 0;");
         HBox.setHgrow(catScroll, Priority.ALWAYS);
-
-        // Allow both horizontal trackpad swipe and vertical mouse wheel to scroll categories horizontally
         catScroll.setOnScroll(e -> {
             double delta = Math.abs(e.getDeltaX()) > Math.abs(e.getDeltaY()) ? e.getDeltaX() : e.getDeltaY();
             if (delta != 0) {
@@ -380,87 +447,67 @@ public class SalesBillingView {
             }
         });
 
-        Button btnCatPrev = new Button("<");
-        Button btnCatNext = new Button(">");
-        String arrowStyle = "-fx-background-color: #FFFFFF; -fx-text-fill: #64748B; -fx-border-color: #E2E8F0; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-size: 11px; -fx-font-weight: 800; -fx-padding: 4px 8px; -fx-cursor: hand;";
-        btnCatPrev.setStyle(arrowStyle);
-        btnCatNext.setStyle(arrowStyle);
-        btnCatPrev.setMinWidth(Region.USE_PREF_SIZE);
-        btnCatNext.setMinWidth(Region.USE_PREF_SIZE);
+        Button btnCatPrev = new Button();
+        btnCatPrev.setGraphic(IconFactory.createIcon("chevron_left", DesignTokens.TEXT_SECONDARY, 0.65));
+        btnCatPrev.getStyleClass().add("btn-subtle");
+        btnCatPrev.setStyle("-fx-padding: 4px 8px; -fx-min-height: 30px;");
         btnCatPrev.setOnAction(e -> catScroll.setHvalue(Math.max(0.0, catScroll.getHvalue() - 0.25)));
+
+        Button btnCatNext = new Button();
+        btnCatNext.setGraphic(IconFactory.createIcon("chevron_right", DesignTokens.TEXT_SECONDARY, 0.65));
+        btnCatNext.getStyleClass().add("btn-subtle");
+        btnCatNext.setStyle("-fx-padding: 4px 8px; -fx-min-height: 30px;");
         btnCatNext.setOnAction(e -> catScroll.setHvalue(Math.min(1.0, catScroll.getHvalue() + 0.25)));
 
         HBox catBarWrapper = new HBox(6, btnCatPrev, catScroll, btnCatNext);
         catBarWrapper.setAlignment(Pos.CENTER_LEFT);
-        catBarWrapper.setPadding(new Insets(5, 6, 5, 6));
-        catBarWrapper.setMinHeight(Region.USE_PREF_SIZE);
-        catBarWrapper.setStyle("-fx-background-color: #F8FAFC; -fx-background-radius: 8px; -fx-border-color: #E2E8F0; -fx-border-radius: 8px;");
 
-        // 3. Visual Product Tile Grid
-        productGridPane = new FlowPane();
+        // 3. Explicit Result Count & Limit Banner
+        lblCatalogMatchInfo = new Label();
+        lblCatalogMatchInfo.getStyleClass().add("text-caption");
+        btnShowAllMatches = new Button("Show All");
+        btnShowAllMatches.getStyleClass().add("btn-primary-outline");
+        btnShowAllMatches.setStyle("-fx-padding: 2px 8px; -fx-font-size: 11px; -fx-min-height: 24px;");
+        btnShowAllMatches.setVisible(false);
+        btnShowAllMatches.setManaged(false);
+        btnShowAllMatches.setOnAction(e -> {
+            showAllMatches = true;
+            filterQuickProducts(txtBarcodeOrCode.getText());
+        });
+
+        Region matchSp = new Region();
+        HBox.setHgrow(matchSp, Priority.ALWAYS);
+        matchBanner = new HBox(8, lblCatalogMatchInfo, matchSp, btnShowAllMatches);
+        matchBanner.setAlignment(Pos.CENTER_LEFT);
+
+        // 4. Responsive 2-Column Visual Product Grid (clean alignment & zero price truncation)
+        productGridPane = new GridPane();
         productGridPane.setHgap(10);
         productGridPane.setVgap(10);
         productGridPane.setPadding(new Insets(4));
-        productGridPane.setAlignment(Pos.TOP_LEFT);
+        for (int c = 0; c < 2; c++) {
+            ColumnConstraints cc = new ColumnConstraints();
+            cc.setPercentWidth(50.0);
+            cc.setHgrow(Priority.ALWAYS);
+            productGridPane.getColumnConstraints().add(cc);
+        }
 
         ScrollPane gridScroll = new ScrollPane(productGridPane);
         gridScroll.setFitToWidth(true);
         gridScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        gridScroll.setStyle("-fx-background-color: #F8FAFC; -fx-background: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-radius: 8px; -fx-background-radius: 8px;");
+        gridScroll.setStyle("-fx-background-color: " + DesignTokens.BG_APP
+                + "; -fx-background: " + DesignTokens.BG_APP
+                + "; -fx-border-color: " + DesignTokens.BORDER
+                + "; -fx-border-radius: 8px; -fx-background-radius: 8px;");
         VBox.setVgrow(gridScroll, Priority.ALWAYS);
 
-        // 4. Bottom Quick-Action Bar (GoBill style: Clear Cart | History | Price Mode | Last Bill | Bill PDF)
-        HBox bottomBar = new HBox(8);
-        bottomBar.setAlignment(Pos.CENTER_LEFT);
-
-        Button btnBottomClear = new Button("Clear Cart");
-        btnBottomClear.getStyleClass().add("pos-toolbar-btn");
-        btnBottomClear.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(btnBottomClear, Priority.ALWAYS);
-        btnBottomClear.setOnAction(e -> {
-            if (!cartItems.isEmpty() && AlertUtils.showConfirmation("Clear Bill", "Remove all scanned items in this bill?")) {
-                cartItems.clear();
-                recalculateTotals();
-                txtBarcodeOrCode.requestFocus();
-            }
-        });
-
-        Button btnBottomHistory = new Button("Hold / History");
-        btnBottomHistory.getStyleClass().add("pos-toolbar-btn");
-        btnBottomHistory.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(btnBottomHistory, Priority.ALWAYS);
-        btnBottomHistory.setOnAction(e -> mainLayout.loadSalesListView());
-
-        Button btnBottomPriceLevel = new Button("Price Level (F4)");
-        btnBottomPriceLevel.getStyleClass().add("pos-toolbar-btn");
-        btnBottomPriceLevel.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(btnBottomPriceLevel, Priority.ALWAYS);
-        btnBottomPriceLevel.setOnAction(e -> {
-            if (isWholesaleMode && btnRetailMode != null) btnRetailMode.setSelected(true);
-            else if (!isWholesaleMode && btnWholesaleMode != null) btnWholesaleMode.setSelected(true);
-        });
-
-        Button btnBottomReprint = new Button("Last Bill (F9)");
-        btnBottomReprint.getStyleClass().add("pos-toolbar-btn");
-        btnBottomReprint.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(btnBottomReprint, Priority.ALWAYS);
-        btnBottomReprint.setOnAction(e -> reprintLastBill());
-
-        Button btnBottomPdf = new Button("Bill PDF");
-        btnBottomPdf.getStyleClass().add("pos-toolbar-btn");
-        btnBottomPdf.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(btnBottomPdf, Priority.ALWAYS);
-        btnBottomPdf.setOnAction(e -> openLastBillPdf());
-
-        bottomBar.getChildren().addAll(btnBottomClear, btnBottomHistory, btnBottomPriceLevel, btnBottomReprint, btnBottomPdf);
-
-        // Feedback Status
-        lblFeedbackStatus = new Label("Click any product tile, type code (e.g. 101), or scan barcode");
-        lblFeedbackStatus.getStyleClass().add("status-line");
+        // 5. Status Feedback Line
+        lblFeedbackStatus = new Label("Ready — Click any product card, enter code (101), or scan barcode.");
+        lblFeedbackStatus.getStyleClass().add("status-bar-muted");
         lblFeedbackStatus.setWrapText(true);
         lblFeedbackStatus.setMaxWidth(Double.MAX_VALUE);
 
-        box.getChildren().addAll(txtBarcodeOrCode, catBarWrapper, gridScroll, bottomBar, lblFeedbackStatus);
+        box.getChildren().addAll(searchRow, catBarWrapper, matchBanner, gridScroll, lblFeedbackStatus);
         return box;
     }
 
@@ -470,7 +517,8 @@ public class SalesBillingView {
         List<String> categories = new ArrayList<>();
         categories.add("ALL");
         categories.addAll(categoryRepository.findAllNames());
-        if (!"ALL".equals(selectedCategory) && categories.stream().noneMatch(c -> c.equalsIgnoreCase(selectedCategory))) {
+        if (!"ALL".equals(selectedCategory)
+                && categories.stream().noneMatch(c -> c.equalsIgnoreCase(selectedCategory))) {
             selectedCategory = "ALL";
         }
 
@@ -478,12 +526,13 @@ public class SalesBillingView {
             String label = "ALL".equals(cat) ? "All Items" : cat;
             Button btnPill = new Button(label);
             btnPill.setMinWidth(Region.USE_PREF_SIZE);
-            btnPill.setStyle(cat.equals(selectedCategory)
-                    ? "-fx-background-color: #2563EB; -fx-text-fill: #FFFFFF; -fx-font-weight: 700; -fx-font-size: 12px; -fx-padding: 5px 13px; -fx-background-radius: 16px; -fx-border-color: #2563EB; -fx-border-radius: 16px; -fx-cursor: hand;"
-                    : "-fx-background-color: #FFFFFF; -fx-text-fill: #334155; -fx-font-weight: 600; -fx-font-size: 12px; -fx-padding: 5px 13px; -fx-background-radius: 16px; -fx-border-color: #E2E8F0; -fx-border-radius: 16px; -fx-cursor: hand;");
-
+            btnPill.getStyleClass().add("category-pill");
+            if (cat.equals(selectedCategory)) {
+                btnPill.getStyleClass().add("category-pill-active");
+            }
             btnPill.setOnAction(e -> {
                 selectedCategory = cat;
+                showAllMatches = false;
                 buildCategoryPills();
                 filterQuickProducts(txtBarcodeOrCode.getText());
                 if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
@@ -495,82 +544,105 @@ public class SalesBillingView {
     private void renderProductGrid() {
         if (productGridPane == null) return;
         productGridPane.getChildren().clear();
+
+        if (currentFilteredProducts.isEmpty()) {
+            EmptyState es = new EmptyState(
+                    "search",
+                    "No Matching Products",
+                    "Try another keyword, product code, Tamil name, or switch category."
+            );
+            productGridPane.add(es, 0, 0, 2, 1);
+            return;
+        }
+
+        int col = 0;
+        int row = 0;
         for (Product item : currentFilteredProducts) {
-            productGridPane.getChildren().add(buildProductTile(item));
+            VBox tile = buildProductTile(item);
+            productGridPane.add(tile, col, row);
+            col++;
+            if (col >= 2) {
+                col = 0;
+                row++;
+            }
         }
     }
 
     private VBox buildProductTile(Product item) {
-        VBox tile = new VBox(4);
-        tile.setPrefWidth(134);
-        tile.setMinWidth(124);
-        tile.setMaxWidth(146);
-        tile.setPrefHeight(148);
-        tile.setAlignment(Pos.TOP_CENTER);
+        VBox tile = new VBox(6);
+        tile.setMinHeight(144);
+        tile.setPrefHeight(152);
+        tile.setMaxWidth(Double.MAX_VALUE);
+        tile.setAlignment(Pos.TOP_LEFT);
         tile.getStyleClass().add("pos-tile");
+        if (item.getCurrentStock() <= 0) {
+            tile.getStyleClass().add("pos-tile-out");
+        }
 
-        // Product thumbnail + code badge (show both when image exists)
-        ImageView thumb = com.cooldrinks.erp.ui.components.ProductCell.thumbnail(item, 52);
-        StackPane imgWrap = new StackPane();
-        imgWrap.setPrefHeight(56);
-        imgWrap.setMaxWidth(Double.MAX_VALUE);
-        imgWrap.setAlignment(Pos.CENTER);
+        // Top Row: Code badge + Stock count
+        Label codeTag = new Label(item.getCode() != null ? item.getCode().trim() : "ITEM");
+        codeTag.getStyleClass().add("product-cell-code");
+
+        Region topSp = new Region();
+        HBox.setHgrow(topSp, Priority.ALWAYS);
+
+        Label lblStock = new Label("Stk: " + item.getCurrentStock());
+        boolean low = item.getCurrentStock() <= Math.max(0, item.getMinStock());
+        lblStock.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: "
+                + (item.getCurrentStock() <= 0 ? DesignTokens.DANGER : (low ? DesignTokens.WARNING : DesignTokens.TEXT_MUTED)) + ";");
+
+        HBox topRow = new HBox(4, codeTag, topSp, lblStock);
+        topRow.setAlignment(Pos.CENTER_LEFT);
+
+        // Middle: optional thumbnail + English & Tamil name
+        HBox midRow = new HBox(8);
+        midRow.setAlignment(Pos.CENTER_LEFT);
+        VBox.setVgrow(midRow, Priority.ALWAYS);
+
+        ImageView thumb = ProductCell.thumbnail(item, 40);
         if (thumb != null) {
-            imgWrap.getChildren().add(thumb);
-            if (item.getCode() != null && !item.getCode().isBlank()) {
-                Label codeTag = new Label(item.getCode().trim());
-                codeTag.setStyle("-fx-background-color: rgba(15, 23, 42, 0.78); -fx-text-fill: #FFFFFF; -fx-font-weight: 800; -fx-font-size: 9.5px; -fx-padding: 1px 5px; -fx-background-radius: 4px;");
-                StackPane.setAlignment(codeTag, Pos.TOP_LEFT);
-                imgWrap.getChildren().add(codeTag);
-            }
-        } else {
-            Label codeBadge = new Label(item.getCode() != null ? item.getCode() : "ITEM");
-            codeBadge.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #2563EB; -fx-font-weight: 800; -fx-font-size: 12px; -fx-padding: 10px 12px; -fx-background-radius: 8px; -fx-border-color: #BFDBFE; -fx-border-radius: 8px;");
-            imgWrap.getChildren().add(codeBadge);
+            midRow.getChildren().add(thumb);
         }
 
         Label lblName = new Label(item.getName());
-        lblName.getStyleClass().add("pos-tile-name");
+        lblName.getStyleClass().add("product-cell-name");
         lblName.setWrapText(true);
-        lblName.setMaxHeight(32);
-        lblName.setAlignment(Pos.CENTER);
+        lblName.setMaxHeight(36);
 
-        VBox labelsBox = new VBox(1, lblName);
-        labelsBox.setAlignment(Pos.CENTER);
+        VBox nameStack = new VBox(2, lblName);
         if (item.getNameTamil() != null && !item.getNameTamil().isBlank()) {
             Label lblTa = new Label(item.getNameTamil());
-            lblTa.getStyleClass().add("pos-tile-tamil");
-            lblTa.setMaxWidth(124);
-            labelsBox.getChildren().add(lblTa);
+            lblTa.getStyleClass().add("product-cell-tamil");
+            nameStack.getChildren().add(lblTa);
         }
-        VBox.setVgrow(labelsBox, Priority.ALWAYS);
+        HBox.setHgrow(nameStack, Priority.ALWAYS);
+        midRow.getChildren().add(nameStack);
 
+        // Footer: Price + Box quick button
         double unitPrice = (isWholesaleMode && item.getWholesaleRate() > 0)
-                ? item.getWholesaleRate() : item.getSellingRate();
+                ? item.getWholesaleRate()
+                : item.getSellingRate();
         Label lblPrice = new Label(FormatUtils.formatCurrency(unitPrice));
-        lblPrice.getStyleClass().add("pos-tile-price");
+        lblPrice.getStyleClass().add("product-cell-price");
 
-        Label lblStock = new Label("Stk: " + item.getCurrentStock());
-        lblStock.getStyleClass().add(item.getCurrentStock() <= item.getMinStock() ? "pos-tile-stock-low" : "pos-tile-stock");
-
-        HBox footer = new HBox(4, lblPrice, new Region(), lblStock);
-        HBox.setHgrow(footer.getChildren().get(1), Priority.ALWAYS);
-        footer.setAlignment(Pos.CENTER);
-
-        tile.getChildren().addAll(imgWrap, labelsBox, footer);
+        Region botSp = new Region();
+        HBox.setHgrow(botSp, Priority.ALWAYS);
+        HBox footer = new HBox(6, lblPrice, botSp);
+        footer.setAlignment(Pos.CENTER_LEFT);
 
         if (item.getPackSize() > 1 && item.getBoxSellingPrice() > 0) {
             Button btnBox = new Button("+ Box (" + item.getPackSize() + ")");
-            btnBox.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #1D4ED8; -fx-font-size: 10px; -fx-font-weight: 700; -fx-padding: 2px 6px; -fx-background-radius: 4px; -fx-border-color: #BFDBFE; -fx-border-radius: 4px; -fx-cursor: hand;");
-            btnBox.setMaxWidth(Double.MAX_VALUE);
+            btnBox.getStyleClass().add("btn-tile-box");
             btnBox.setOnAction(ev -> {
                 ev.consume();
                 addProductToCart(item, 1, true);
                 txtBarcodeOrCode.clear();
                 txtBarcodeOrCode.requestFocus();
             });
-            tile.getChildren().add(btnBox);
+            footer.getChildren().add(btnBox);
         }
+
+        tile.getChildren().addAll(topRow, midRow, footer);
 
         tile.setOnMouseClicked(ev -> {
             addProductToCart(item, 1, false);
@@ -581,103 +653,81 @@ public class SalesBillingView {
     }
 
     private VBox createRightCartSection() {
-        VBox box = new VBox(8);
-        box.setPadding(new Insets(12));
-        box.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
+        VBox box = new VBox(10);
+        box.getStyleClass().add("billing-panel");
 
-        // GoBill-style 2x3 Cart Action Toolbar (+ Add | - Remove | Delete | Discount | Free | Price)
-        GridPane actionToolbar = new GridPane();
-        actionToolbar.setHgap(6);
-        actionToolbar.setVgap(6);
-        for (int c = 0; c < 3; c++) {
-            ColumnConstraints cc = new ColumnConstraints();
-            cc.setPercentWidth(33.33);
-            actionToolbar.getColumnConstraints().add(cc);
-        }
-
-        Button btnActAdd = new Button("+ Add");
-        Button btnActRem = new Button("- Remove");
-        Button btnActDel = new Button("Delete");
-        Button btnActDis = new Button("Discount");
-        Button btnActFree = new Button("Free");
-        Button btnActPrice = new Button("Price");
-
-        for (Button b : List.of(btnActAdd, btnActRem, btnActDel, btnActDis, btnActFree, btnActPrice)) {
-            b.getStyleClass().add("pos-toolbar-btn");
-            b.setMaxWidth(Double.MAX_VALUE);
-        }
-
-        btnActAdd.setOnAction(e -> modifySelectedCartQty(1));
-        btnActRem.setOnAction(e -> modifySelectedCartQty(-1));
-        btnActDel.setOnAction(e -> deleteSelectedCartRow());
-        btnActDis.setOnAction(e -> editSelectedCartDiscount());
-        btnActFree.setOnAction(e -> markSelectedCartItemFree());
-        btnActPrice.setOnAction(e -> editSelectedCartPrice());
-
-        actionToolbar.add(btnActAdd, 0, 0);
-        actionToolbar.add(btnActRem, 1, 0);
-        actionToolbar.add(btnActDel, 2, 0);
-        actionToolbar.add(btnActDis, 0, 1);
-        actionToolbar.add(btnActFree, 1, 1);
-        actionToolbar.add(btnActPrice, 2, 1);
-
-        // Table Header
+        // 1. Cart Header Row
         HBox tblHeader = new HBox(8);
         tblHeader.setAlignment(Pos.CENTER_LEFT);
 
-        Label lblCartTitle = new Label("BILLING CART");
-        lblCartTitle.setStyle("-fx-font-size: 12.5px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
+        Label lblCartTitle = new Label("Billing Cart");
+        lblCartTitle.getStyleClass().add("text-section-title");
         lblCartTitle.setMinWidth(Region.USE_PREF_SIZE);
 
         lblItemCount = new Label("(0 items)");
-        lblItemCount.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B;");
+        lblItemCount.getStyleClass().add("text-caption");
         lblItemCount.setMinWidth(Region.USE_PREF_SIZE);
-
-        ToggleGroup priceModeGroup = new ToggleGroup();
-        btnRetailMode = new ToggleButton("Retail");
-        btnWholesaleMode = new ToggleButton("Wholesale");
-        btnRetailMode.setToggleGroup(priceModeGroup);
-        btnWholesaleMode.setToggleGroup(priceModeGroup);
-        btnRetailMode.setSelected(true);
-        btnRetailMode.setMinWidth(Region.USE_PREF_SIZE);
-        btnWholesaleMode.setMinWidth(Region.USE_PREF_SIZE);
-        btnRetailMode.setTooltip(new Tooltip("Standard Retail price (F4)"));
-        btnWholesaleMode.setTooltip(new Tooltip("Switch to Wholesale price (F4)"));
-        btnRetailMode.getStyleClass().addAll("price-mode-btn", "price-mode-retail");
-        btnWholesaleMode.getStyleClass().addAll("price-mode-btn", "price-mode-ws");
-
-        priceModeGroup.selectedToggleProperty().addListener((obs, oldT, newT) -> {
-            if (newT == null) {
-                if (oldT != null) oldT.setSelected(true);
-                return;
-            }
-            applyPriceMode(newT == btnWholesaleMode);
-        });
-
-        HBox priceModeSwitch = new HBox(4, btnRetailMode, btnWholesaleMode);
-        priceModeSwitch.setAlignment(Pos.CENTER);
-        priceModeSwitch.setMinWidth(Region.USE_PREF_SIZE);
-        priceModeSwitch.setStyle("-fx-background-color: #F1F5F9; -fx-padding: 3px; -fx-background-radius: 8px; -fx-border-color: #E2E8F0; -fx-border-radius: 8px;");
 
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
 
-        tblHeader.getChildren().addAll(lblCartTitle, lblItemCount, sp, priceModeSwitch);
+        Button btnWeightAdjust = new Button("Kg / Price (F3)");
+        btnWeightAdjust.getStyleClass().add("btn-primary-outline");
+        btnWeightAdjust.setStyle("-fx-min-height: 30px; -fx-padding: 4px 10px; -fx-font-size: 12px;");
+        btnWeightAdjust.setTooltip(new Tooltip("Adjust weight (100g, 250g, 500g, 1kg) or rate for selected cart item (F3)"));
+        btnWeightAdjust.setOnAction(e -> openWeightAdjustForActiveItem());
 
-        // Cart TableView
+        Label lblShortcuts = new Label("F2 Search · F3 Kg · F4 Mode · F5 Pay");
+        lblShortcuts.getStyleClass().add("text-caption");
+
+        tblHeader.getChildren().addAll(lblCartTitle, lblItemCount, sp, btnWeightAdjust, lblShortcuts);
+
+        // 2. Direct Cart Row Actions (Always Visible 1-Click Bar)
+        HBox cartActionRow = new HBox(6);
+        cartActionRow.setAlignment(Pos.CENTER_LEFT);
+
+        Button btnActAdd = new Button("+1 Qty");
+        Button btnActRem = new Button("-1 Qty");
+        Button btnActDis = new Button("Discount");
+        Button btnActPrice = new Button("Price");
+        Button btnActFree = new Button("Free");
+        Button btnActDel = new Button("Remove");
+
+        for (Button b : List.of(btnActAdd, btnActRem, btnActDis, btnActPrice, btnActFree)) {
+            b.getStyleClass().add("btn-subtle");
+            b.setStyle("-fx-min-height: 30px; -fx-padding: 4px 10px; -fx-font-size: 12px;");
+            b.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(b, Priority.ALWAYS);
+        }
+        btnActDel.getStyleClass().add("btn-danger");
+        btnActDel.setStyle("-fx-min-height: 30px; -fx-padding: 4px 10px; -fx-font-size: 12px;");
+        btnActDel.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(btnActDel, Priority.ALWAYS);
+
+        btnActAdd.setOnAction(e -> modifySelectedCartQty(1));
+        btnActRem.setOnAction(e -> modifySelectedCartQty(-1));
+        btnActDis.setOnAction(e -> editSelectedCartDiscount());
+        btnActPrice.setOnAction(e -> editSelectedCartPrice());
+        btnActFree.setOnAction(e -> markSelectedCartItemFree());
+        btnActDel.setOnAction(e -> deleteSelectedCartRow());
+        cartActionRow.getChildren().addAll(btnActAdd, btnActRem, btnActDis, btnActPrice, btnActFree, btnActDel);
+
+        // 3. Enterprise Cart Table
         tableCart = new TableView<>(cartItems);
-        tableCart.setPlaceholder(new Label("No items in cart. Type Code (e.g. 101) or scan barcode to add."));
+        tableCart.getStyleClass().add("enterprise-table");
+        tableCart.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        tableCart.setPlaceholder(new EmptyState("cart", "Cart is Empty", "Scan a barcode, type a code, or click a product card."));
         VBox.setVgrow(tableCart, Priority.ALWAYS);
 
         TableColumn<SaleItem, Number> colIndex = new TableColumn<>("#");
         colIndex.setCellValueFactory(cell -> new SimpleIntegerProperty(cartItems.indexOf(cell.getValue()) + 1));
-        colIndex.setPrefWidth(35);
+        colIndex.setMinWidth(34);
+        colIndex.setMaxWidth(42);
         colIndex.setStyle("-fx-alignment: CENTER;");
 
-        TableColumn<SaleItem, String> colName = new TableColumn<>("Product Name");
+        TableColumn<SaleItem, String> colName = new TableColumn<>("Product");
         colName.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getProductName()));
-        colName.setPrefWidth(220);
-        // English name on the first line, Tamil name below (both readable)
+        colName.setMinWidth(180);
         colName.setCellFactory(param -> new TableCell<>() {
             @Override
             protected void updateItem(String val, boolean empty) {
@@ -690,7 +740,7 @@ public class SalesBillingView {
                 int slash = val.indexOf(" / ");
                 Label en = new Label(slash > 0 ? val.substring(0, slash) : val);
                 en.getStyleClass().add("cart-name");
-                VBox v = new VBox(0, en);
+                VBox v = new VBox(1, en);
                 if (slash > 0) {
                     Label ta = new Label(val.substring(slash + 3));
                     ta.getStyleClass().add("cart-name-tamil");
@@ -702,15 +752,16 @@ public class SalesBillingView {
         });
 
         TableColumn<SaleItem, Void> colUnit = new TableColumn<>("Unit");
-        colUnit.setPrefWidth(82);
-        colUnit.setMinWidth(74);
+        colUnit.setMinWidth(82);
+        colUnit.setMaxWidth(96);
         colUnit.setStyle("-fx-alignment: CENTER;");
         colUnit.setCellFactory(param -> new TableCell<>() {
             private final Button btnToggle = new Button();
             {
-                btnToggle.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-padding: 3px 8px; -fx-cursor: hand; -fx-background-radius: 4px;");
+                btnToggle.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-padding: 3px 8px; -fx-cursor: hand; -fx-background-radius: 5px; -fx-min-height: 26px;");
                 btnToggle.setOnAction(e -> {
-                    SaleItem item = getTableView().getItems().get(getIndex());
+                    SaleItem item = getTableRow() != null ? getTableRow().getItem() : null;
+                    if (item == null) return;
                     Optional<Product> prodOpt = productRepository.findById(item.getProductId());
                     if (prodOpt.isPresent()) {
                         Product prod = prodOpt.get();
@@ -726,7 +777,7 @@ public class SalesBillingView {
                                 item.setUnit("BOX");
                                 item.setRate(prod.getBoxSellingPrice());
                             } else {
-                                setStatus("No wholesale or box rate set for " + prod.getName() + ". Set them in Products.", false);
+                                setStatus("No wholesale or box rate set for " + prod.getName() + ".", false);
                                 return;
                             }
                         } else if ("WS".equals(curUnit)) {
@@ -753,36 +804,63 @@ public class SalesBillingView {
             @Override
             protected void updateItem(Void val, boolean empty) {
                 super.updateItem(val, empty);
-                if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
+                SaleItem itm = getTableRow() != null ? getTableRow().getItem() : null;
+                if (empty || itm == null) {
+                    setGraphic(null);
+                    return;
+                }
+                String u = itm.getUnit() != null ? itm.getUnit().toUpperCase() : "PCS";
+                int pack = packSizeFor(itm.getProductId());
+                btnToggle.setTooltip(new Tooltip("Click to toggle Pc / WS / Box (" + pack + " pcs)"));
+                if ("BOX".equals(u)) {
+                    btnToggle.setText(pack > 1 ? "Box(" + pack + ")" : "Box");
+                    btnToggle.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #2563EB; -fx-border-color: #BFDBFE; -fx-border-radius: 5px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-min-height: 26px;");
+                } else if ("WS".equals(u)) {
+                    btnToggle.setText("WS");
+                    btnToggle.setStyle("-fx-background-color: #FFFBEB; -fx-text-fill: #D97706; -fx-border-color: #FDE68A; -fx-border-radius: 5px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-min-height: 26px;");
+                } else if (!"PCS".equals(u) && !u.isEmpty()) {
+                    btnToggle.setText(itm.getUnit());
+                    btnToggle.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #1D4ED8; -fx-border-color: #BFDBFE; -fx-border-radius: 5px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-min-height: 26px;");
+                } else {
+                    btnToggle.setText("Pc");
+                    btnToggle.setStyle("-fx-background-color: #F0FDF4; -fx-text-fill: #16A34A; -fx-border-color: #BBF7D0; -fx-border-radius: 5px; -fx-font-size: 11px; -fx-font-weight: 700; -fx-min-height: 26px;");
+                }
+                setGraphic(btnToggle);
+            }
+        });
+
+        TableColumn<SaleItem, Void> colRate = new TableColumn<>("Rate (₹)");
+        colRate.setMinWidth(88);
+        colRate.setMaxWidth(108);
+        colRate.setStyle("-fx-alignment: CENTER-RIGHT;");
+        colRate.setCellFactory(param -> new TableCell<>() {
+            private final Button btnRate = new Button();
+            {
+                btnRate.getStyleClass().add("btn-subtle");
+                btnRate.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-padding: 3px 8px; -fx-min-height: 26px; -fx-text-fill: " + DesignTokens.PRIMARY + ";");
+                btnRate.setTooltip(new Tooltip("Edit price or weight (Kg / g)"));
+                btnRate.setOnAction(e -> {
+                    SaleItem item = getTableRow() != null ? getTableRow().getItem() : null;
+                    if (item != null) openWeightAndRateDialog(item);
+                });
+            }
+
+            @Override
+            protected void updateItem(Void val, boolean empty) {
+                super.updateItem(val, empty);
+                SaleItem itm = getTableRow() != null ? getTableRow().getItem() : null;
+                if (empty || itm == null) {
                     setGraphic(null);
                 } else {
-                    SaleItem itm = getTableView().getItems().get(getIndex());
-                    String u = itm.getUnit() != null ? itm.getUnit().toUpperCase() : "PCS";
-                    int pack = packSizeFor(itm.getProductId());
-                    btnToggle.setTooltip(new Tooltip("Click to switch between Retail (Pc), Wholesale (WS), and Box (" + pack + " pcs)"));
-                    if ("BOX".equals(u)) {
-                        btnToggle.setText(pack > 1 ? "Box(" + pack + ")" : "Box");
-                        btnToggle.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #2563EB; -fx-border-color: #BFDBFE; -fx-border-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700;");
-                    } else if ("WS".equals(u)) {
-                        btnToggle.setText("WS");
-                        btnToggle.setStyle("-fx-background-color: #FEF3C7; -fx-text-fill: #B45309; -fx-border-color: #FCD34D; -fx-border-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700;");
-                    } else {
-                        btnToggle.setText("Pc");
-                        btnToggle.setStyle("-fx-background-color: #F0FDF4; -fx-text-fill: #16A34A; -fx-border-color: #BBF7D0; -fx-border-radius: 4px; -fx-font-size: 11px; -fx-font-weight: 700;");
-                    }
-                    setGraphic(btnToggle);
+                    btnRate.setText(FormatUtils.formatTwoDecimals(itm.getRate()));
+                    setGraphic(btnRate);
                 }
             }
         });
 
-        TableColumn<SaleItem, String> colRate = new TableColumn<>("Rate (Rs.)");
-        colRate.setCellValueFactory(cell -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(cell.getValue().getRate())));
-        colRate.setPrefWidth(85);
-        colRate.setStyle("-fx-alignment: CENTER-RIGHT;");
-
-        // Quantity Column with Inline + / - controls
         TableColumn<SaleItem, Void> colQty = new TableColumn<>("Qty");
-        colQty.setPrefWidth(125);
+        colQty.setMinWidth(104);
+        colQty.setMaxWidth(118);
         colQty.setStyle("-fx-alignment: CENTER;");
         colQty.setCellFactory(param -> new TableCell<>() {
             private final Button btnMinus = new Button("-");
@@ -791,14 +869,15 @@ public class SalesBillingView {
             private final HBox container = new HBox(4, btnMinus, lblQty, btnPlus);
             {
                 btnMinus.getStyleClass().add("btn-subtle");
-                btnMinus.setStyle("-fx-padding: 2px 7px; -fx-font-weight: bold; -fx-cursor: hand;");
+                btnMinus.setStyle("-fx-padding: 2px 7px; -fx-min-height: 26px; -fx-font-weight: 800;");
                 btnPlus.getStyleClass().add("btn-subtle");
-                btnPlus.setStyle("-fx-padding: 2px 7px; -fx-font-weight: bold; -fx-cursor: hand;");
-                lblQty.setStyle("-fx-font-weight: 700; -fx-min-width: 30px; -fx-alignment: CENTER;");
+                btnPlus.setStyle("-fx-padding: 2px 7px; -fx-min-height: 26px; -fx-font-weight: 800;");
+                lblQty.setStyle("-fx-font-weight: 700; -fx-min-width: 24px; -fx-alignment: CENTER;");
                 container.setAlignment(Pos.CENTER);
 
                 btnMinus.setOnAction(e -> {
-                    SaleItem item = getTableView().getItems().get(getIndex());
+                    SaleItem item = getTableRow() != null ? getTableRow().getItem() : null;
+                    if (item == null) return;
                     if (item.getQty() > 1) {
                         item.setQty(item.getQty() - 1);
                         calculateItemRow(item);
@@ -812,7 +891,8 @@ public class SalesBillingView {
                 });
 
                 btnPlus.setOnAction(e -> {
-                    SaleItem item = getTableView().getItems().get(getIndex());
+                    SaleItem item = getTableRow() != null ? getTableRow().getItem() : null;
+                    if (item == null) return;
                     item.setQty(item.getQty() + 1);
                     calculateItemRow(item);
                     tableCart.refresh();
@@ -824,10 +904,10 @@ public class SalesBillingView {
             @Override
             protected void updateItem(Void val, boolean empty) {
                 super.updateItem(val, empty);
-                if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
+                SaleItem itm = getTableRow() != null ? getTableRow().getItem() : null;
+                if (empty || itm == null) {
                     setGraphic(null);
                 } else {
-                    SaleItem itm = getTableView().getItems().get(getIndex());
                     lblQty.setText(String.valueOf(itm.getQty()));
                     setGraphic(container);
                 }
@@ -836,26 +916,32 @@ public class SalesBillingView {
 
         TableColumn<SaleItem, String> colGst = new TableColumn<>("GST %");
         colGst.setCellValueFactory(cell -> new SimpleStringProperty(String.format("%.1f%%", cell.getValue().getGstPercent())));
-        colGst.setPrefWidth(65);
+        colGst.setMinWidth(66);
+        colGst.setMaxWidth(76);
         colGst.setStyle("-fx-alignment: CENTER;");
 
-        TableColumn<SaleItem, String> colTotal = new TableColumn<>("Total (Rs.)");
+        TableColumn<SaleItem, String> colTotal = new TableColumn<>("Total (₹)");
         colTotal.setCellValueFactory(cell -> new SimpleStringProperty(FormatUtils.formatTwoDecimals(cell.getValue().getTotal())));
-        colTotal.setPrefWidth(110);
-        colTotal.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 700;");
+        colTotal.setMinWidth(92);
+        colTotal.setStyle("-fx-alignment: CENTER-RIGHT; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
 
         TableColumn<SaleItem, Void> colAction = new TableColumn<>("");
-        colAction.setPrefWidth(45);
-        colAction.setStyle("-fx-alignment: CENTER;");
+        colAction.setMinWidth(38);
+        colAction.setMaxWidth(44);
+        colAction.setSortable(false);
         colAction.setCellFactory(param -> new TableCell<>() {
-            private final Button btnDel = new Button("x");
+            private final Button btnDel = new Button();
             {
-                btnDel.setStyle("-fx-background-color: transparent; -fx-text-fill: #EF4444; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 2px 6px;");
+                btnDel.setGraphic(IconFactory.createIcon("delete", DesignTokens.DANGER, 0.62));
+                btnDel.getStyleClass().add("btn-action-icon");
+                btnDel.setTooltip(new Tooltip("Remove item"));
                 btnDel.setOnAction(e -> {
-                    SaleItem item = getTableView().getItems().get(getIndex());
-                    cartItems.remove(item);
-                    recalculateTotals();
-                    txtBarcodeOrCode.requestFocus();
+                    SaleItem item = getTableRow() != null ? getTableRow().getItem() : null;
+                    if (item != null) {
+                        cartItems.remove(item);
+                        recalculateTotals();
+                        txtBarcodeOrCode.requestFocus();
+                    }
                 });
             }
 
@@ -866,90 +952,86 @@ public class SalesBillingView {
             }
         });
 
-        tableCart.getColumns().addAll(java.util.List.of(colIndex, colName, colUnit, colRate, colQty, colGst, colTotal, colAction));
-        // Fit all columns in the visible width (Total must never be cut off on small screens)
-        tableCart.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        colIndex.setMaxWidth(40);
-        colAction.setMaxWidth(50);
-        colTotal.setMinWidth(90);
-        colQty.setMinWidth(110);
+        tableCart.getColumns().addAll(List.of(colIndex, colName, colUnit, colRate, colQty, colGst, colTotal, colAction));
+        tableCart.setRowFactory(tv -> {
+            TableRow<SaleItem> row = new TableRow<>();
+            row.setOnMouseClicked(e -> {
+                if (e.getClickCount() == 2 && !row.isEmpty()) {
+                    openWeightAndRateDialog(row.getItem());
+                }
+            });
+            return row;
+        });
 
-        // Bottom Total Summary Strip & GoBill-style Quick Payment Grid
-        VBox checkoutFooter = new VBox(8);
-        checkoutFooter.setPadding(new Insets(10, 12, 10, 12));
-        checkoutFooter.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
+        // 4. Checkout Summary & Payment Actions
+        VBox checkoutFooter = new VBox(10);
+        checkoutFooter.getStyleClass().add("checkout-summary-box");
 
         HBox totalRow = new HBox(12);
         totalRow.setAlignment(Pos.CENTER_LEFT);
 
-        VBox summaryBox = new VBox(2);
-        Label lblTotalWord = new Label("Total");
-        lblTotalWord.setStyle("-fx-font-size: 15px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
+        lblSubtotal = new Label("Taxable: ₹0.00");
+        lblSubtotal.getStyleClass().add("text-caption");
 
-        lblSubtotal = new Label("Subtotal: Rs. 0.00");
-        lblSubtotal.setStyle("-fx-font-size: 11px; -fx-text-fill: #475569; -fx-font-weight: 600;");
-
-        lblGstTotal = new Label("Tax / GST: Rs. 0.00");
-        lblGstTotal.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
+        lblGstTotal = new Label("GST (Incl. in MRP): ₹0.00");
+        lblGstTotal.getStyleClass().add("text-caption");
 
         lblPointsLine = new Label();
-        lblPointsLine.getStyleClass().add("bill-points-line");
+        lblPointsLine.getStyleClass().add("text-caption");
+        lblPointsLine.setStyle("-fx-text-fill: " + DesignTokens.WARNING + "; -fx-font-weight: 700;");
         lblPointsLine.setWrapText(true);
         lblPointsLine.setMinWidth(0);
-        summaryBox.getChildren().addAll(lblTotalWord, lblSubtotal, lblGstTotal, lblPointsLine);
+
+        VBox summaryBox = new VBox(3, new HBox(12, lblSubtotal, lblGstTotal), lblPointsLine);
         summaryBox.setMinWidth(0);
         HBox.setHgrow(summaryBox, Priority.SOMETIMES);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        lblGrandTotal = new Label("Rs. 0.00");
-        lblGrandTotal.setStyle("-fx-font-size: 28px; -fx-font-weight: 900; -fx-text-fill: #2563EB;");
+        Label lblPayTag = new Label("PAYABLE");
+        lblPayTag.getStyleClass().add("text-caption");
+        lblPayTag.setStyle("-fx-font-weight: 700; -fx-letter-spacing: 0.6px;");
+
+        lblGrandTotal = new Label("₹0.00");
+        lblGrandTotal.setStyle("-fx-font-size: 34px; -fx-font-weight: 900; -fx-text-fill: " + DesignTokens.PRIMARY + ";");
         lblGrandTotal.setMinWidth(Region.USE_PREF_SIZE);
 
-        totalRow.getChildren().addAll(summaryBox, spacer, lblGrandTotal);
+        VBox payableCol = new VBox(0, lblPayTag, lblGrandTotal);
+        payableCol.setAlignment(Pos.CENTER_RIGHT);
 
-        // Quick Payment Grid (2 rows x 3 cols)
-        GridPane payGrid = new GridPane();
-        payGrid.setHgap(6);
-        payGrid.setVgap(6);
-        for (int c = 0; c < 3; c++) {
-            ColumnConstraints cc = new ColumnConstraints();
-            cc.setPercentWidth(33.33);
-            payGrid.getColumnConstraints().add(cc);
-        }
+        totalRow.getChildren().addAll(summaryBox, spacer, payableCol);
 
+        // Quick Pay Methods + Primary Pay CTA
+        HBox quickMethods = new HBox(8);
         Button btnPayCash = new Button("Cash");
-        Button btnPayCredit = new Button("Credit Sale");
-        Button btnPayCard = new Button("Card");
         Button btnPayUpi = new Button("UPI / QR");
+        Button btnPayCard = new Button("Card");
+        Button btnPayCredit = new Button("Credit Sale");
         Button btnPayLoyalty = new Button("Loyalty");
-        Button btnPay = new Button("Pay & Print (F5)");
 
-        for (Button b : List.of(btnPayCash, btnPayCredit, btnPayCard, btnPayUpi, btnPayLoyalty)) {
-            b.getStyleClass().add("pos-quick-pay-btn");
+        for (Button b : List.of(btnPayCash, btnPayUpi, btnPayCard, btnPayCredit, btnPayLoyalty)) {
+            b.getStyleClass().add("btn-subtle");
             b.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(b, Priority.ALWAYS);
         }
-        btnPay.getStyleClass().add("pos-quick-pay-primary");
-        btnPay.setMaxWidth(Double.MAX_VALUE);
 
-        btnPayCash.setOnAction(e -> openPaymentDialog("CASH", false, false, false));
-        btnPayCredit.setOnAction(e -> openPaymentDialog("CASH", true, false, false));
-        btnPayCard.setOnAction(e -> openPaymentDialog("CARD", false, false, false));
-        btnPayUpi.setOnAction(e -> openPaymentDialog("UPI", false, false, false));
-        btnPayLoyalty.setOnAction(e -> openPaymentDialog("CASH", false, true, false));
-        btnPay.setOnAction(e -> openPaymentDialog("CASH", false, false, true));
+        btnPayCash.setOnAction(e -> openPaymentDialog("CASH", false, false));
+        btnPayUpi.setOnAction(e -> openPaymentDialog("UPI", false, false));
+        btnPayCard.setOnAction(e -> openPaymentDialog("CARD", false, false));
+        btnPayCredit.setOnAction(e -> openPaymentDialog("CASH", true, false));
+        btnPayLoyalty.setOnAction(e -> openPaymentDialog("CASH", false, true));
+        quickMethods.getChildren().addAll(btnPayCash, btnPayUpi, btnPayCard, btnPayCredit, btnPayLoyalty);
 
-        payGrid.add(btnPayCash, 0, 0);
-        payGrid.add(btnPayCredit, 1, 0);
-        payGrid.add(btnPayCard, 2, 0);
-        payGrid.add(btnPayUpi, 0, 1);
-        payGrid.add(btnPayLoyalty, 1, 1);
-        payGrid.add(btnPay, 2, 1);
+        Button btnCheckout = new Button("Checkout & Pay (F5)");
+        btnCheckout.setGraphic(IconFactory.createIcon("check", "#FFFFFF", 0.78));
+        btnCheckout.getStyleClass().add("btn-primary");
+        btnCheckout.setPrefHeight(42);
+        btnCheckout.setMaxWidth(Double.MAX_VALUE);
+        btnCheckout.setOnAction(e -> openPaymentDialog("CASH", false, false));
 
-        checkoutFooter.getChildren().addAll(totalRow, payGrid);
-
-        box.getChildren().addAll(actionToolbar, tblHeader, tableCart, checkoutFooter);
+        checkoutFooter.getChildren().addAll(totalRow, quickMethods, btnCheckout);
+        box.getChildren().addAll(tblHeader, cartActionRow, tableCart, checkoutFooter);
         return box;
     }
 
@@ -991,63 +1073,97 @@ public class SalesBillingView {
         calculateItemRow(item);
         if (tableCart != null) tableCart.refresh();
         recalculateTotals();
-        setStatus("Marked " + item.getProductName() + " as FREE (Rs. 0.00)", true);
+        setStatus("Marked " + item.getProductName() + " as FREE (₹0.00)", true);
         if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
     }
 
     private void editSelectedCartDiscount() {
         SaleItem item = getTargetCartItem();
         if (item == null) return;
-        TextInputDialog dlg = new TextInputDialog(String.format("%.2f", item.getDiscount()));
-        dlg.setTitle("Item Discount");
-        dlg.setHeaderText("Discount (Rs.) for " + item.getProductName());
-        dlg.setContentText("Discount Amount:");
-        dlg.showAndWait().ifPresent(val -> {
+        Window owner = tableCart != null && tableCart.getScene() != null ? tableCart.getScene().getWindow() : null;
+        AppDialog modal = new AppDialog(owner, "Item Discount", item.getProductName(), AppDialog.Size.SMALL);
+        TextField txtDisc = new TextField(String.format(Locale.ENGLISH, "%.2f", item.getDiscount()));
+        SelectAllOnFocus.attach(txtDisc);
+        FormField fDisc = new FormField("Discount Amount (₹)", true, txtDisc);
+        modal.setContent(new VBox(fDisc));
+
+        Runnable apply = () -> {
+            fDisc.clearError();
             try {
-                double d = Math.max(0.0, Double.parseDouble(val.trim()));
+                double d = Double.parseDouble(txtDisc.getText().trim().replace(",", ""));
+                if (d < 0) {
+                    fDisc.setError("Discount cannot be negative.");
+                    return;
+                }
                 item.setDiscount(d);
                 calculateItemRow(item);
                 if (tableCart != null) tableCart.refresh();
                 recalculateTotals();
-            } catch (NumberFormatException ignored) {}
-        });
-        if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
+                modal.closeForce();
+                if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
+            } catch (NumberFormatException ex) {
+                fDisc.setError("Enter a valid discount amount.");
+            }
+        };
+        txtDisc.setOnAction(e -> apply.run());
+        modal.getFooter().addCancel("Cancel", modal::closeForce);
+        modal.getFooter().addPrimary("Apply Discount", apply);
+        Platform.runLater(txtDisc::requestFocus);
+        modal.showAndWait();
     }
 
     private void editSelectedCartPrice() {
         SaleItem item = getTargetCartItem();
         if (item == null) return;
-        TextInputDialog dlg = new TextInputDialog(String.format("%.2f", item.getRate()));
-        dlg.setTitle("Update Item Price");
-        dlg.setHeaderText("Unit Price (Rs.) for " + item.getProductName());
-        dlg.setContentText("New Price:");
-        dlg.showAndWait().ifPresent(val -> {
+        Window owner = tableCart != null && tableCart.getScene() != null ? tableCart.getScene().getWindow() : null;
+        AppDialog modal = new AppDialog(owner, "Override Unit Price", item.getProductName(), AppDialog.Size.SMALL);
+        TextField txtRate = new TextField(String.format(Locale.ENGLISH, "%.2f", item.getRate()));
+        SelectAllOnFocus.attach(txtRate);
+        FormField fRate = new FormField("New Unit Price (₹)", true, txtRate);
+        modal.setContent(new VBox(fRate));
+
+        Runnable apply = () -> {
+            fRate.clearError();
             try {
-                double r = Math.max(0.0, Double.parseDouble(val.trim()));
+                double r = Double.parseDouble(txtRate.getText().trim().replace(",", ""));
+                if (r < 0) {
+                    fRate.setError("Price cannot be negative.");
+                    return;
+                }
                 item.setRate(r);
                 calculateItemRow(item);
                 if (tableCart != null) tableCart.refresh();
                 recalculateTotals();
-            } catch (NumberFormatException ignored) {}
-        });
-        if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
+                modal.closeForce();
+                if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
+            } catch (NumberFormatException ex) {
+                fRate.setError("Enter a valid price.");
+            }
+        };
+        txtRate.setOnAction(e -> apply.run());
+        modal.getFooter().addCancel("Cancel", modal::closeForce);
+        modal.getFooter().addPrimary("Update Price", apply);
+        Platform.runLater(txtRate::requestFocus);
+        modal.showAndWait();
     }
 
     private void initDefaults() {
         currentCustomer = customerRepository.getOrCreateWalkInCustomer();
         autoFilledName = null;
-        // New bill starts with an empty name and mobile (the mobile number is asked for every bill).
         if (txtCustomerName != null) {
-            if (nameSuggest != null) nameSuggest.setTextQuietly(""); else txtCustomerName.setText("");
+            if (nameSuggest != null) nameSuggest.setTextQuietly("");
+            else txtCustomerName.setText("");
         }
         if (txtCustomerMobile != null) {
-            if (mobileSuggest != null) mobileSuggest.setTextQuietly(""); else txtCustomerMobile.setText("");
+            if (mobileSuggest != null) mobileSuggest.setTextQuietly("");
+            else txtCustomerMobile.setText("");
         }
         showPointsBadge(null);
 
         txtInvoiceNo.setText(settingsRepository.generateNextInvoiceNumber());
 
         reloadProductCache();
+        showAllMatches = false;
         filterQuickProducts("");
 
         isWholesaleMode = false;
@@ -1059,7 +1175,6 @@ public class SalesBillingView {
             if (editingSale.getCustomerName() != null && txtCustomerName != null) {
                 txtCustomerName.setText(editingSale.getCustomerName());
             }
-            // Keep the bill on the same customer: fill in their mobile number too.
             customerRepository.findById(editingSale.getCustomerId()).ifPresent(c -> {
                 currentCustomer = c;
                 if (txtCustomerMobile != null && c.getMobile() != null && !"WALK-IN".equalsIgnoreCase(c.getCode())) {
@@ -1081,9 +1196,6 @@ public class SalesBillingView {
         }
     }
 
-    private List<Product> productCache = new ArrayList<>();
-
-    /** Reload products from the database (after a sale, stock and prices may have changed). */
     private void reloadProductCache() {
         productCache = productRepository.findAll();
     }
@@ -1103,14 +1215,29 @@ public class SalesBillingView {
         if (productCache.isEmpty()) reloadProductCache();
         String q = query != null ? query.trim() : "";
 
-        // Category filter first, then the shared ranking used by every product search
-        // (code, barcode, English name, Tamil name, brand, search tags).
         List<Product> inCategory = productCache.stream()
                 .filter(p -> "ALL".equals(selectedCategory)
                         || (p.getCategoryName() != null && p.getCategoryName().equalsIgnoreCase(selectedCategory)))
                 .collect(Collectors.toList());
 
-        currentFilteredProducts = ProductRepository.rank(inCategory, q, 40);
+        List<Product> allRanked = ProductRepository.rank(inCategory, q, Math.max(inCategory.size(), 1));
+        totalMatchingCount = allRanked.size();
+
+        int limit = showAllMatches ? totalMatchingCount : DEFAULT_RESULT_LIMIT;
+        currentFilteredProducts = allRanked.size() > limit
+                ? new ArrayList<>(allRanked.subList(0, limit))
+                : allRanked;
+
+        if (lblCatalogMatchInfo != null && btnShowAllMatches != null) {
+            boolean limited = totalMatchingCount > currentFilteredProducts.size();
+            lblCatalogMatchInfo.setText(limited
+                    ? "Showing top " + currentFilteredProducts.size() + " of " + totalMatchingCount + " items"
+                    : totalMatchingCount + " item" + (totalMatchingCount == 1 ? "" : "s") + " in view");
+            btnShowAllMatches.setVisible(limited);
+            btnShowAllMatches.setManaged(limited);
+            btnShowAllMatches.setText("Show All (" + totalMatchingCount + ")");
+        }
+
         renderProductGrid();
     }
 
@@ -1120,7 +1247,6 @@ public class SalesBillingView {
 
         boolean isBox = false;
         String input = rawInput;
-        // Support typing e.g. "101b" or "101box" to bill a full box directly
         if (input.toLowerCase().endsWith("b") && input.length() > 1 && Character.isDigit(input.charAt(0))) {
             isBox = true;
             input = input.substring(0, input.length() - 1).trim();
@@ -1129,25 +1255,20 @@ public class SalesBillingView {
             input = input.substring(0, input.length() - 3).trim();
         }
 
-        // 1. Try finding by Barcode or Short Code (e.g. 101, 102)
         Optional<Product> prodOpt = productRepository.findByBarcode(input);
-
-        // 2. If not found by exact barcode/code, check top live-filtered item
         if (prodOpt.isEmpty()) {
             if (!currentFilteredProducts.isEmpty()) {
                 prodOpt = Optional.of(currentFilteredProducts.get(0));
             } else {
                 List<Product> matches = productRepository.search(input);
-                if (!matches.isEmpty()) {
-                    prodOpt = Optional.of(matches.get(0));
-                }
+                if (!matches.isEmpty()) prodOpt = Optional.of(matches.get(0));
             }
         }
 
         if (prodOpt.isPresent()) {
             Product p = prodOpt.get();
             if (isBox && (p.getPackSize() <= 1 || p.getBoxSellingPrice() <= 0)) {
-                addProductToCart(p, 1, true); // falls back to piece and shows the reason
+                addProductToCart(p, 1, true);
                 txtBarcodeOrCode.clear();
                 return;
             }
@@ -1156,18 +1277,17 @@ public class SalesBillingView {
             double rate = isBox ? p.getBoxSellingPrice() : (useWs ? p.getWholesaleRate() : p.getSellingRate());
             String unitLabel = isBox ? "Box" : (useWs ? "Wholesale" : "Piece");
             if (!warnIfOverStock(p)) {
-                String note = (!isBox && isWholesaleMode && p.getWholesaleRate() <= 0) ? " (No wholesale rate set - used retail)" : "";
-                setStatus("Added " + unitLabel + ": " + p.getName() + "  |  " + FormatUtils.formatCurrency(rate) + "  |  Stock: " + p.getCurrentStock() + note, true);
+                String note = (!isBox && isWholesaleMode && p.getWholesaleRate() <= 0)
+                        ? " (No wholesale rate set - used retail)"
+                        : "";
+                setStatus("Added " + unitLabel + ": " + p.getName() + " · " + FormatUtils.formatCurrency(rate)
+                        + " · Stock: " + p.getCurrentStock() + note, true);
             }
             txtBarcodeOrCode.clear();
         } else {
-            setStatus("Product not found for: " + rawInput + " - try the name, Tamil name or a tag", false);
+            setStatus("Product not found for: " + rawInput + " — try name, Tamil name, or code", false);
             txtBarcodeOrCode.selectAll();
         }
-    }
-
-    private void addProductToCart(Product p, int qty) {
-        addProductToCart(p, qty, false);
     }
 
     private void addProductToCart(Product p, int qty, boolean isBox) {
@@ -1175,23 +1295,231 @@ public class SalesBillingView {
         warnIfOverStock(p);
     }
 
-    /** Pieces of this product already in the cart (boxes counted as pack size). */
     private int piecesInCart(Product p) {
         int pcs = 0;
         for (SaleItem it : cartItems) {
             if (it.getProductId() == p.getId()) {
-                pcs += "BOX".equalsIgnoreCase(it.getUnit()) ? it.getQty() * Math.max(1, p.getPackSize()) : it.getQty();
+                String u = it.getUnit() != null ? it.getUnit().trim().toUpperCase() : "PCS";
+                if ("BOX".equals(u)) {
+                    pcs += it.getQty() * Math.max(1, p.getPackSize());
+                } else if (u.endsWith("KG")) {
+                    try {
+                        pcs += (int) Math.round(it.getQty() * Double.parseDouble(u.substring(0, u.length() - 2).trim()));
+                    } catch (NumberFormatException ex) { pcs += it.getQty(); }
+                } else if (u.endsWith("G")) {
+                    try {
+                        pcs += (int) Math.round(it.getQty() * (Double.parseDouble(u.substring(0, u.length() - 1).trim()) / 1000.0));
+                    } catch (NumberFormatException ex) { pcs += it.getQty(); }
+                } else {
+                    pcs += it.getQty();
+                }
             }
         }
         return pcs;
     }
 
-    /** Selling more than the stock is allowed (stock records can lag), but the cashier is told. */
+    private void openWeightAdjustForActiveItem() {
+        if (cartItems.isEmpty()) {
+            setStatus("Add a product to cart first, then adjust Kg / Grams / Price (F3).", false);
+            return;
+        }
+        SaleItem target = tableCart.getSelectionModel().getSelectedItem();
+        if (target == null) target = cartItems.get(cartItems.size() - 1);
+        openWeightAndRateDialog(target);
+    }
+
+    private void openWeightAndRateDialog(SaleItem item) {
+        if (item == null) return;
+        Product prod = productRepository.findById(item.getProductId()).orElse(null);
+        double catalogRate = prod != null
+                ? (isWholesaleMode && prod.getWholesaleRate() > 0 ? prod.getWholesaleRate() : prod.getSellingRate())
+                : item.getRate();
+        double catalogMrp = prod != null ? prod.getMrp() : item.getMrp();
+
+        Window owner = txtBarcodeOrCode != null && txtBarcodeOrCode.getScene() != null
+                ? txtBarcodeOrCode.getScene().getWindow() : null;
+        AppDialog dialog = new AppDialog(
+                owner,
+                "Weight (Kg / g) & Price Adjuster",
+                item.getProductName() + " · Base 1 Kg / 1 Pc Rate: " + FormatUtils.formatCurrency(catalogRate),
+                AppDialog.Size.MEDIUM
+        );
+
+        VBox content = new VBox(14);
+
+        TextField txtBaseRate = new TextField(FormatUtils.formatTwoDecimals(catalogRate).replace(",", ""));
+        TextField txtGrams = new TextField();
+        txtGrams.setPromptText("e.g. 100, 250, 500");
+        TextField txtUnitLabel = new TextField(item.getUnit() != null ? item.getUnit() : "PCS");
+        TextField txtQty = new TextField(String.valueOf(item.getQty()));
+        TextField txtLineRate = new TextField(FormatUtils.formatTwoDecimals(item.getRate()).replace(",", ""));
+        Label lblLineTotal = new Label("Line Total: " + FormatUtils.formatCurrency(item.getTotal()));
+        lblLineTotal.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: " + DesignTokens.SUCCESS + ";");
+
+        final double[] activeRatio = { 1.0 };
+        String curUnitU = item.getUnit() != null ? item.getUnit().trim().toUpperCase() : "PCS";
+        if (curUnitU.endsWith("KG")) {
+            try { activeRatio[0] = Double.parseDouble(curUnitU.substring(0, curUnitU.length() - 2).trim()); }
+            catch (NumberFormatException ignored) {}
+        } else if (curUnitU.endsWith("G")) {
+            try {
+                double gm = Double.parseDouble(curUnitU.substring(0, curUnitU.length() - 1).trim());
+                activeRatio[0] = gm / 1000.0;
+                txtGrams.setText(gm == Math.floor(gm) ? String.valueOf((int) gm) : String.valueOf(gm));
+            } catch (NumberFormatException ignored) {}
+        }
+        final boolean[] programmatic = { false };
+
+        Runnable refreshLineTotal = () -> {
+            try {
+                double r = Double.parseDouble(txtLineRate.getText().trim().replace(",", ""));
+                int q = Math.max(1, Integer.parseInt(txtQty.getText().trim()));
+                lblLineTotal.setText("Line Total: " + FormatUtils.formatCurrency(r * q));
+            } catch (Exception ignored) {
+                lblLineTotal.setText("Line Total: ₹0.00");
+            }
+        };
+
+        Runnable recalcFromRatio = () -> {
+            programmatic[0] = true;
+            try {
+                double base = Double.parseDouble(txtBaseRate.getText().trim().replace(",", ""));
+                double calc = Math.round(base * activeRatio[0] * 100.0) / 100.0;
+                txtLineRate.setText(String.format(Locale.ENGLISH, "%.2f", calc));
+                refreshLineTotal.run();
+            } catch (Exception ignored) {
+            } finally {
+                programmatic[0] = false;
+            }
+        };
+
+        FlowPane presetBar = new FlowPane(6, 6);
+        Object[][] presets = {
+                { "50 g", "50g", 0.05, "50" },
+                { "100 g", "100g", 0.10, "100" },
+                { "150 g", "150g", 0.15, "150" },
+                { "200 g", "200g", 0.20, "200" },
+                { "250 g (¼ Kg)", "250g", 0.25, "250" },
+                { "500 g (½ Kg)", "500g", 0.50, "500" },
+                { "750 g (¾ Kg)", "750g", 0.75, "750" },
+                { "1 Kg", "1kg", 1.00, "1000" },
+                { "1.5 Kg", "1.5kg", 1.50, "1500" },
+                { "2 Kg", "2kg", 2.00, "2000" },
+                { "5 Kg", "5kg", 5.00, "5000" },
+                { "1 Pc (Reset)", "PCS", 1.00, "" }
+        };
+        for (Object[] pDef : presets) {
+            Button btn = new Button((String) pDef[0]);
+            String uLbl = (String) pDef[1];
+            double ratio = (Double) pDef[2];
+            String gmStr = (String) pDef[3];
+            btn.getStyleClass().add("btn-primary-outline");
+            btn.setStyle("-fx-padding: 4px 10px; -fx-font-size: 12px; -fx-min-height: 30px;");
+            btn.setOnAction(ev -> {
+                programmatic[0] = true;
+                activeRatio[0] = ratio;
+                txtUnitLabel.setText(uLbl);
+                txtGrams.setText(gmStr);
+                programmatic[0] = false;
+                recalcFromRatio.run();
+                txtLineRate.requestFocus();
+                txtLineRate.selectAll();
+            });
+            presetBar.getChildren().add(btn);
+        }
+
+        txtBaseRate.textProperty().addListener((o, ov, nv) -> { if (!programmatic[0]) recalcFromRatio.run(); });
+        txtGrams.textProperty().addListener((o, ov, nv) -> {
+            if (programmatic[0] || nv == null || nv.isBlank()) return;
+            try {
+                double gm = Double.parseDouble(nv.trim());
+                if (gm > 0) {
+                    activeRatio[0] = gm / 1000.0;
+                    programmatic[0] = true;
+                    txtUnitLabel.setText(gm >= 1000 && gm % 1000 == 0
+                            ? ((int) (gm / 1000)) + "kg"
+                            : (gm == Math.floor(gm) ? ((int) gm) + "g" : gm + "g"));
+                    programmatic[0] = false;
+                    recalcFromRatio.run();
+                }
+            } catch (NumberFormatException ignored) {}
+        });
+        txtLineRate.textProperty().addListener((o, ov, nv) -> refreshLineTotal.run());
+        txtQty.textProperty().addListener((o, ov, nv) -> refreshLineTotal.run());
+
+        FormField fBase = new FormField("1 Kg / Base Rate (₹)", false, txtBaseRate);
+        FormField fGrams = new FormField("Custom Grams (g)", false, txtGrams);
+        FormField fUnit = new FormField("Unit / Weight Label", false, txtUnitLabel);
+        FormField fQty = new FormField("Qty (Packs)", false, txtQty);
+        FormField fPrice = new FormField("Final Unit Rate (₹)", true, txtLineRate);
+
+        FormSection secWeights = new FormSection("Quick Weight Presets", null, 1);
+        secWeights.add(presetBar, 0, 0);
+
+        FormSection secCustom = new FormSection("Custom Weight & Rate", null, 2);
+        secCustom.add(fBase, 0, 0)
+                 .add(fGrams, 1, 0)
+                 .add(fUnit, 0, 1)
+                 .add(fQty, 1, 1)
+                 .add(fPrice, 0, 2);
+
+        content.getChildren().addAll(secWeights, secCustom);
+        dialog.setContent(content);
+
+        Runnable doApply = () -> {
+            fPrice.clearError();
+            try {
+                double newRate = Double.parseDouble(txtLineRate.getText().trim().replace(",", ""));
+                int newQty = Math.max(1, Integer.parseInt(txtQty.getText().trim()));
+                if (newRate < 0) {
+                    fPrice.setError("Price cannot be negative.");
+                    return;
+                }
+                String newUnit = txtUnitLabel.getText().trim();
+                if (newUnit.isEmpty()) newUnit = "PCS";
+
+                item.setUnit(newUnit);
+                item.setQty(newQty);
+                item.setRate(newRate);
+                if (catalogMrp > 0) {
+                    double scaledMrp = Math.round(catalogMrp * activeRatio[0] * 100.0) / 100.0;
+                    item.setMrp(Math.max(newRate, scaledMrp));
+                } else {
+                    item.setMrp(newRate);
+                }
+                calculateItemRow(item);
+                tableCart.refresh();
+                recalculateTotals();
+                setStatus("Updated: " + item.getProductName() + " [" + newUnit + " × " + newQty + "] @ "
+                        + FormatUtils.formatCurrency(newRate), true);
+                dialog.closeForce();
+                if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
+            } catch (NumberFormatException ex) {
+                fPrice.setError("Enter valid numbers for Price and Qty.");
+            }
+        };
+
+        for (TextField tf : new TextField[] { txtBaseRate, txtGrams, txtUnitLabel, txtQty, txtLineRate }) {
+            SelectAllOnFocus.attach(tf);
+            tf.setOnAction(ev -> doApply.run());
+        }
+
+        dialog.getFooter().addLeft(lblLineTotal);
+        dialog.getFooter().addCancel("Cancel", dialog::closeForce);
+        dialog.getFooter().addPrimary("Apply to Bill", doApply);
+
+        Platform.runLater(() -> {
+            txtLineRate.requestFocus();
+            txtLineRate.selectAll();
+        });
+        dialog.showAndWait();
+    }
+
     private boolean warnIfOverStock(Product p) {
         int inCart = piecesInCart(p);
         if (inCart > p.getCurrentStock()) {
-            setStatus("Warning: " + p.getName() + " has only " + Math.max(0, p.getCurrentStock()) + " in stock, bill has " + inCart
-                    + ". Please check the shelf / update stock.", false);
+            setStatus("Warning: " + p.getName() + " has only " + Math.max(0, p.getCurrentStock())
+                    + " in stock, bill has " + inCart + ".", false);
             return true;
         }
         return false;
@@ -1199,17 +1527,13 @@ public class SalesBillingView {
 
     private void addProductToCartInternal(Product p, int qty, boolean isBox) {
         if (isBox && (p.getPackSize() <= 1 || p.getBoxSellingPrice() <= 0)) {
-            // No box rate configured: never bill a box at Rs.0, fall back to a single piece.
             isBox = false;
-            if (lblFeedbackStatus != null) {
-                lblFeedbackStatus.setText("No box rate set for " + p.getName() + " - added as piece. Set pack size & box rate in Products.");
-            }
+            setStatus("No box rate set for " + p.getName() + " — added as piece.", false);
         }
         boolean useWholesale = !isBox && isWholesaleMode && p.getWholesaleRate() > 0;
         String targetUnit = isBox ? "BOX" : (useWholesale ? "WS" : "PCS");
         double targetRate = isBox ? p.getBoxSellingPrice() : (useWholesale ? p.getWholesaleRate() : p.getSellingRate());
 
-        // If same product AND same unit is already in cart, increment quantity
         for (SaleItem item : cartItems) {
             if (item.getProductId() == p.getId() && targetUnit.equalsIgnoreCase(item.getUnit())) {
                 item.setQty(item.getQty() + qty);
@@ -1220,7 +1544,6 @@ public class SalesBillingView {
             }
         }
 
-        // Add new item row
         SaleItem item = new SaleItem();
         item.setProductId(p.getId());
         String displayName = p.getName();
@@ -1283,8 +1606,8 @@ public class SalesBillingView {
         }
 
         lblItemCount.setText("(" + totalItems + " items)");
-        lblSubtotal.setText("Subtotal: " + FormatUtils.formatCurrency(taxable));
-        lblGstTotal.setText("Tax / GST: " + FormatUtils.formatCurrency(tax));
+        lblSubtotal.setText("Taxable: " + FormatUtils.formatCurrency(taxable));
+        lblGstTotal.setText("GST (Incl. in MRP): " + FormatUtils.formatCurrency(tax));
         lblGrandTotal.setText(FormatUtils.formatCurrency(grandTotal));
         updatePointsLine();
     }
@@ -1294,89 +1617,74 @@ public class SalesBillingView {
     }
 
     // --------------------------------------------------------------------------
-    // PAYMENT POPUP (Grand Total, Tender & Change Calculator)
+    // PAYMENT & CHECKOUT DIALOG (Single Shared Finalization Path)
     // --------------------------------------------------------------------------
     private void openPaymentDialog() {
-        openPaymentDialog("CASH", false, false, true);
+        openPaymentDialog("CASH", false, false);
     }
 
-    private void openPaymentDialog(String defaultMethod, boolean precheckCredit, boolean precheckLoyalty, boolean printOnComplete) {
-        this.pendingPrintOnSave = printOnComplete;
+    private void openPaymentDialog(String defaultMethod, boolean precheckCredit, boolean precheckLoyalty) {
         if (cartItems.isEmpty()) {
-            AlertUtils.showWarning("Empty Cart", "Please scan or add products before making payment.");
-            txtBarcodeOrCode.requestFocus();
+            AlertUtils.showWarning("Empty Cart", "Please scan or add products before checkout.");
+            if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
             return;
         }
         if (!checkMobileForBill()) return;
 
         final double grandTotal = calculateGrandTotalValue();
 
-        // ---- Loyalty points for this customer (only for customers with a mobile number) ----
         LoyaltyService.Rules rules = LoyaltyService.loadRules();
         Customer pointsCustomer = findPointsCustomer();
         int balance = pointsCustomer != null ? LoyaltyService.getBalance(pointsCustomer.getId()) : 0;
-        if (isEditMode && editingSale != null && pointsCustomer != null && editingSale.getCustomerId() == pointsCustomer.getId()) {
-            // Editing: the old bill's points are given back before the new ones are applied.
+        if (isEditMode && editingSale != null && pointsCustomer != null
+                && editingSale.getCustomerId() == pointsCustomer.getId()) {
             balance += editingSale.getPointsRedeemed() - editingSale.getPointsEarned();
         }
         final int availablePoints = Math.max(0, balance);
         final int maxUse = LoyaltyService.maxRedeemable(availablePoints, grandTotal, rules);
-        final int[] pointsUsed = {0};
+        final int[] pointsUsed = { 0 };
 
-        Stage payStage = new Stage();
-        payStage.initModality(Modality.APPLICATION_MODAL);
-        payStage.setTitle("Payment - " + txtInvoiceNo.getText());
-        payStage.setResizable(false);
+        Window owner = txtBarcodeOrCode != null && txtBarcodeOrCode.getScene() != null
+                ? txtBarcodeOrCode.getScene().getWindow() : null;
+        AppDialog dialog = new AppDialog(
+                owner,
+                "Complete Payment",
+                "Invoice " + txtInvoiceNo.getText() + " · Verify payment method, loyalty points, and tender.",
+                AppDialog.Size.MEDIUM
+        );
 
         VBox content = new VBox(14);
-        content.setPadding(new Insets(20));
-        content.getStyleClass().add("dialog-body");
 
-        // Modern Modal Header (Icon + Title + Close X, matching clean card modal style)
-        HBox modalHeader = new HBox(10);
-        modalHeader.setAlignment(Pos.CENTER_LEFT);
-        StackPane payIcon = new StackPane(com.cooldrinks.erp.ui.IconFactory.createIcon("sales_card", "#2563EB", 0.8));
-        payIcon.setPrefSize(30, 30);
-        payIcon.setStyle("-fx-background-color: #EFF6FF; -fx-background-radius: 8px; -fx-border-color: #BFDBFE; -fx-border-radius: 8px;");
-        Label lblModalTitle = new Label("Complete Payment");
-        lblModalTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: #0F172A;");
-        Label lblBillSub = new Label(txtInvoiceNo.getText());
-        lblBillSub.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #64748B; -fx-background-color: #F1F5F9; -fx-padding: 2px 8px; -fx-background-radius: 10px;");
-        Region mhSp = new Region();
-        HBox.setHgrow(mhSp, Priority.ALWAYS);
-        Button btnCloseX = new Button("×");
-        btnCloseX.setStyle("-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 18px; -fx-font-weight: 700; -fx-padding: 0 6px; -fx-border-width: 0; -fx-cursor: hand;");
-        btnCloseX.setOnAction(e -> payStage.close());
-        modalHeader.getChildren().addAll(payIcon, lblModalTitle, lblBillSub, mhSp, btnCloseX);
-        content.getChildren().add(modalHeader);
-
+        // Payable Summary Banner
         VBox totalCard = new VBox(4);
         totalCard.setAlignment(Pos.CENTER);
-        totalCard.setPadding(new Insets(14));
-        totalCard.getStyleClass().add("pay-total-card");
+        totalCard.setStyle("-fx-background-color: " + DesignTokens.PRIMARY_LIGHT
+                + "; -fx-border-color: " + DesignTokens.PRIMARY_BORDER
+                + "; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 14px;");
 
-        Label lblTag = new Label("AMOUNT TO PAY");
-        lblTag.getStyleClass().add("pay-total-tag");
+        Label lblTag = new Label("AMOUNT PAYABLE");
+        lblTag.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: " + DesignTokens.PRIMARY + ";");
         Label lblAmt = new Label(FormatUtils.formatCurrency(grandTotal));
-        lblAmt.getStyleClass().add("pay-total-amount");
+        lblAmt.setStyle("-fx-font-size: 32px; -fx-font-weight: 900; -fx-text-fill: " + DesignTokens.TEXT_PRIMARY + ";");
         Label lblAmtNote = new Label("");
-        lblAmtNote.getStyleClass().add("pay-total-tag");
+        lblAmtNote.getStyleClass().add("text-caption");
         totalCard.getChildren().addAll(lblTag, lblAmt, lblAmtNote);
 
-        // ---- Points box ----
+        // Loyalty Points Section
         VBox pointsBox = new VBox(8);
-        pointsBox.getStyleClass().add("points-box");
+        pointsBox.getStyleClass().add("form-section-box");
         ToggleButton btnUsePoints = new ToggleButton("Use Points");
-        btnUsePoints.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #1D4ED8; -fx-border-color: #BFDBFE; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-size: 12px; -fx-font-weight: 700; -fx-padding: 5px 12px; -fx-cursor: hand;");
+        btnUsePoints.getStyleClass().add("btn-primary-outline");
         btnUsePoints.setMinWidth(Region.USE_PREF_SIZE);
 
         TextField txtPoints = new TextField(String.valueOf(maxUse));
         txtPoints.setPrefWidth(82);
         txtPoints.setAlignment(Pos.CENTER);
+        // Prevent pressing Enter inside txtPoints from submitting payment accidentally
+        txtPoints.setOnAction(javafx.event.Event::consume);
 
         Button btnMaxPoints = new Button("Max (" + maxUse + ")");
         btnMaxPoints.getStyleClass().add("btn-subtle");
-        btnMaxPoints.setStyle("-fx-font-size: 11px; -fx-padding: 4px 8px;");
         btnMaxPoints.setMinWidth(Region.USE_PREF_SIZE);
         btnMaxPoints.setOnAction(e -> {
             btnUsePoints.setSelected(true);
@@ -1384,57 +1692,49 @@ public class SalesBillingView {
         });
 
         Label lblPointsDiscount = new Label();
-        lblPointsDiscount.setStyle("-fx-font-size: 11.5px; -fx-font-weight: 700; -fx-text-fill: #059669;");
+        lblPointsDiscount.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + DesignTokens.SUCCESS + ";");
 
         Label lblEarnPreview = new Label();
-        lblEarnPreview.getStyleClass().add("points-earn-preview");
+        lblEarnPreview.getStyleClass().add("text-caption");
 
         boolean wholesaleBill = isWholesaleMode || hasWholesaleLines();
-        if (wholesaleBill) {
-            // Wholesale bills do not earn or redeem loyalty points
-        } else if (rules.enabled && pointsCustomer != null) {
-            Label lblBal = new Label(pointsCustomer.getName() + " has " + availablePoints + " points (worth "
+        if (!wholesaleBill && rules.enabled && pointsCustomer != null) {
+            Label lblBal = new Label(pointsCustomer.getName() + " has " + availablePoints + " pts (worth "
                     + FormatUtils.formatCurrency(availablePoints * rules.pointValue) + ")");
-            lblBal.getStyleClass().add("points-balance");
+            lblBal.setStyle("-fx-font-weight: 700; -fx-font-size: 12.5px; -fx-text-fill: " + DesignTokens.TEXT_PRIMARY + ";");
             pointsBox.getChildren().add(lblBal);
             if (maxUse > 0) {
                 HBox useRow = new HBox(8, btnUsePoints, txtPoints, btnMaxPoints, lblPointsDiscount);
                 useRow.setAlignment(Pos.CENTER_LEFT);
                 txtPoints.setDisable(true);
-                btnMaxPoints.setDisable(false);
                 pointsBox.getChildren().add(useRow);
             } else {
                 btnUsePoints.setDisable(true);
                 Label lblMin = new Label("No redeemable points available for this bill.");
-                lblMin.getStyleClass().add("points-hint");
-                HBox useRow = new HBox(8, btnUsePoints, lblMin);
-                useRow.setAlignment(Pos.CENTER_LEFT);
-                pointsBox.getChildren().add(useRow);
+                lblMin.getStyleClass().add("text-caption");
+                pointsBox.getChildren().add(new HBox(8, btnUsePoints, lblMin));
             }
             pointsBox.getChildren().add(lblEarnPreview);
-        } else if (rules.enabled && com.cooldrinks.erp.utils.MobileUtils.isValid(txtCustomerMobile.getText())) {
-            // New customer: saved together with this bill, so points start from this bill.
-            LoyaltyService.BillPointsBreakdown bd = LoyaltyService.previewBreakdown(new ArrayList<>(cartItems), grandTotal, grandTotal);
+        } else if (!wholesaleBill && rules.enabled && MobileUtils.isValid(txtCustomerMobile.getText())) {
+            LoyaltyService.BillPointsBreakdown bd = LoyaltyService.previewBreakdown(new ArrayList<>(cartItems),
+                    grandTotal, grandTotal);
             String note = bd.thresholdMet()
-                    ? "will be added to Customer Manager & earn +" + bd.awardedPoints() + " pts (" + bd.formatCategories() + ")."
-                    : "will be added to Customer Manager. Spend " + FormatUtils.formatCurrency(Math.max(0, bd.minBillAmount() - grandTotal))
-                        + " more (₹" + (int) bd.minBillAmount() + "+ bill) for category pts.";
-            Label lblNew = new Label("New customer: " + com.cooldrinks.erp.utils.MobileUtils.clean(txtCustomerMobile.getText()) + " " + note);
+                    ? "will be saved & earn +" + bd.awardedPoints() + " pts (" + bd.formatCategories() + ")."
+                    : "will be saved. Spend " + FormatUtils.formatCurrency(Math.max(0, bd.minBillAmount() - grandTotal))
+                            + " more for category pts.";
+            Label lblNew = new Label("New customer: " + MobileUtils.clean(txtCustomerMobile.getText()) + " " + note);
             lblNew.setWrapText(true);
-            lblNew.getStyleClass().add("points-balance");
-            btnUsePoints.setDisable(true);
-            pointsBox.getChildren().addAll(lblNew, btnUsePoints);
-        } else if (rules.enabled) {
-            btnUsePoints.setDisable(true);
-            Label lblHint = new Label("Enter customer mobile number to earn & use loyalty points.");
-            lblHint.getStyleClass().add("points-hint");
-            HBox useRow = new HBox(8, btnUsePoints, lblHint);
-            useRow.setAlignment(Pos.CENTER_LEFT);
-            pointsBox.getChildren().add(useRow);
+            lblNew.getStyleClass().add("text-caption");
+            pointsBox.getChildren().add(lblNew);
+        } else if (!wholesaleBill && rules.enabled) {
+            Label lblHint = new Label("Enter a customer mobile number on the top bar to earn & redeem loyalty points.");
+            lblHint.getStyleClass().add("text-caption");
+            pointsBox.getChildren().add(lblHint);
         }
 
-        Label lblMethodTag = new Label("PAYMENT METHOD:");
-        lblMethodTag.getStyleClass().add("form-label");
+        // Payment Method Selector
+        Label lblMethodTag = new Label("Payment Method");
+        lblMethodTag.getStyleClass().add("text-field-label");
 
         ToggleGroup methodGroup = new ToggleGroup();
         ToggleButton btnCash = new ToggleButton("CASH");
@@ -1443,7 +1743,6 @@ public class SalesBillingView {
         ToggleButton btnSplit = new ToggleButton("SPLIT");
         for (ToggleButton tb : List.of(btnCash, btnUpi, btnCard, btnSplit)) {
             tb.setToggleGroup(methodGroup);
-            tb.setPrefHeight(40);
             tb.setMaxWidth(Double.MAX_VALUE);
             HBox.setHgrow(tb, Priority.ALWAYS);
             tb.getStyleClass().add("pay-method-toggle");
@@ -1453,58 +1752,57 @@ public class SalesBillingView {
         else btnCash.setSelected(true);
         HBox methodBox = new HBox(8, btnCash, btnUpi, btnCard, btnSplit);
 
-        // Live UPI Scan & Pay QR box (visible when UPI / QR is selected)
-        com.cooldrinks.erp.model.CompanySettings upiCompany = new com.cooldrinks.erp.repository.SettingsRepository().getCompanySettings();
+        // Live UPI QR Card
+        CompanySettings upiCompany = new SettingsRepository().getCompanySettings();
         VBox upiQrCard = new VBox(6);
         upiQrCard.setAlignment(Pos.CENTER);
-        upiQrCard.setPadding(new Insets(10));
-        upiQrCard.setStyle("-fx-background-color: #F8FAFC; -fx-border-color: #BFDBFE; -fx-border-radius: 8px; -fx-background-radius: 8px;");
-        Label lblUpiHead = new Label("SBI Payments • Scan & Pay via UPI");
-        lblUpiHead.setStyle("-fx-font-size: 11.5px; -fx-font-weight: 800; -fx-text-fill: #1D4ED8;");
+        upiQrCard.setStyle("-fx-background-color: " + DesignTokens.BG_APP
+                + "; -fx-border-color: " + DesignTokens.PRIMARY_BORDER
+                + "; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 10px;");
+        Label lblUpiHead = new Label("Scan & Pay via UPI");
+        lblUpiHead.setStyle("-fx-font-size: 12px; -fx-font-weight: 800; -fx-text-fill: " + DesignTokens.PRIMARY + ";");
         StackPane upiQrHolder = new StackPane();
         Label lblUpiId = new Label("UPI ID: " + ReceiptPrinter.resolveUpiId(upiCompany));
-        lblUpiId.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #334155;");
+        lblUpiId.getStyleClass().add("text-caption");
         upiQrCard.getChildren().addAll(lblUpiHead, upiQrHolder, lblUpiId);
         boolean showUpiInitially = btnUpi.isSelected();
         upiQrCard.setVisible(showUpiInitially);
         upiQrCard.setManaged(showUpiInitially);
 
-        GridPane calcGrid = new GridPane();
-        calcGrid.setHgap(12);
-        calcGrid.setVgap(10);
-        Label lblRecTag = new Label("Amount Received (Rs.):");
-        lblRecTag.getStyleClass().add("form-label");
-        TextField txtReceived = new TextField(String.format("%.2f", grandTotal));
-        txtReceived.getStyleClass().add("pay-received-input");
-        Label lblChangeTag = new Label("Balance / Change to Return:");
-        lblChangeTag.getStyleClass().add("form-label");
-        Label lblChange = new Label("Rs. 0.00");
-        lblChange.getStyleClass().add("pay-change-ok");
-        calcGrid.add(lblRecTag, 0, 0);
-        calcGrid.add(txtReceived, 1, 0);
-        calcGrid.add(lblChangeTag, 0, 1);
-        calcGrid.add(lblChange, 1, 1);
+        // Amount Received & Balance Calculator
+        TextField txtReceived = new TextField(String.format(Locale.ENGLISH, "%.2f", grandTotal));
+        txtReceived.setStyle("-fx-font-size: 18px; -fx-font-weight: 800; -fx-min-height: 44px;");
+        SelectAllOnFocus.attach(txtReceived);
+        // Require explicit button click for payment confirmation (never accidental Enter submit)
+        txtReceived.setOnAction(javafx.event.Event::consume);
+        FormField fRec = new FormField("Amount Received (₹)", true, txtReceived);
+
+        Label lblChange = new Label("₹0.00");
+        lblChange.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: " + DesignTokens.SUCCESS + ";");
+        FormField fChange = new FormField("Change / Credit Due", false, lblChange);
+
+        FormSection calcSection = new FormSection("Tender & Balance", null, 2);
+        calcSection.add(fRec, 0, 0).add(fChange, 1, 0);
 
         HBox quickNotesBox = new HBox(8);
         quickNotesBox.setAlignment(Pos.CENTER_LEFT);
 
-        // Amount still to collect after points
-        java.util.function.DoubleSupplier due = () -> Math.max(0, grandTotal - pointsUsed[0] * rules.pointValue);
+        DoubleSupplier due = () -> Math.max(0, grandTotal - pointsUsed[0] * rules.pointValue);
 
         Runnable updateChange = () -> {
+            fRec.clearError();
             try {
                 double rec = Double.parseDouble(txtReceived.getText().trim());
                 double change = rec - due.getAsDouble();
-                lblChange.getStyleClass().removeAll("pay-change-ok", "pay-change-due");
                 if (change >= -0.005) {
-                    lblChange.setText(FormatUtils.formatCurrency(Math.max(0, change)));
-                    lblChange.getStyleClass().add("pay-change-ok");
+                    lblChange.setText("Change: " + FormatUtils.formatCurrency(Math.max(0, change)));
+                    lblChange.setStyle("-fx-font-size: 15px; -fx-font-weight: 800; -fx-text-fill: " + DesignTokens.SUCCESS + ";");
                 } else {
-                    lblChange.setText("Balance -> Customer Outstanding: " + FormatUtils.formatCurrency(Math.abs(change)));
-                    lblChange.getStyleClass().add("pay-change-due");
+                    lblChange.setText("Credit Due: " + FormatUtils.formatCurrency(Math.abs(change)));
+                    lblChange.setStyle("-fx-font-size: 15px; -fx-font-weight: 800; -fx-text-fill: " + DesignTokens.DANGER + ";");
                 }
             } catch (Exception ex) {
-                lblChange.setText("Rs. 0.00");
+                lblChange.setText("₹0.00");
             }
         };
         txtReceived.textProperty().addListener((obs, oldV, newV) -> updateChange.run());
@@ -1513,41 +1811,41 @@ public class SalesBillingView {
             double d = due.getAsDouble();
             lblAmt.setText(FormatUtils.formatCurrency(d));
             lblAmtNote.setText(pointsUsed[0] > 0
-                    ? "Bill " + FormatUtils.formatCurrency(grandTotal) + "  -  " + pointsUsed[0] + " points " + FormatUtils.formatCurrency(pointsUsed[0] * rules.pointValue)
+                    ? "Bill " + FormatUtils.formatCurrency(grandTotal) + " − " + pointsUsed[0] + " pts ("
+                            + FormatUtils.formatCurrency(pointsUsed[0] * rules.pointValue) + ")"
                     : "");
-            txtReceived.setText(String.format("%.2f", d));
+            txtReceived.setText(String.format(Locale.ENGLISH, "%.2f", d));
             ImageView qrIv = ReceiptPrinter.generateQrView(ReceiptPrinter.buildUpiPayload(upiCompany, d), 116);
             if (qrIv != null) upiQrHolder.getChildren().setAll(qrIv);
             else upiQrHolder.getChildren().clear();
+
             quickNotesBox.getChildren().clear();
-            java.util.LinkedHashSet<Integer> notes = new java.util.LinkedHashSet<>();
-            for (double note : new double[]{d, Math.ceil(d / 50) * 50, Math.ceil(d / 100) * 100, 500, 1000, 2000}) {
+            LinkedHashSet<Integer> notes = new LinkedHashSet<>();
+            for (double note : new double[] { d, Math.ceil(d / 50) * 50, Math.ceil(d / 100) * 100, 500, 1000, 2000 }) {
                 if (note >= d && note > 0) notes.add((int) Math.ceil(note));
             }
             for (int note : notes) {
-                Button btnNote = new Button("Rs. " + note);
-                btnNote.getStyleClass().addAll("btn-subtle", "btn-note");
-                btnNote.setOnAction(e -> txtReceived.setText(String.format("%.2f", (double) note)));
+                Button btnNote = new Button("₹" + note);
+                btnNote.getStyleClass().add("btn-subtle");
+                btnNote.setOnAction(e -> txtReceived.setText(String.format(Locale.ENGLISH, "%.2f", (double) note)));
                 quickNotesBox.getChildren().add(btnNote);
             }
-            Button btnCreditDue = new Button("Credit / Due (Rs. 0)");
-            btnCreditDue.getStyleClass().addAll("btn-subtle", "btn-note");
-            btnCreditDue.setStyle("-fx-background-color: #FEF2F2; -fx-text-fill: #DC2626; -fx-border-color: #FECACA;");
+            Button btnCreditDue = new Button("Credit / Due (₹0)");
+            btnCreditDue.getStyleClass().add("btn-danger");
             btnCreditDue.setOnAction(e -> txtReceived.setText("0.00"));
             quickNotesBox.getChildren().add(btnCreditDue);
+
             if (pointsCustomer != null && rules.enabled) {
                 LoyaltyService.BillPointsBreakdown bd = LoyaltyService.previewBreakdown(new ArrayList<>(cartItems), d, grandTotal);
                 String catStr = bd.formatCategories();
                 if (bd.thresholdMet()) {
                     int newTotal = Math.max(0, availablePoints - pointsUsed[0] + bd.awardedPoints());
-                    lblEarnPreview.setText("This bill earns +" + bd.awardedPoints() + " pts (" + catStr
-                            + ")  |  New Total: " + newTotal + " pts");
+                    lblEarnPreview.setText("Earns +" + bd.awardedPoints() + " pts (" + catStr + ") · New balance: " + newTotal + " pts");
                 } else if (bd.potentialPoints() > 0) {
                     double rem = Math.max(0, bd.minBillAmount() - grandTotal);
-                    lblEarnPreview.setText("Add " + FormatUtils.formatCurrency(rem) + " more (₹" + (int) bd.minBillAmount()
-                            + "+ bill) to earn +" + bd.potentialPoints() + " pts (" + catStr + ")");
+                    lblEarnPreview.setText("Add " + FormatUtils.formatCurrency(rem) + " more to earn +" + bd.potentialPoints() + " pts");
                 } else {
-                    lblEarnPreview.setText(hasWholesaleLines() ? "Wholesale items do not earn loyalty points." : "No category points for this bill.");
+                    lblEarnPreview.setText(hasWholesaleLines() ? "Wholesale items do not earn loyalty points." : "");
                 }
             }
             updateChange.run();
@@ -1556,19 +1854,16 @@ public class SalesBillingView {
         Runnable readPoints = () -> {
             int p = 0;
             if (btnUsePoints.isSelected()) {
-                try {
-                    p = Integer.parseInt(txtPoints.getText().trim());
-                } catch (Exception ignored) {}
+                try { p = Integer.parseInt(txtPoints.getText().trim()); }
+                catch (Exception ignored) {}
                 p = Math.max(0, Math.min(p, maxUse));
             }
             pointsUsed[0] = p;
             if (btnUsePoints.isSelected() && p > 0) {
                 btnUsePoints.setText("Using " + p + " pts");
-                btnUsePoints.setStyle("-fx-background-color: #059669; -fx-text-fill: #FFFFFF; -fx-border-color: #059669; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-size: 12px; -fx-font-weight: 700; -fx-padding: 5px 12px; -fx-cursor: hand;");
                 lblPointsDiscount.setText("-" + FormatUtils.formatCurrency(p * rules.pointValue));
             } else {
                 btnUsePoints.setText("Use Points");
-                btnUsePoints.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #1D4ED8; -fx-border-color: #BFDBFE; -fx-border-radius: 6px; -fx-background-radius: 6px; -fx-font-size: 12px; -fx-font-weight: 700; -fx-padding: 5px 12px; -fx-cursor: hand;");
                 lblPointsDiscount.setText("");
             }
             refreshAmounts.run();
@@ -1582,96 +1877,99 @@ public class SalesBillingView {
         });
         txtPoints.textProperty().addListener((obs, o, n) -> readPoints.run());
         refreshAmounts.run();
-        if (precheckLoyalty && maxUse > 0) {
-            btnUsePoints.setSelected(true);
-        }
-        if (precheckCredit) {
-            txtReceived.setText("0.00");
-        }
+        if (precheckLoyalty && maxUse > 0) btnUsePoints.setSelected(true);
+        if (precheckCredit) txtReceived.setText("0.00");
 
-        HBox actionRow = new HBox(10);
-        actionRow.setAlignment(Pos.CENTER_LEFT);
-        actionRow.setPadding(new Insets(6, 0, 0, 0));
-        Button btnCancel = new Button("Cancel");
-        btnCancel.setStyle("-fx-background-color: #FFFFFF; -fx-text-fill: #334155; -fx-border-color: #E2E8F0; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-font-weight: 700; -fx-padding: 10px 20px; -fx-cursor: hand;");
-        btnCancel.setOnAction(e -> payStage.close());
+        btnUpi.selectedProperty().addListener((obs, o, n) -> {
+            upiQrCard.setVisible(n);
+            upiQrCard.setManaged(n);
+            dialog.getStage().sizeToScene();
+        });
 
-        Button btnComplete = new Button(pendingPrintOnSave ? "Complete & Print Bill  >" : "Complete Bill  >");
-        btnComplete.getStyleClass().add("btn-pay-hero");
-        btnComplete.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(btnComplete, Priority.ALWAYS);
-        btnComplete.setOnAction(e -> {
+        content.getChildren().add(totalCard);
+        if (!pointsBox.getChildren().isEmpty()) content.getChildren().add(pointsBox);
+        content.getChildren().addAll(new VBox(6, lblMethodTag, methodBox), upiQrCard, calcSection, quickNotesBox);
+        dialog.setContent(content);
+
+        // Footer with Duplicate Submission Guard + Pay Without Print & Pay & Print
+        final boolean[] submitting = { false };
+        dialog.setBeforeCloseGuard(() -> !submitting[0]);
+
+        dialog.getFooter().addCancel("Cancel", dialog::requestClose);
+        Button btnPayNoPrint = dialog.getFooter().addSecondaryOutline("Pay Without Print", null);
+        Button btnPayPrint = dialog.getFooter().addPrimary("Pay & Print", null);
+        btnPayPrint.setGraphic(IconFactory.createIcon("receipt", "#FFFFFF", 0.72));
+
+        java.util.function.Consumer<Boolean> submitPayment = (Boolean printRequested) -> {
+            if (submitting[0]) return;
+            fRec.clearError();
+            double d = due.getAsDouble();
+            double received;
+            try {
+                received = Double.parseDouble(txtReceived.getText().trim());
+                if (Double.isNaN(received) || Double.isInfinite(received) || received < 0) {
+                    fRec.setError("Enter a valid non-negative amount.");
+                    txtReceived.requestFocus();
+                    return;
+                }
+            } catch (NumberFormatException ex) {
+                fRec.setError("Enter a valid number.");
+                txtReceived.requestFocus();
+                return;
+            }
+
             String selectedMethod = "CASH";
             if (btnUpi.isSelected()) selectedMethod = "UPI";
             else if (btnCard.isSelected()) selectedMethod = "CARD";
             else if (btnSplit.isSelected()) selectedMethod = "SPLIT";
 
-            double d = due.getAsDouble();
-            double received = d;
-            try {
-                received = Double.parseDouble(txtReceived.getText().trim());
-            } catch (Exception ignored) {}
-            // Only the amount kept counts as paid; extra cash is change returned to the customer.
             double paidMoney = Math.min(Math.max(0, received), d);
-
-            // Paying less = the rest is credit (added to the customer's account). Confirm it, and warn over the credit limit.
             double credit = Math.round((d - paidMoney) * 100.0) / 100.0;
             Customer creditCustomer = pointsCustomer != null
                     ? pointsCustomer
                     : (currentCustomer != null && !"WALK-IN".equalsIgnoreCase(currentCustomer.getCode()) ? currentCustomer : null);
+
             if (credit > 0.005 && !confirmCredit(credit, creditCustomer)) {
                 txtReceived.requestFocus();
                 return;
             }
 
+            submitting[0] = true;
+            btnPayNoPrint.setDisable(true);
+            btnPayPrint.setDisable(true);
+
             pendingCashReceived = Math.max(0, received);
-            boolean success = executeFinalizeBill(selectedMethod, paidMoney, grandTotal, (isWholesaleMode || hasWholesaleLines()) ? 0 : pointsUsed[0]);
+            boolean success = executeFinalizeBill(
+                    selectedMethod,
+                    paidMoney,
+                    grandTotal,
+                    (isWholesaleMode || hasWholesaleLines()) ? 0 : pointsUsed[0],
+                    printRequested
+            );
             if (success) {
-                payStage.close();
+                submitting[0] = false;
+                dialog.closeForce();
                 cartItems.clear();
                 recalculateTotals();
                 initDefaults();
-                txtBarcodeOrCode.requestFocus();
+                if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
+            } else {
+                submitting[0] = false;
+                btnPayNoPrint.setDisable(false);
+                btnPayPrint.setDisable(false);
             }
+        };
+
+        btnPayNoPrint.setOnAction(e -> submitPayment.accept(false));
+        btnPayPrint.setOnAction(e -> submitPayment.accept(true));
+
+        Platform.runLater(() -> {
+            txtReceived.requestFocus();
+            txtReceived.selectAll();
         });
-        actionRow.getChildren().addAll(btnCancel, btnComplete);
-
-        btnUpi.selectedProperty().addListener((obs, o, n) -> {
-            upiQrCard.setVisible(n);
-            upiQrCard.setManaged(n);
-            payStage.sizeToScene();
-        });
-
-        content.getChildren().add(totalCard);
-        if (!pointsBox.getChildren().isEmpty()) content.getChildren().add(pointsBox);
-        content.getChildren().addAll(lblMethodTag, methodBox, upiQrCard, calcGrid, quickNotesBox, actionRow);
-
-        ScrollPane payScroll = new ScrollPane(content);
-        payScroll.setFitToWidth(true);
-        payScroll.setStyle("-fx-background-color: #FFFFFF; -fx-background: #FFFFFF; -fx-border-width: 0; -fx-padding: 0;");
-
-        Scene scene = new Scene(payScroll, 540, pointsBox.getChildren().isEmpty() ? 520 : 620);
-        try {
-            scene.getStylesheets().add(getClass().getResource("/css/styles.css").toExternalForm());
-        } catch (Exception ignored) {}
-
-        scene.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.ESCAPE) {
-                payStage.close();
-            } else if (e.getCode() == KeyCode.ENTER) {
-                btnComplete.fire();
-            }
-        });
-
-        payStage.setScene(scene);
-        Platform.runLater(txtReceived::requestFocus);
-        payStage.showAndWait();
+        dialog.showAndWait();
     }
 
-    /**
-     * When Settings say a mobile number is required, a bill cannot be paid without a valid
-     * 10-digit number. Editing an old walk-in bill is allowed (it was made before the rule).
-     */
     private boolean checkMobileForBill() {
         if (!settingsRepository.getCompanySettings().isMobileRequired()) return true;
         if (isEditMode && editingSale != null) {
@@ -1682,20 +1980,21 @@ public class SalesBillingView {
             }
         }
         String mob = txtCustomerMobile.getText().trim();
-        if (com.cooldrinks.erp.utils.MobileUtils.isValid(mob)) {
-            txtCustomerMobile.getStyleClass().remove("input-error");
+        if (MobileUtils.isValid(mob)) {
+            txtCustomerMobile.getStyleClass().remove("field-error");
             return true;
         }
         setStatus(mob.isEmpty()
                 ? "Enter customer's 10-digit mobile number to complete the bill"
-                : "Mobile number " + mob + " is not valid. It must be 10 digits starting with 6, 7, 8 or 9", false);
-        if (!txtCustomerMobile.getStyleClass().contains("input-error")) txtCustomerMobile.getStyleClass().add("input-error");
+                : "Mobile number " + mob + " must be 10 digits starting with 6–9", false);
+        if (!txtCustomerMobile.getStyleClass().contains("field-error")) {
+            txtCustomerMobile.getStyleClass().add("field-error");
+        }
         txtCustomerMobile.requestFocus();
         txtCustomerMobile.selectAll();
         return false;
     }
 
-    /** The customer typed in the mobile box, if they can earn/use points (not walk-in). */
     private Customer findPointsCustomer() {
         String mob = txtCustomerMobile != null ? txtCustomerMobile.getText().trim() : "";
         if (mob.isEmpty()) return null;
@@ -1705,15 +2004,11 @@ public class SalesBillingView {
         return null;
     }
 
-    private boolean executeFinalizeBill(String paymentType, double paidAmount, double grandTotal) {
-        return executeFinalizeBill(paymentType, paidAmount, grandTotal, 0);
-    }
-
     /**
-     * Saves the bill. paidAmount = money collected (never more than the amount due);
-     * pointsRedeemed = loyalty points used as part payment.
+     * Single shared transaction path for both "Pay & Print" and "Pay Without Print".
      */
-    private boolean executeFinalizeBill(String paymentType, double paidAmount, double grandTotal, int pointsRedeemed) {
+    private boolean executeFinalizeBill(String paymentType, double paidAmount, double grandTotal,
+                                        int pointsRedeemed, boolean printRequested) {
         if (!checkMobileForBill()) return false;
         try {
             String cName = (txtCustomerName != null && !txtCustomerName.getText().trim().isEmpty())
@@ -1722,7 +2017,6 @@ public class SalesBillingView {
             String cMobile = (txtCustomerMobile != null) ? txtCustomerMobile.getText().trim() : "";
 
             Customer resolvedCustomer = customerRepository.findOrCreateByMobileAndName(cMobile, cName);
-            // Name left empty with a mobile number: the bill shows the saved customer's name (e.g. "Customer 3393").
             if (resolvedCustomer != null && !cMobile.isEmpty() && "Walk-in Customer".equals(cName)) {
                 cName = resolvedCustomer.getName();
             }
@@ -1759,7 +2053,9 @@ public class SalesBillingView {
             sale.setPaidAmount(paidTotal);
             sale.setBalanceAmount(Math.max(0, grandTotal - paidTotal));
             sale.setStatus(sale.getBalanceAmount() <= 0.01 ? "PAID" : "PARTIAL");
-            sale.setCreatedBy(AuthenticationService.getCurrentUser() != null ? AuthenticationService.getCurrentUser().getUsername() : "cashier");
+            sale.setCreatedBy(AuthenticationService.getCurrentUser() != null
+                    ? AuthenticationService.getCurrentUser().getUsername()
+                    : "cashier");
             sale.setItems(new ArrayList<>(cartItems));
 
             boolean ok;
@@ -1771,10 +2067,11 @@ public class SalesBillingView {
             }
 
             if (ok) {
-                afterBillSaved(sale);
+                afterBillSaved(sale, printRequested);
                 return true;
             } else {
-                AlertUtils.showError("Save Failed", "Could not complete invoice: " + salesRepository.getLastErrorMessage());
+                AlertUtils.showError("Save Failed",
+                        "Could not complete invoice: " + salesRepository.getLastErrorMessage());
                 return false;
             }
         } catch (Exception ex) {
@@ -1783,36 +2080,34 @@ public class SalesBillingView {
         }
     }
 
-    /**
-     * After a bill is saved: show a short green message (no pop-up to close, so the next
-     * customer can be billed straight away), print the receipt if auto-print is on, and
-     * leave edit mode so the next bill is a new one.
-     */
-    private void afterBillSaved(Sale sale) {
+    private void afterBillSaved(Sale sale, boolean printRequested) {
         lastInvoiceNo = sale.getInvoiceNo();
-        StringBuilder msg = new StringBuilder("Bill " + sale.getInvoiceNo() + " saved  -  "
+        StringBuilder msg = new StringBuilder("Bill " + sale.getInvoiceNo() + " saved — "
                 + FormatUtils.formatCurrency(sale.getGrandTotal()));
-        if (sale.getPointsRedeemed() > 0) {
-            msg.append("  |  Points used: ").append(sale.getPointsRedeemed());
-        }
+        if (sale.getPointsRedeemed() > 0) msg.append(" · Points used: ").append(sale.getPointsRedeemed());
         if (sale.getPointsEarned() > 0 || sale.getPointsRedeemed() > 0) {
-            msg.append("  |  Points earned: ").append(sale.getPointsEarned())
-               .append("  |  Balance: ").append(sale.getPointsBalance());
+            msg.append(" · Earned: ").append(sale.getPointsEarned())
+               .append(" · Balance: ").append(sale.getPointsBalance());
         }
 
-        CompanySettings company = settingsRepository.getCompanySettings();
-        boolean shouldPrint = company.isAutoPrint() || pendingPrintOnSave;
-        pendingPrintOnSave = false;
-        if (shouldPrint) {
+        if (printRequested) {
             ReceiptPrinter.Result r = printReceipt(lastInvoiceNo, false);
-            msg.append(r.ok() ? "  |  Printed" : "  |  Not printed: " + r.message());
+            if (r.ok()) {
+                msg.append(" · Printed");
+                setStatus(msg.toString(), true);
+                Notification.success("Bill " + lastInvoiceNo + " saved & printed.");
+            } else {
+                msg.append(" · Print failed: ").append(r.message()).append(" (Press F9 to retry)");
+                setStatus(msg.toString(), false);
+                Notification.warning("Bill " + lastInvoiceNo + " saved, but printer failed (" + r.message() + "). Press F9 to reprint.");
+            }
         } else {
-            msg.append("  |  F9 = print receipt");
+            msg.append(" · Saved without print (F9 to print later)");
+            setStatus(msg.toString(), true);
+            Notification.success("Bill " + lastInvoiceNo + " saved without print.");
         }
-        setStatus(msg.toString(), true);
 
         if (isEditMode) {
-            // The edited bill is done: go back to the bill list instead of re-loading it.
             isEditMode = false;
             editingSale = null;
             Platform.runLater(mainLayout::loadSalesListView);
@@ -1823,23 +2118,23 @@ public class SalesBillingView {
         if (invoiceNo == null) return new ReceiptPrinter.Result(false, "No bill yet.");
         Optional<Sale> saved = salesRepository.getSaleByInvoiceNo(invoiceNo);
         if (saved.isEmpty()) return new ReceiptPrinter.Result(false, "Bill " + invoiceNo + " not found.");
-        javafx.stage.Window owner = txtBarcodeOrCode != null && txtBarcodeOrCode.getScene() != null
+        Window owner = txtBarcodeOrCode != null && txtBarcodeOrCode.getScene() != null
                 ? txtBarcodeOrCode.getScene().getWindow() : null;
         return ReceiptPrinter.print(saved.get(), owner, askPrinter);
     }
 
     private void reprintLastBill() {
         if (lastInvoiceNo == null) {
-            setStatus("No bill completed yet on this screen. Old bills can be printed from Bill History.", false);
+            setStatus("No bill completed yet on this screen. Older bills are in Sales History.", false);
             return;
         }
         ReceiptPrinter.Result r = printReceipt(lastInvoiceNo, false);
-        setStatus((r.ok() ? "Receipt: " : "Could not print ") + lastInvoiceNo + (r.ok() ? " (" + r.message() + ")" : ": " + r.message()), r.ok());
+        setStatus((r.ok() ? "Reprinted: " : "Print failed: ") + lastInvoiceNo + " (" + r.message() + ")", r.ok());
     }
 
     private void openLastBillPdf() {
         if (lastInvoiceNo == null) {
-            setStatus("No bill completed yet on this screen. Old bills can be opened as PDF from History.", false);
+            setStatus("No bill completed yet on this screen. Older bills are in Sales History.", false);
             return;
         }
         Optional<Sale> saved = salesRepository.getSaleByInvoiceNo(lastInvoiceNo);
@@ -1847,7 +2142,7 @@ public class SalesBillingView {
             setStatus("Bill " + lastInvoiceNo + " not found.", false);
             return;
         }
-        javafx.stage.Window owner = txtBarcodeOrCode != null && txtBarcodeOrCode.getScene() != null
+        Window owner = txtBarcodeOrCode != null && txtBarcodeOrCode.getScene() != null
                 ? txtBarcodeOrCode.getScene().getWindow() : null;
         ReceiptPrinter.Result r = ReceiptPrinter.openPdf(saved.get(), owner);
         setStatus(r.message(), r.ok());
@@ -1856,8 +2151,8 @@ public class SalesBillingView {
     private void setStatus(String text, boolean good) {
         if (lblFeedbackStatus == null) return;
         lblFeedbackStatus.setText(text);
-        lblFeedbackStatus.getStyleClass().removeAll("status-good", "status-bad");
-        lblFeedbackStatus.getStyleClass().add(good ? "status-good" : "status-bad");
+        lblFeedbackStatus.getStyleClass().removeAll("status-bar-ok", "status-bar-bad", "status-bar-muted");
+        lblFeedbackStatus.getStyleClass().add(good ? "status-bar-ok" : "status-bar-bad");
     }
 
     private boolean hasWholesaleLines() {
@@ -1868,7 +2163,6 @@ public class SalesBillingView {
         return isBox ? p.getMrp() * Math.max(1, p.getPackSize()) : p.getMrp();
     }
 
-    /** "⭐ Name: 120 pts (worth Rs.120) | This bill earns 8 pts" under the bill total. */
     private void updatePointsLine() {
         if (lblPointsLine == null) return;
         LoyaltyService.Rules rules = LoyaltyService.loadRules();
@@ -1896,42 +2190,41 @@ public class SalesBillingView {
         if (savedCustomer) {
             int bal = LoyaltyService.getBalance(currentCustomer.getId());
             int nextBal = bal + bd.awardedPoints();
-            text = "⭐ " + currentCustomer.getName() + " Prev: " + bal + " pts"
-                    + (bd.awardedPoints() > 0 ? " + " + bd.awardedPoints() + " = " + nextBal + " pts (" + catInfo + ")" : "   |   " + earnText);
-        } else if (txtCustomerMobile != null && com.cooldrinks.erp.utils.MobileUtils.isValid(txtCustomerMobile.getText())) {
-            text = "⭐ New customer   |   " + earnText;
+            text = currentCustomer.getName() + " Prev: " + bal + " pts"
+                    + (bd.awardedPoints() > 0 ? " + " + bd.awardedPoints() + " = " + nextBal + " pts (" + catInfo + ")"
+                            : " · " + earnText);
+        } else if (txtCustomerMobile != null && MobileUtils.isValid(txtCustomerMobile.getText())) {
+            text = "New customer · " + earnText;
         } else {
-            text = "⭐ Enter 10-digit mobile for points   |   " + earnText;
+            text = "Enter 10-digit mobile for points · " + earnText;
         }
         lblPointsLine.setText(text);
         lblPointsLine.setVisible(true);
         lblPointsLine.setManaged(true);
     }
 
-    /**
-     * Credit (customer pays later): confirm, show the new balance due, and warn when it goes over
-     * the customer's credit limit. A new customer is created with the bill, so the mobile is needed.
-     */
     private boolean confirmCredit(double credit, Customer customer) {
-        String cleanMob = txtCustomerMobile != null ? com.cooldrinks.erp.utils.MobileUtils.clean(txtCustomerMobile.getText()) : "";
+        String cleanMob = txtCustomerMobile != null ? MobileUtils.clean(txtCustomerMobile.getText()) : "";
         boolean hasMobile = cleanMob.length() == 10 && !"9999999999".equals(cleanMob);
         String who = customer != null ? customer.getName()
                 : (hasMobile ? "new customer " + cleanMob : null);
         if (who == null) {
-            AlertUtils.showWarning("Credit Needs Mobile", "To give credit (pay later), enter the customer's 10-digit mobile number or select a saved customer so the balance can be tracked in Customers > Outstanding.");
+            AlertUtils.showWarning("Credit Needs Mobile",
+                    "To give credit (pay later), enter the customer's 10-digit mobile number or select a saved customer.");
             return false;
         }
         StringBuilder msg = new StringBuilder("Customer pays " + FormatUtils.formatCurrency(credit) + " later.\n"
-                + "This amount will be added to " + who + "'s balance due.");
+                + "Added to " + who + "'s balance due.");
         if (customer != null) {
-            double before = new com.cooldrinks.erp.repository.AccountsRepository().getCustomerOutstanding(customer.getId());
+            double before = accountsRepository.getCustomerOutstanding(customer.getId());
             if (isEditMode && editingSale != null && editingSale.getCustomerId() == customer.getId()) {
-                before -= editingSale.getBalanceAmount(); // the old bill's due is replaced by this one
+                before -= editingSale.getBalanceAmount();
             }
             double after = Math.max(0, before) + credit;
             msg.append("\nBalance due after this bill: ").append(FormatUtils.formatCurrency(after));
             if (customer.getCreditLimit() > 0 && after > customer.getCreditLimit() + 0.005) {
-                msg.append("\n\nWarning: This is MORE than the credit limit of ").append(FormatUtils.formatCurrency(customer.getCreditLimit())).append(".");
+                msg.append("\n\nWarning: Exceeds credit limit of ")
+                   .append(FormatUtils.formatCurrency(customer.getCreditLimit())).append(".");
             }
         }
         msg.append("\n\nContinue?");
@@ -1958,13 +2251,11 @@ public class SalesBillingView {
                 } else {
                     missingWs++;
                 }
-            } else {
-                if ("WS".equalsIgnoreCase(item.getUnit())) {
-                    item.setUnit("PCS");
-                    item.setRate(prod.getSellingRate());
-                    calculateItemRow(item);
-                    updated++;
-                }
+            } else if ("WS".equalsIgnoreCase(item.getUnit())) {
+                item.setUnit("PCS");
+                item.setRate(prod.getSellingRate());
+                calculateItemRow(item);
+                updated++;
             }
         }
         renderProductGrid();
@@ -1972,10 +2263,10 @@ public class SalesBillingView {
         recalculateTotals();
         if (wholesale) {
             String note = updated > 0 ? " (" + updated + " item(s) updated)" : "";
-            if (missingWs > 0) note += "  |  " + missingWs + " item(s) have no wholesale rate (kept retail)";
-            setStatus("WHOLESALE price mode ON" + note, true);
+            if (missingWs > 0) note += " · " + missingWs + " item(s) kept retail";
+            setStatus("Wholesale price mode ON" + note, true);
         } else {
-            setStatus("RETAIL price mode ON", true);
+            setStatus("Retail price mode ON", true);
         }
         if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
     }
@@ -1985,19 +2276,16 @@ public class SalesBillingView {
             openPaymentDialog();
             event.consume();
         } else if (event.getCode() == KeyCode.F4) {
-            if (isWholesaleMode && btnRetailMode != null) {
-                btnRetailMode.setSelected(true);
-            } else if (!isWholesaleMode && btnWholesaleMode != null) {
-                btnWholesaleMode.setSelected(true);
-            }
+            if (isWholesaleMode && btnRetailMode != null) btnRetailMode.setSelected(true);
+            else if (!isWholesaleMode && btnWholesaleMode != null) btnWholesaleMode.setSelected(true);
             event.consume();
         } else if (event.getCode() == KeyCode.F9) {
             reprintLastBill();
             event.consume();
-        } else if (event.getCode() == KeyCode.F2) {
-            if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
+        } else if (event.getCode() == KeyCode.F3) {
+            openWeightAdjustForActiveItem();
             event.consume();
-        } else if (event.getCode() == KeyCode.F1) {
+        } else if (event.getCode() == KeyCode.F2 || event.getCode() == KeyCode.F1) {
             if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
             event.consume();
         }

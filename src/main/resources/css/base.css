@@ -1,0 +1,88 @@
+/* Base Workspace, Cards & Accessible Visible Scrollbars */
+.root {
+    -fx-font-family: "System";
+    -fx-font-size: 13.5px;
+    -fx-font-smoothing-type: lcd;
+    -fx-background-color: -pos-bg;
+    -fx-text-fill: -pos-text;
+}
+
+.app-workspace {
+    -fx-background-color: -pos-bg;
+}
+
+.surface-card {
+    -fx-background-color: -pos-surface;
+    -fx-background-radius: 8px;
+    -fx-border-color: -pos-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+    -fx-padding: 16px;
+}
+
+.surface-card-compact {
+    -fx-background-color: -pos-surface;
+    -fx-background-radius: 8px;
+    -fx-border-color: -pos-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+    -fx-padding: 12px 16px;
+}
+
+.secondary-surface {
+    -fx-background-color: -pos-surface-secondary;
+    -fx-background-radius: 8px;
+    -fx-border-color: -pos-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+}
+
+/* Visible, clean desktop scrollbars (replaces hidden 0px scrollbars) */
+.scroll-pane {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar:vertical,
+.scroll-bar:horizontal {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar:vertical {
+    -fx-pref-width: 10px;
+}
+
+.scroll-bar:horizontal {
+    -fx-pref-height: 10px;
+}
+
+.scroll-bar .track {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: #CBD5E1;
+    -fx-background-radius: 999px;
+    -fx-background-insets: 2px;
+}
+
+.scroll-bar .thumb:hover {
+    -fx-background-color: #94A3B8;
+}
+
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-padding: 0;
+    -fx-pref-width: 0;
+    -fx-pref-height: 0;
+}
+
+.scroll-bar .increment-arrow,
+.scroll-bar .decrement-arrow {
+    -fx-shape: "";
+    -fx-padding: 0;
+}

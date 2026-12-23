@@ -12,7 +12,6 @@ import org.slf4j.LoggerFactory;
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -62,15 +61,18 @@ public class ReportRepository {
             ResultSet rs7c = stmt.executeQuery("SELECT COALESCE(SUM(CASE WHEN current_stock > 0 THEN current_stock * (CASE WHEN mrp > 0 THEN mrp ELSE selling_rate END) ELSE 0 END), 0) FROM products WHERE active = 1;");
             if (rs7c.next()) m.setStockValueMrp(rs7c.getDouble(1));
 
-            // 8. Cash in hand
+            // 8. Cash in hand & 9. Bank balance (from persistent editable Balance Sheet config)
+            BalanceSheetConfig bsCfg = getBalanceSheetConfig(conn);
             ResultSet rs8 = stmt.executeQuery("SELECT COALESCE(SUM(paid_amount), 0) FROM sales WHERE payment_type = 'CASH' AND invoice_date = '" + today + "';");
             double cashIn = rs8.next() ? rs8.getDouble(1) : 0;
             ResultSet rs8b = stmt.executeQuery("SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE payment_mode = 'CASH' AND expense_date = '" + today + "';");
             double cashOut = rs8b.next() ? rs8b.getDouble(1) : 0;
-            m.setCashInHand(Math.max(15000, 42500 + cashIn - cashOut)); // Real-time calculation with base float
-
-            // 9. Bank balance
-            m.setBankBalance(185400.0);
+            if ("EXACT".equalsIgnoreCase(bsCfg.getCashMode())) {
+                m.setCashInHand(bsCfg.getCashInHand());
+            } else {
+                m.setCashInHand(Math.max(0, bsCfg.getCashInHand() + cashIn - cashOut));
+            }
+            m.setBankBalance(bsCfg.getBankBalance());
 
             // 10. Low Stock Items count
             ResultSet rs9 = stmt.executeQuery("SELECT COUNT(*) FROM products WHERE current_stock <= min_stock AND active = 1;");
@@ -405,7 +407,9 @@ public class ReportRepository {
             double netMargin = fs.getGrossSales() > 0 ? (netProfit / fs.getGrossSales()) * 100.0 : 0.0;
             fs.setNetProfitMargin(netMargin);
 
-            // 5. Balance Sheet Indicators
+            // 5. Balance Sheet Indicators (live + optional user overrides from balance_sheet_config)
+            BalanceSheetConfig bsCfg = getBalanceSheetConfig(conn);
+
             // Customer Receivables
             ResultSet rsRec = stmt.executeQuery("SELECT COALESCE(SUM(debit - credit), 0) FROM customer_ledger;");
             double rec = rsRec.next() ? rsRec.getDouble(1) : 0;
@@ -413,7 +417,7 @@ public class ReportRepository {
                 ResultSet rsRecAlt = stmt.executeQuery("SELECT COALESCE(SUM(opening_balance), 0) FROM customers;");
                 rec = rsRecAlt.next() ? rsRecAlt.getDouble(1) : 0;
             }
-            fs.setCustomerReceivables(rec);
+            fs.setCustomerReceivables(bsCfg.getReceivablesOverride() >= 0 ? bsCfg.getReceivablesOverride() : rec);
 
             // Supplier Payables
             ResultSet rsPay = stmt.executeQuery("SELECT COALESCE(SUM(credit - debit), 0) FROM supplier_ledger;");
@@ -422,13 +426,20 @@ public class ReportRepository {
                 ResultSet rsPayAlt = stmt.executeQuery("SELECT COALESCE(SUM(opening_balance), 0) FROM suppliers;");
                 pay = rsPayAlt.next() ? rsPayAlt.getDouble(1) : 0;
             }
-            fs.setSupplierPayables(pay);
+            fs.setSupplierPayables(bsCfg.getPayablesOverride() >= 0 ? bsCfg.getPayablesOverride() : pay);
 
             // Stock Valuation
+            double liveStock = 0;
             ResultSet rsStock = stmt.executeQuery("SELECT COALESCE(SUM(current_stock * purchase_rate), 0) FROM products WHERE active = 1 AND current_stock > 0;");
             if (rsStock.next()) {
-                fs.setStockValuation(rsStock.getDouble(1));
+                liveStock = rsStock.getDouble(1);
             }
+            fs.setStockValuation(bsCfg.getStockOverride() >= 0 ? bsCfg.getStockOverride() : liveStock);
+
+            fs.setOtherAssetsLabel(bsCfg.getOtherAssetsLabel());
+            fs.setOtherAssetsAmount(bsCfg.getOtherAssetsAmount());
+            fs.setOtherLiabilitiesLabel(bsCfg.getOtherLiabilitiesLabel());
+            fs.setOtherLiabilitiesAmount(bsCfg.getOtherLiabilitiesAmount());
 
             // Cash in hand & bank balance
             DashboardMetrics m = getDashboardMetrics();
@@ -439,6 +450,113 @@ public class ReportRepository {
             logger.error("Error generating financial summary report", e);
         }
         return fs;
+    }
+
+    // --- EDITABLE BALANCE SHEET CONFIG ---
+    public static class BalanceSheetConfig {
+        private String cashMode = "AUTO_PLUS_TODAY"; // EXACT or AUTO_PLUS_TODAY
+        private double cashInHand = 0.0;
+        private double bankBalance = 0.0;
+        private String otherAssetsLabel = "Shop Equipment, Furniture & Deposits";
+        private double otherAssetsAmount = 0.0;
+        private String otherLiabilitiesLabel = "Loans & Other Payables";
+        private double otherLiabilitiesAmount = 0.0;
+        private double receivablesOverride = -1.0;
+        private double stockOverride = -1.0;
+        private double payablesOverride = -1.0;
+
+        public String getCashMode() { return cashMode; }
+        public void setCashMode(String cashMode) { this.cashMode = cashMode; }
+        public double getCashInHand() { return cashInHand; }
+        public void setCashInHand(double cashInHand) { this.cashInHand = cashInHand; }
+        public double getBankBalance() { return bankBalance; }
+        public void setBankBalance(double bankBalance) { this.bankBalance = bankBalance; }
+        public String getOtherAssetsLabel() { return otherAssetsLabel; }
+        public void setOtherAssetsLabel(String otherAssetsLabel) { this.otherAssetsLabel = otherAssetsLabel; }
+        public double getOtherAssetsAmount() { return otherAssetsAmount; }
+        public void setOtherAssetsAmount(double otherAssetsAmount) { this.otherAssetsAmount = otherAssetsAmount; }
+        public String getOtherLiabilitiesLabel() { return otherLiabilitiesLabel; }
+        public void setOtherLiabilitiesLabel(String otherLiabilitiesLabel) { this.otherLiabilitiesLabel = otherLiabilitiesLabel; }
+        public double getOtherLiabilitiesAmount() { return otherLiabilitiesAmount; }
+        public void setOtherLiabilitiesAmount(double otherLiabilitiesAmount) { this.otherLiabilitiesAmount = otherLiabilitiesAmount; }
+        public double getReceivablesOverride() { return receivablesOverride; }
+        public void setReceivablesOverride(double receivablesOverride) { this.receivablesOverride = receivablesOverride; }
+        public double getStockOverride() { return stockOverride; }
+        public void setStockOverride(double stockOverride) { this.stockOverride = stockOverride; }
+        public double getPayablesOverride() { return payablesOverride; }
+        public void setPayablesOverride(double payablesOverride) { this.payablesOverride = payablesOverride; }
+    }
+
+    public BalanceSheetConfig getBalanceSheetConfig() {
+        try (Connection conn = DatabaseManager.getConnection()) {
+            return getBalanceSheetConfig(conn);
+        } catch (SQLException e) {
+            logger.error("Error loading balance_sheet_config", e);
+            return new BalanceSheetConfig();
+        }
+    }
+
+    private BalanceSheetConfig getBalanceSheetConfig(Connection conn) {
+        BalanceSheetConfig cfg = new BalanceSheetConfig();
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT * FROM balance_sheet_config WHERE id = 1;")) {
+            if (rs.next()) {
+                cfg.setCashMode(rs.getString("cash_mode"));
+                cfg.setCashInHand(rs.getDouble("cash_in_hand"));
+                cfg.setBankBalance(rs.getDouble("bank_balance"));
+                String oal = rs.getString("other_assets_label");
+                if (oal != null && !oal.isBlank()) cfg.setOtherAssetsLabel(oal);
+                cfg.setOtherAssetsAmount(rs.getDouble("other_assets_amount"));
+                String oll = rs.getString("other_liabilities_label");
+                if (oll != null && !oll.isBlank()) cfg.setOtherLiabilitiesLabel(oll);
+                cfg.setOtherLiabilitiesAmount(rs.getDouble("other_liabilities_amount"));
+                cfg.setReceivablesOverride(rs.getDouble("receivables_override"));
+                cfg.setStockOverride(rs.getDouble("stock_override"));
+                cfg.setPayablesOverride(rs.getDouble("payables_override"));
+            }
+        } catch (SQLException ignored) {}
+        return cfg;
+    }
+
+    public boolean saveBalanceSheetConfig(BalanceSheetConfig cfg) {
+        String sql = """
+            INSERT INTO balance_sheet_config (
+                id, cash_mode, cash_in_hand, bank_balance,
+                other_assets_label, other_assets_amount,
+                other_liabilities_label, other_liabilities_amount,
+                receivables_override, stock_override, payables_override,
+                updated_at
+            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+                cash_mode = excluded.cash_mode,
+                cash_in_hand = excluded.cash_in_hand,
+                bank_balance = excluded.bank_balance,
+                other_assets_label = excluded.other_assets_label,
+                other_assets_amount = excluded.other_assets_amount,
+                other_liabilities_label = excluded.other_liabilities_label,
+                other_liabilities_amount = excluded.other_liabilities_amount,
+                receivables_override = excluded.receivables_override,
+                stock_override = excluded.stock_override,
+                payables_override = excluded.payables_override,
+                updated_at = CURRENT_TIMESTAMP;
+        """;
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, cfg.getCashMode() != null ? cfg.getCashMode() : "AUTO_PLUS_TODAY");
+            ps.setDouble(2, cfg.getCashInHand());
+            ps.setDouble(3, cfg.getBankBalance());
+            ps.setString(4, cfg.getOtherAssetsLabel());
+            ps.setDouble(5, cfg.getOtherAssetsAmount());
+            ps.setString(6, cfg.getOtherLiabilitiesLabel());
+            ps.setDouble(7, cfg.getOtherLiabilitiesAmount());
+            ps.setDouble(8, cfg.getReceivablesOverride());
+            ps.setDouble(9, cfg.getStockOverride());
+            ps.setDouble(10, cfg.getPayablesOverride());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            logger.error("Error saving balance_sheet_config", e);
+            return false;
+        }
     }
 
     // --- DAILY REPORT DATA DTOs & QUERY ---

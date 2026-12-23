@@ -110,12 +110,15 @@ public class CompanySettings {
     private String receiptPrinter;          // printer name; null/empty = Windows default printer
     private int receiptWidthMm = 80;        // 58 or 80 mm thermal roll
     private boolean autoPrint = false;      // print receipt automatically after each bill (off until a printer is chosen)
+    private boolean printLogo = false;      // default OFF ("Without Logo"), user can enable With Logo
     public String getReceiptPrinter() { return receiptPrinter; }
     public void setReceiptPrinter(String receiptPrinter) { this.receiptPrinter = receiptPrinter; }
     public int getReceiptWidthMm() { return receiptWidthMm; }
     public void setReceiptWidthMm(int receiptWidthMm) { this.receiptWidthMm = receiptWidthMm; }
     public boolean isAutoPrint() { return autoPrint; }
     public void setAutoPrint(boolean autoPrint) { this.autoPrint = autoPrint; }
+    public boolean isPrintLogo() { return printLogo; }
+    public void setPrintLogo(boolean printLogo) { this.printLogo = printLogo; }
 
     // ---- Billing rules ----
     private boolean mobileRequired = true;   // every bill must have a valid customer mobile number

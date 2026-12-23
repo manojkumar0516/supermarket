@@ -1,0 +1,32 @@
+/* Enterprise Blue Design Tokens (JavaFX Looked-up Colors) */
+.root {
+    -pos-primary: #2563EB;
+    -pos-primary-hover: #1D4ED8;
+    -pos-primary-pressed: #1E40AF;
+    -pos-primary-light: #EFF6FF;
+    -pos-primary-border: #BFDBFE;
+
+    -pos-sidebar-bg: #0F172A;
+    -pos-sidebar-hover: #1E293B;
+    -pos-sidebar-text: #CBD5E1;
+    -pos-sidebar-active-text: #FFFFFF;
+
+    -pos-bg: #F8FAFC;
+    -pos-surface: #FFFFFF;
+    -pos-surface-secondary: #F1F5F9;
+
+    -pos-text: #0F172A;
+    -pos-text-secondary: #475569;
+    -pos-text-muted: #64748B;
+
+    -pos-border: #E2E8F0;
+    -pos-input-border: #CBD5E1;
+
+    -pos-success: #16A34A;
+    -pos-success-bg: #F0FDF4;
+    -pos-warning: #D97706;
+    -pos-warning-bg: #FFFBEB;
+    -pos-danger: #DC2626;
+    -pos-danger-bg: #FEF2F2;
+    -pos-info: #0284C7;
+}

@@ -102,12 +102,34 @@ public final class I18n {
         w.showingProperty().addListener((o, a, showing) -> { if (showing) apply(w); });
     }
 
+    private static boolean hasSkipClass(Node node) {
+        List<String> classes = node.getStyleClass();
+        for (int i = 0, n = classes.size(); i < n; i++) {
+            if (SKIP_CLASSES.contains(classes.get(i))) return true;
+        }
+        return false;
+    }
+
     private static void hook(Window w, Scene scene) {
         if (scene == null || scene.getProperties().containsKey("i18n.hooked")) return;
         scene.getProperties().put("i18n.hooked", Boolean.TRUE);
-        // After every layout pass, translate whatever is new or changed. Cheap: only runs when the UI changes.
+        final boolean[] scheduled = {false};
+        final boolean[] running = {false};
         scene.addPostLayoutPulseListener(() -> {
-            if (current == Lang.TA) apply(w);
+            if (current == Lang.TA && !running[0] && !scheduled[0]) {
+                scheduled[0] = true;
+                javafx.application.Platform.runLater(() -> {
+                    scheduled[0] = false;
+                    if (current == Lang.TA && !running[0]) {
+                        running[0] = true;
+                        try {
+                            apply(w);
+                        } finally {
+                            running[0] = false;
+                        }
+                    }
+                });
+            }
         });
     }
 
@@ -129,7 +151,7 @@ public final class I18n {
     }
 
     private static void walk(Node node) {
-        if (node == null || node.getStyleClass().stream().anyMatch(SKIP_CLASSES::contains)) return;
+        if (node == null || hasSkipClass(node)) return;
 
         if (node instanceof Labeled l && !l.textProperty().isBound() && !(node instanceof TableColumnHeaderSkipMarker)) {
             translateLabeled(l);
@@ -146,27 +168,33 @@ public final class I18n {
         if (node instanceof TableView<?> tv) {
             tv.getColumns().forEach(I18n::translateColumn);
             walk(tv.getPlaceholder());
+            return; // Do not walk thousands of virtualized TableRow/TableCell nodes
         }
         if (node instanceof TreeTableView<?> tt) {
             tt.getColumns().forEach(I18n::translateColumn);
+            return;
         }
         if (node instanceof ListView<?> lv) {
             walk(lv.getPlaceholder());
+            return;
         }
         if (node instanceof TabPane tp) {
             for (Tab tab : tp.getTabs()) {
                 translateTab(tab);
                 walk(tab.getContent());
             }
+            return;
         }
         if (node instanceof ScrollPane sp) {
             walk(sp.getContent());
+            return;
         }
         if (node instanceof Labeled l && l.getGraphic() != null) {
             walk(l.getGraphic());
         }
         if (node instanceof Parent p) {
-            for (Node child : p.getChildrenUnmodifiable()) walk(child);
+            List<Node> children = p.getChildrenUnmodifiable();
+            for (int i = 0, n = children.size(); i < n; i++) walk(children.get(i));
         }
     }
 

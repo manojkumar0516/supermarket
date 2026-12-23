@@ -10,7 +10,7 @@ public final class LanguageButton {
 
     public static Button create() {
         Button b = new Button();
-        b.getStyleClass().addAll("btn-language", "no-translate");
+        b.getStyleClass().addAll("btn-language", "no-translate", "tamil-text");
         b.setTooltip(new Tooltip("Change language / மொழி மாற்று"));
         Runnable refresh = () -> b.setText(I18n.isTamil() ? "English" : "தமிழ்");
         refresh.run();

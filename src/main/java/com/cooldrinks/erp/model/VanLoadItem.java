@@ -1,8 +1,5 @@
 package com.cooldrinks.erp.model;
 
-import java.util.ArrayList;
-import java.util.List;
-
 public class VanLoadItem {
     private int id;
     private int vanLoadId;

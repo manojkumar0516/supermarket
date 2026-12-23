@@ -27,9 +27,11 @@ public class MainApp extends Application {
             // Step 2: Initialize local SQLite Database and schema tables
             DatabaseInitializer.initialize();
 
-            // Step 2: English / Tamil switch for every window
+            // Step 2: English / Tamil switch, AtlantaFX Enterprise Blue theme & UI helpers
+            com.cooldrinks.erp.ui.design.ThemeManager.installBaseTheme();
             com.cooldrinks.erp.i18n.I18n.install();
             com.cooldrinks.erp.ui.TextSize.install();
+            com.cooldrinks.erp.ui.SelectAllOnFocus.install();
 
             javafx.scene.image.Image appIcon = com.cooldrinks.erp.config.AppConfig.loadLogoImage(null);
             if (appIcon != null) primaryStage.getIcons().add(appIcon);
