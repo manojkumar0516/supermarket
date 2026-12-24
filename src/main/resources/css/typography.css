@@ -50,6 +50,21 @@
     -fx-text-fill: -pos-primary;
 }
 
+.root.app-lang-tamil,
+.root.app-lang-tamil .label,
+.root.app-lang-tamil .button,
+.root.app-lang-tamil .toggle-button,
+.root.app-lang-tamil .check-box,
+.root.app-lang-tamil .radio-button,
+.root.app-lang-tamil .text-input,
+.root.app-lang-tamil .combo-box .list-cell,
+.root.app-lang-tamil .tab .tab-label,
+.root.app-lang-tamil .table-view .column-header .label,
+.root.app-lang-tamil .menu-item .label,
+.root .tamil-text,
+.app-sidebar .tamil-text,
+.app-sidebar .button.app-nav-item.tamil-text,
+.app-sidebar .button.app-sidebar-signout.tamil-text,
 .tamil-text,
 .product-cell-tamil,
 .cart-name-tamil {

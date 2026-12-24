@@ -23,8 +23,8 @@ import java.util.regex.Pattern;
 public final class TextSize {
     public enum Level {
         NORMAL("A", "Normal", 1.0, 0),
-        LARGE("A+", "Large", 1.2, 14),
-        EXTRA("A++", "Extra Large", 1.4, 15);
+        LARGE("A+", "Large", 1.12, 14),
+        EXTRA("A++", "Extra Large", 1.24, 15);
 
         public final String badge, label;
         final double factor, min;
@@ -186,9 +186,14 @@ public final class TextSize {
         if (current == Level.NORMAL) {
             wanted = orig;
         } else {
-            double size = Math.round(Math.max(current.min, base * current.factor));
-            String sep = orig.isBlank() || orig.trim().endsWith(";") ? "" : ";";
-            wanted = orig + sep + " -fx-font-size: " + (int) size + "px;";
+            double raw = Math.max(current.min, base * current.factor);
+            double capped = base >= 22 ? Math.min(38, raw) : Math.min(24, raw);
+            double size = Math.round(capped);
+            String cleaned = orig
+                    .replaceAll("-fx-pref-height\\s*:[^;]+;?", "")
+                    .replaceAll("-fx-max-height\\s*:[^;]+;?", "");
+            String sep = cleaned.isBlank() || cleaned.trim().endsWith(";") ? "" : ";";
+            wanted = cleaned + sep + " -fx-font-size: " + (int) size + "px;";
         }
         String text = c instanceof Labeled l ? l.getText()
                 : c instanceof TextInputControl t ? t.getText() : null;

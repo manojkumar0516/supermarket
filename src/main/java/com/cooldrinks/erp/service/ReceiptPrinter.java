@@ -169,6 +169,7 @@ public class ReceiptPrinter {
         Stage stage = new Stage();
         stage.initModality(Modality.APPLICATION_MODAL);
         if (owner != null) stage.initOwner(owner);
+        AppConfig.applyAppIcons(stage);
         stage.setTitle("Receipt - " + sale.getInvoiceNo());
 
         StackPane holder = new StackPane(receipt);

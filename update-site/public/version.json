@@ -1,8 +1,8 @@
 {
-  "version": "2.1.1",
-  "updatedAt": "24 Dec 2026, 01:35 PM IST",
+  "version": "2.1.2",
+  "updatedAt": "24 Dec 2026, 02:02 PM IST",
   "developer": "Muthuhariramar (GuttBrains)",
-  "jarUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.1.1/cooldrinks-erp-1.0.0.jar",
-  "notes": "v2.1.1: Modern light Enterprise Blue sidebar, immediate new-product sync when returning to Billing Counter (active cart preserved), and expanded 250-item default billing grid.",
-  "sha256": "52b9c7b4548f640930e78648d893b271df1d322482ce8ebef8efb4b308448f9b"
+  "jarUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.1.2/cooldrinks-erp-1.0.0.jar",
+  "notes": "v2.1.2: Multi-size Annachi logo icons inside JAR/Dock/Taskbar/dialogs, clean A+/A++ wrapping on GST/Billing/Tables, fixed Tamil sidebar & table header glyphs, and crisp active toggle pill selection.",
+  "sha256": "97f244017cdb66a7cae4a2e5a3dbbe486bf86e71b1433a596ee8ab33dd8232d8"
 }

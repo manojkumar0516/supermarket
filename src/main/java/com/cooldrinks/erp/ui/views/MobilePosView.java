@@ -1,5 +1,6 @@
 package com.cooldrinks.erp.ui.views;
 
+import com.cooldrinks.erp.config.AppConfig;
 import com.cooldrinks.erp.model.*;
 import com.cooldrinks.erp.repository.*;
 import com.cooldrinks.erp.ui.MainLayout;
@@ -305,6 +306,7 @@ public class MobilePosView {
 
         Stage dialog = new Stage();
         dialog.initModality(Modality.APPLICATION_MODAL);
+        AppConfig.applyAppIcons(dialog);
         dialog.setTitle("POS Checkout & Instant Billing");
 
         VBox root = new VBox(12);

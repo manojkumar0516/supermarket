@@ -1,5 +1,6 @@
 package com.cooldrinks.erp.utils;
 
+import com.cooldrinks.erp.config.AppConfig;
 import com.cooldrinks.erp.ui.IconFactory;
 import com.cooldrinks.erp.ui.design.DesignTokens;
 import com.cooldrinks.erp.ui.design.ThemeManager;
@@ -8,6 +9,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.layout.StackPane;
+import javafx.stage.Stage;
 
 import java.util.Optional;
 
@@ -16,6 +18,7 @@ public class AlertUtils {
     public static void styleAlert(Alert alert) {
         alert.setHeaderText(null);
         ThemeManager.apply(alert.getDialogPane().getScene());
+        if (alert.getDialogPane().getScene().getWindow() instanceof Stage s) AppConfig.applyAppIcons(s);
         alert.getDialogPane().setMinWidth(400);
         alert.getDialogPane().setMaxWidth(520);
         boolean isConfirmation = alert.getAlertType() == Alert.AlertType.CONFIRMATION;
@@ -34,6 +37,7 @@ public class AlertUtils {
     private static void styleAlert(Alert alert, String iconName, String colorHex, String bgHex, String borderHex, boolean isConfirmation) {
         alert.setHeaderText(null);
         ThemeManager.apply(alert.getDialogPane().getScene());
+        if (alert.getDialogPane().getScene().getWindow() instanceof Stage s) AppConfig.applyAppIcons(s);
         alert.getDialogPane().setMinWidth(400);
         alert.getDialogPane().setMaxWidth(500);
 

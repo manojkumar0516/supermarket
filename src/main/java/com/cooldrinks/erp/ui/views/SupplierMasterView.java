@@ -96,7 +96,8 @@ public class SupplierMasterView {
         btnAll.setSelected(true);
         Runnable syncPeriodBtns = () -> {
             for (ToggleButton tb : List.of(btnAll, btnDay, btnWeek, btnMonth)) {
-                tb.getStyleClass().setAll(tb.isSelected() ? "price-mode-btn-active" : "price-mode-btn");
+                tb.getStyleClass().setAll("price-mode-btn");
+                if (tb.isSelected()) tb.getStyleClass().add("price-mode-btn-active");
             }
         };
         syncPeriodBtns.run();

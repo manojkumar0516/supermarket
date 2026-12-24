@@ -34,7 +34,7 @@ public class AppTopBar extends HBox {
     public AppTopBar(Stage stage, Runnable onToggleSidebar) {
         setAlignment(Pos.CENTER_LEFT);
         setSpacing(12);
-        getStyleClass().add("app-topbar");
+        getStyleClass().addAll("app-topbar", com.cooldrinks.erp.ui.TextSize.SKIP_CLASS);
 
         Button btnToggle = new Button();
         btnToggle.setGraphic(IconFactory.createSidebarIcon("menu", DesignTokens.TEXT_SECONDARY));

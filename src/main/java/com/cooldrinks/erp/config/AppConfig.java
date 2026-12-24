@@ -2,18 +2,25 @@ package com.cooldrinks.erp.config;
 
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.awt.Taskbar;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import javax.imageio.ImageIO;
 
 public class AppConfig {
     private static final Logger logger = LoggerFactory.getLogger(AppConfig.class);
 
     public static final String APP_NAME = "ANNACHI SUPERMARKET POS";
     public static final String APP_SUBTITLE = "RETAIL BILLING & INVENTORY MANAGEMENT";
-    public static final String APP_VERSION = "2.1.1";
+    public static final String APP_VERSION = "2.1.2";
 
     // Application Data Directory
     private static final String USER_HOME = System.getProperty("user.home");
@@ -129,6 +136,61 @@ public class AppConfig {
         iv.setPreserveRatio(true);
         iv.setSmooth(true);
         return iv;
+    }
+
+    private static List<Image> cachedAppIcons;
+    private static boolean dockIconInstalled = false;
+
+    /** Applies crisp multi-size Annachi Supermarket logo icons to any JavaFX window/stage. */
+    public static void applyAppIcons(Stage stage) {
+        if (stage == null) return;
+        List<Image> icons = getAppIcons();
+        if (!icons.isEmpty() && stage.getIcons().isEmpty()) {
+            stage.getIcons().addAll(icons);
+        }
+    }
+
+    /** Installs the Annachi logo onto the OS Dock / Taskbar (macOS Dock & supported desktops). */
+    public static void installTaskbarDockIcon() {
+        if (dockIconInstalled) return;
+        dockIconInstalled = true;
+        try {
+            if (!Taskbar.isTaskbarSupported()) return;
+            Taskbar taskbar = Taskbar.getTaskbar();
+            if (!taskbar.isSupported(Taskbar.Feature.ICON_IMAGE)) return;
+            for (String res : new String[]{"/images/icons/annachi_256.png", "/images/annachi_logo.png"}) {
+                try (InputStream is = AppConfig.class.getResourceAsStream(res)) {
+                    if (is != null) {
+                        BufferedImage img = ImageIO.read(is);
+                        if (img != null) {
+                            taskbar.setIconImage(img);
+                            return;
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // Headless or unsupported desktop environment
+        }
+    }
+
+    private static synchronized List<Image> getAppIcons() {
+        if (cachedAppIcons != null) return cachedAppIcons;
+        List<Image> list = new ArrayList<>();
+        for (int size : new int[]{16, 32, 48, 64, 128, 256}) {
+            try (InputStream is = AppConfig.class.getResourceAsStream("/images/icons/annachi_" + size + ".png")) {
+                if (is != null) {
+                    Image img = new Image(is);
+                    if (!img.isError()) list.add(img);
+                }
+            } catch (Exception ignored) {}
+        }
+        if (list.isEmpty()) {
+            Image fallback = loadLogoImage(null);
+            if (fallback != null) list.add(fallback);
+        }
+        cachedAppIcons = Collections.unmodifiableList(list);
+        return cachedAppIcons;
     }
 
     private static void ensureDir(String path) {

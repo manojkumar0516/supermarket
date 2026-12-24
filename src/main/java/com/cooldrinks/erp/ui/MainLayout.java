@@ -162,6 +162,7 @@ public class MainLayout {
             topBar.setContext(moduleGroup, title);
         }
         contentArea.getChildren().setAll(node);
+        TextSize.applyNow(node);
     }
 
     // View Loading Handlers
