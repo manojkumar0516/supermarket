@@ -1,5 +1,7 @@
 {
   "version": "2.1.1",
+  "updatedAt": "24 Dec 2026, 01:35 PM IST",
+  "developer": "Muthuhariramar (GuttBrains)",
   "jarUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.1.1/cooldrinks-erp-1.0.0.jar",
   "notes": "v2.1.1: Modern light Enterprise Blue sidebar, immediate new-product sync when returning to Billing Counter (active cart preserved), and expanded 250-item default billing grid.",
   "sha256": "52b9c7b4548f640930e78648d893b271df1d322482ce8ebef8efb4b308448f9b"
