@@ -14,9 +14,11 @@
     .site-link { color: #2563eb; font-size: 13.5px; font-weight: 600; text-decoration: none; }
     .site-link:hover { text-decoration: underline; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; box-shadow: 0 4px 16px rgba(15,23,42,0.06); }
-    h1 { margin: 0 0 8px; font-size: 22px; color: #0f172a; }
+    h1 { margin: 0 0 10px; font-size: 22px; color: #0f172a; }
     h3 { margin: 22px 0 8px; font-size: 15px; color: #0f172a; }
-    .badge { display: inline-block; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-weight: 700; font-size: 13px; padding: 4px 12px; border-radius: 999px; margin-bottom: 14px; }
+    .meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .badge { display: inline-block; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-weight: 700; font-size: 13px; padding: 4px 12px; border-radius: 999px; }
+    .meta-pill { display: inline-block; background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; font-weight: 600; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; }
     .safe { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 12px 14px; border-radius: 8px; font-size: 14px; margin: 14px 0; line-height: 1.5; }
     .btn { display: inline-block; background: #2563eb; color: #fff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 22px; border-radius: 8px; margin-top: 8px; }
     .btn:hover { background: #1d4ed8; }
@@ -39,7 +41,11 @@
 
     <div class="card">
       <h1>Annachi Supermarket POS</h1>
-      <div id="verBadge" class="badge">Loading latest version...</div>
+      <div class="meta-row">
+        <div id="verBadge" class="badge">Loading latest version...</div>
+        <div id="updatedBadge" class="meta-pill">Updated: 24 Dec 2026, 01:35 PM IST</div>
+        <div id="devBadge" class="meta-pill">Developer: Muthuhariramar (GuttBrains)</div>
+      </div>
       <div class="safe">
         <strong>Your Store Database is Safe:</strong><br/>
         Your bills, products, customers, and settings are stored in <code>%APPDATA%\SupermarketPOS\database\supermarket_pos.db</code> — updating the app never overwrites your database.
@@ -56,7 +62,7 @@
       <div class="footer">
         <a class="footer-brand" href="https://guttbrains.com" target="_blank" rel="noopener noreferrer">
           <img src="guttbrains-logo.png" alt="GuttBrains" />
-          <span>Built by GuttBrains</span>
+          <span id="footerDev">Developed by Muthuhariramar · GuttBrains</span>
         </a>
         <a class="site-link" href="https://guttbrains.com" target="_blank" rel="noopener noreferrer">https://guttbrains.com</a>
       </div>
@@ -67,6 +73,11 @@
       .then(r => r.json())
       .then(d => {
         document.getElementById('verBadge').textContent = 'Latest Version: v' + d.version;
+        if (d.updatedAt) document.getElementById('updatedBadge').textContent = 'Updated: ' + d.updatedAt;
+        if (d.developer) {
+          document.getElementById('devBadge').textContent = 'Developer: ' + d.developer;
+          document.getElementById('footerDev').textContent = 'Developed by ' + d.developer;
+        }
         document.getElementById('notes').textContent = d.notes || 'Latest release ready.';
         document.getElementById('dlBtn').href = d.jarUrl;
       })
