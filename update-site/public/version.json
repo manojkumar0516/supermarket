@@ -1,6 +1,6 @@
 {
-  "version": "2.1.0",
-  "jarUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.1.0/cooldrinks-erp-1.0.0.jar",
-  "notes": "v2.1.0 Enterprise Blue UI/UX redesign: modern SaaS borderless tables, collapsible dark-navy sidebar, streamlined Billing Counter, balanced Purchase Entry, unified modals & dialogs, GuttBrains update portal, and SQLite-safe upgrades.",
-  "sha256": "2a4c70356cd66d1e2dc53e05ba36140593b9cf8f69b94693c3d03b9138921ecb"
+  "version": "2.1.1",
+  "jarUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.1.1/cooldrinks-erp-1.0.0.jar",
+  "notes": "v2.1.1: Modern light Enterprise Blue sidebar, immediate new-product sync when returning to Billing Counter (active cart preserved), and expanded 250-item default billing grid.",
+  "sha256": "52b9c7b4548f640930e78648d893b271df1d322482ce8ebef8efb4b308448f9b"
 }

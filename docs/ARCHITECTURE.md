@@ -7,6 +7,6 @@
 
 ## Application Shell & Design System
 - **Entry**: `Launcher` -> `MainApp` -> `LoginView` -> `MainLayout`.
-- **Navigation Shell**: Collapsible dark-navy `AppSidebar` (`#0F172A`, active `#2563EB`), compact white `AppTopBar` (search/context, `LanguageButton`, `TextSizeButton`, update indicator, sign out), `Notification` toast overlay.
+- **Navigation Shell**: Collapsible modern light `AppSidebar` (`#FFFFFF` surface, `#EFF6FF`/`#2563EB` active pill), compact white `AppTopBar` (search/context, `LanguageButton`, `TextSizeButton`, update indicator, sign out), `Notification` toast overlay.
 - **Modular CSS (`src/main/resources/css/`)**: `tokens.css`, `base.css`, `typography.css`, `navigation.css`, `buttons.css`, `forms.css`, `tables.css`, `dialogs.css`, `components.css`, `billing.css`, `themes/light.css`.
 - **Reusable UI Primitives (`ui/components/`)**: `DataTable<T>` (borderless `.table-card`, `54px` rows, `twoLineColumn`, `badgeColumn`, `actionsMenuColumn`, numbered pagination), `AppDialog`, `DialogFooter`, `FormSection`, `FormField`, `PageHeader`, `ActionToolbar`, `SearchInput`, `FilterBar`, `MetricCard`, `StatusBadge`, `ImageUpload`, `Notification`.

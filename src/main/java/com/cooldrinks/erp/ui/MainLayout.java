@@ -33,6 +33,7 @@ public class MainLayout {
 
     private AppSidebar sidebar;
     private AppTopBar topBar;
+    private SalesBillingView cachedBillingController;
     private Node cachedBillingView;
 
     public MainLayout(Stage stage) {
@@ -172,7 +173,10 @@ public class MainLayout {
     public void loadSalesBillingView() {
         sidebar.setActive("Billing");
         if (cachedBillingView == null) {
-            cachedBillingView = new SalesBillingView(this).getView();
+            cachedBillingController = new SalesBillingView(this);
+            cachedBillingView = cachedBillingController.getView();
+        } else if (cachedBillingController != null) {
+            cachedBillingController.refreshCatalog();
         }
         setView("SALES", "Billing Counter", cachedBillingView);
     }

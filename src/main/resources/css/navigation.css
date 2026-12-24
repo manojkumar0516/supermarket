@@ -1,27 +1,29 @@
-/* Dark Navy Sidebar & Clean White Top Navigation */
+/* Modern Light Sidebar & Clean White Top Navigation */
 .app-sidebar {
     -fx-background-color: -pos-sidebar-bg;
-    -fx-border-color: transparent #1E293B transparent transparent;
+    -fx-border-color: transparent -pos-border transparent transparent;
     -fx-border-width: 0 1px 0 0;
 }
 
 .app-sidebar-brand {
     -fx-padding: 16px 14px;
-    -fx-border-color: transparent transparent #1E293B transparent;
+    -fx-border-color: transparent transparent -pos-border transparent;
     -fx-border-width: 0 0 1px 0;
 }
 
 .app-sidebar-title {
     -fx-font-size: 13.5px;
     -fx-font-weight: 700;
-    -fx-text-fill: #FFFFFF;
+    -fx-text-fill: -pos-text;
 }
 
 .app-sidebar-subtitle {
     -fx-font-size: 10px;
     -fx-font-weight: 700;
-    -fx-text-fill: #93C5FD;
-    -fx-background-color: #1E293B;
+    -fx-text-fill: -pos-primary;
+    -fx-background-color: -pos-primary-light;
+    -fx-border-color: -pos-primary-border;
+    -fx-border-radius: 4px;
     -fx-background-radius: 4px;
     -fx-padding: 2px 6px;
 }
@@ -29,7 +31,7 @@
 .app-sidebar-section {
     -fx-font-size: 10.5px;
     -fx-font-weight: 700;
-    -fx-text-fill: #64748B;
+    -fx-text-fill: #94A3B8;
     -fx-padding: 12px 12px 4px 12px;
 }
 
@@ -45,34 +47,39 @@
     -fx-background-color: transparent;
     -fx-text-fill: -pos-sidebar-text;
     -fx-alignment: CENTER_LEFT;
-    -fx-padding: 9px 12px;
+    -fx-padding: 8px 12px;
     -fx-font-size: 13px;
     -fx-font-weight: 500;
     -fx-background-radius: 6px;
-    -fx-border-width: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
     -fx-graphic-text-gap: 10px;
     -fx-cursor: hand;
 }
 
 .app-sidebar .button.app-nav-item:hover {
     -fx-background-color: -pos-sidebar-hover;
-    -fx-text-fill: #FFFFFF;
+    -fx-text-fill: -pos-text;
 }
 
 .app-sidebar .button.app-nav-item.active {
-    -fx-background-color: -pos-primary;
+    -fx-background-color: -pos-sidebar-active-bg;
     -fx-text-fill: -pos-sidebar-active-text;
+    -fx-border-color: -pos-primary-border;
     -fx-font-weight: 700;
 }
 
 .app-sidebar-footer {
     -fx-padding: 12px;
-    -fx-border-color: #1E293B transparent transparent transparent;
+    -fx-border-color: -pos-border transparent transparent transparent;
     -fx-border-width: 1px 0 0 0;
 }
 
 .app-sidebar-user-card {
-    -fx-background-color: #1E293B;
+    -fx-background-color: -pos-bg;
+    -fx-border-color: -pos-border;
+    -fx-border-radius: 8px;
     -fx-background-radius: 8px;
     -fx-padding: 8px 10px;
 }
@@ -80,28 +87,30 @@
 .app-sidebar-user-name {
     -fx-font-size: 12.5px;
     -fx-font-weight: 700;
-    -fx-text-fill: #F8FAFC;
+    -fx-text-fill: -pos-text;
 }
 
 .app-sidebar-user-role {
     -fx-font-size: 11px;
-    -fx-text-fill: #94A3B8;
+    -fx-text-fill: -pos-text-muted;
 }
 
 .app-sidebar .button.app-sidebar-signout {
-    -fx-background-color: #1E293B;
-    -fx-text-fill: #CBD5E1;
+    -fx-background-color: -pos-bg;
+    -fx-text-fill: -pos-text-secondary;
     -fx-font-size: 12.5px;
     -fx-font-weight: 600;
     -fx-padding: 8px 12px;
     -fx-background-radius: 6px;
-    -fx-border-width: 0;
+    -fx-border-color: -pos-border;
+    -fx-border-radius: 6px;
     -fx-cursor: hand;
 }
 
 .app-sidebar .button.app-sidebar-signout:hover {
-    -fx-background-color: #334155;
-    -fx-text-fill: #FFFFFF;
+    -fx-background-color: -pos-danger-bg;
+    -fx-text-fill: -pos-danger;
+    -fx-border-color: #FECACA;
 }
 
 /* Top Navigation Bar */

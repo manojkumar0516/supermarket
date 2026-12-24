@@ -40,7 +40,7 @@ import java.util.function.DoubleSupplier;
 import java.util.stream.Collectors;
 
 public class SalesBillingView {
-    private static final int DEFAULT_RESULT_LIMIT = 40;
+    private static final int DEFAULT_RESULT_LIMIT = 250;
 
     private final MainLayout mainLayout;
     private final CustomerRepository customerRepository = new CustomerRepository();
@@ -1198,6 +1198,17 @@ public class SalesBillingView {
 
     private void reloadProductCache() {
         productCache = productRepository.findAll();
+    }
+
+    /** Refreshes product list and categories when returning to a cached billing screen without clearing the active cart. */
+    public void refreshCatalog() {
+        reloadProductCache();
+        if (categoryPillsBar != null) {
+            buildCategoryPills();
+        }
+        String query = txtBarcodeOrCode != null && txtBarcodeOrCode.getText() != null
+                ? txtBarcodeOrCode.getText() : "";
+        filterQuickProducts(query);
     }
 
     private int packSizeFor(int productId) {

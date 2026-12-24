@@ -6,10 +6,11 @@
     -pos-primary-light: #EFF6FF;
     -pos-primary-border: #BFDBFE;
 
-    -pos-sidebar-bg: #0F172A;
-    -pos-sidebar-hover: #1E293B;
-    -pos-sidebar-text: #CBD5E1;
-    -pos-sidebar-active-text: #FFFFFF;
+    -pos-sidebar-bg: #FFFFFF;
+    -pos-sidebar-hover: #F1F5F9;
+    -pos-sidebar-text: #475569;
+    -pos-sidebar-active-bg: #EFF6FF;
+    -pos-sidebar-active-text: #2563EB;
 
     -pos-bg: #F8FAFC;
     -pos-surface: #FFFFFF;

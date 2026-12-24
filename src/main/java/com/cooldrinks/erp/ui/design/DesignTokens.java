@@ -12,10 +12,10 @@ public final class DesignTokens {
     public static final String PRIMARY_LIGHT = "#EFF6FF";
     public static final String PRIMARY_BORDER = "#BFDBFE";
 
-    public static final String SIDEBAR_BG = "#0F172A";
-    public static final String SIDEBAR_HOVER = "#1E293B";
-    public static final String SIDEBAR_TEXT = "#CBD5E1";
-    public static final String SIDEBAR_ACTIVE_TEXT = "#FFFFFF";
+    public static final String SIDEBAR_BG = "#FFFFFF";
+    public static final String SIDEBAR_HOVER = "#F1F5F9";
+    public static final String SIDEBAR_TEXT = "#64748B";
+    public static final String SIDEBAR_ACTIVE_TEXT = "#2563EB";
 
     public static final String BG_APP = "#F8FAFC";
     public static final String SURFACE = "#FFFFFF";
