@@ -110,8 +110,8 @@ public class SalesBillingView {
         root.setPadding(new Insets(12));
         root.setStyle("-fx-background-color: " + DesignTokens.BG_APP + ";");
 
-        // 1. Unified Top Billing Header Bar
-        HBox topBar = createTopBar();
+        // 1. Unified Responsive Top Billing Header Bar
+        Pane topBar = createTopBar();
         BorderPane.setMargin(topBar, new Insets(0, 0, 10, 0));
         root.setTop(topBar);
 
@@ -161,28 +161,30 @@ public class SalesBillingView {
         return root;
     }
 
-    private HBox createTopBar() {
-        HBox bar = new HBox(8);
+    private Pane createTopBar() {
+        FlowPane bar = new FlowPane(8, 6);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("billing-header-bar");
 
         Label lblInvTag = new Label("Bill #");
         lblInvTag.getStyleClass().add("text-field-label");
+        lblInvTag.setMinWidth(Region.USE_PREF_SIZE);
         txtInvoiceNo = new TextField();
         txtInvoiceNo.setEditable(false);
-        txtInvoiceNo.setPrefWidth(124);
-        txtInvoiceNo.setMinWidth(114);
-        txtInvoiceNo.setStyle("-fx-font-weight: 700; -fx-background-color: #F8FAFC; -fx-min-height: 32px; -fx-pref-height: 32px; -fx-font-size: 11.5px;");
+        txtInvoiceNo.setPrefWidth(144);
+        txtInvoiceNo.setMinWidth(124);
+        txtInvoiceNo.setStyle("-fx-font-weight: 700; -fx-background-color: #F8FAFC; -fx-min-height: 32px; -fx-font-size: 11.5px;");
 
         Label lblMobTag = new Label("Mobile");
         lblMobTag.getStyleClass().add("text-field-label");
+        lblMobTag.setMinWidth(Region.USE_PREF_SIZE);
         txtCustomerMobile = new TextField();
         txtCustomerMobile.setPromptText("10-digit mobile");
         txtCustomerMobile.setTextFormatter(
                 new TextFormatter<>(change -> change.getControlNewText().matches("\\d{0,10}") ? change : null));
-        txtCustomerMobile.setPrefWidth(106);
-        txtCustomerMobile.setMinWidth(96);
-        txtCustomerMobile.setStyle("-fx-min-height: 32px; -fx-pref-height: 32px; -fx-font-size: 11.5px;");
+        txtCustomerMobile.setPrefWidth(126);
+        txtCustomerMobile.setMinWidth(110);
+        txtCustomerMobile.setStyle("-fx-min-height: 32px; -fx-font-size: 11.5px;");
 
         txtCustomerMobile.textProperty().addListener((obs, oldV, newV) -> {
             if (newV != null && newV.trim().length() == 10) {
@@ -202,11 +204,12 @@ public class SalesBillingView {
 
         Label lblCustTag = new Label("Name");
         lblCustTag.getStyleClass().add("text-field-label");
+        lblCustTag.setMinWidth(Region.USE_PREF_SIZE);
         txtCustomerName = new TextField();
         txtCustomerName.setPromptText("Walk-in");
-        txtCustomerName.setPrefWidth(104);
-        txtCustomerName.setMinWidth(88);
-        txtCustomerName.setStyle("-fx-min-height: 32px; -fx-pref-height: 32px; -fx-font-size: 11.5px;");
+        txtCustomerName.setPrefWidth(108);
+        txtCustomerName.setMinWidth(90);
+        txtCustomerName.setStyle("-fx-min-height: 32px; -fx-font-size: 11.5px;");
 
         lblPointsBadge = new Label();
         lblPointsBadge.getStyleClass().add("points-badge");
@@ -250,9 +253,6 @@ public class SalesBillingView {
         HBox priceModeSwitch = new HBox(3, btnRetailMode, btnWholesaleMode);
         priceModeSwitch.setAlignment(Pos.CENTER);
         priceModeSwitch.getStyleClass().add("price-mode-switch");
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
 
         ToggleButton btnLogoToggle = new ToggleButton();
         CompanySettings curComp = settingsRepository.getCompanySettings();
@@ -304,17 +304,20 @@ public class SalesBillingView {
             }
         });
 
+        HBox invGroup = new HBox(6, lblInvTag, txtInvoiceNo);
+        invGroup.setAlignment(Pos.CENTER_LEFT);
+        HBox mobGroup = new HBox(6, lblMobTag, txtCustomerMobile);
+        mobGroup.setAlignment(Pos.CENTER_LEFT);
+        HBox nameGroup = new HBox(6, lblCustTag, txtCustomerName);
+        nameGroup.setAlignment(Pos.CENTER_LEFT);
+        HBox utilGroup = new HBox(6, btnLogoToggle, btnLastBill, btnBillPdf, btnSalesHistory, btnClearCart);
+        utilGroup.setAlignment(Pos.CENTER_LEFT);
+
         bar.getChildren().addAll(
-                lblInvTag, txtInvoiceNo,
-                lblMobTag, txtCustomerMobile,
-                lblCustTag, txtCustomerName,
-                lblPointsBadge,
-                priceModeSwitch,
-                spacer,
-                btnLogoToggle, btnLastBill, btnBillPdf, btnSalesHistory, btnClearCart
+                invGroup, mobGroup, nameGroup, lblPointsBadge, priceModeSwitch, utilGroup
         );
 
-        for (Node n : bar.getChildren()) {
+        for (Node n : utilGroup.getChildren()) {
             if (n instanceof Labeled l) l.setMinWidth(Region.USE_PREF_SIZE);
         }
         return bar;
@@ -570,8 +573,8 @@ public class SalesBillingView {
 
     private VBox buildProductTile(Product item) {
         VBox tile = new VBox(6);
-        tile.setMinHeight(144);
-        tile.setPrefHeight(152);
+        tile.setMinHeight(124);
+        tile.setPrefHeight(Region.USE_COMPUTED_SIZE);
         tile.setMaxWidth(Double.MAX_VALUE);
         tile.setAlignment(Pos.TOP_LEFT);
         tile.getStyleClass().add("pos-tile");
@@ -618,21 +621,22 @@ public class SalesBillingView {
         HBox.setHgrow(nameStack, Priority.ALWAYS);
         midRow.getChildren().add(nameStack);
 
-        // Footer: Price + Box quick button
+        // Footer: Price + Box quick button (wraps cleanly on A++ without truncating price)
         double unitPrice = (isWholesaleMode && item.getWholesaleRate() > 0)
                 ? item.getWholesaleRate()
                 : item.getSellingRate();
         Label lblPrice = new Label(FormatUtils.formatCurrency(unitPrice));
         lblPrice.getStyleClass().add("product-cell-price");
+        lblPrice.setMinWidth(Region.USE_PREF_SIZE);
 
-        Region botSp = new Region();
-        HBox.setHgrow(botSp, Priority.ALWAYS);
-        HBox footer = new HBox(6, lblPrice, botSp);
+        FlowPane footer = new FlowPane(6, 4);
         footer.setAlignment(Pos.CENTER_LEFT);
+        footer.getChildren().add(lblPrice);
 
         if (item.getPackSize() > 1 && item.getBoxSellingPrice() > 0) {
             Button btnBox = new Button("+ Box (" + item.getPackSize() + ")");
             btnBox.getStyleClass().add("btn-tile-box");
+            btnBox.setMinWidth(Region.USE_PREF_SIZE);
             btnBox.setOnAction(ev -> {
                 ev.consume();
                 addProductToCart(item, 1, true);
@@ -657,7 +661,7 @@ public class SalesBillingView {
         box.getStyleClass().add("billing-panel");
 
         // 1. Cart Header Row
-        HBox tblHeader = new HBox(8);
+        FlowPane tblHeader = new FlowPane(8, 4);
         tblHeader.setAlignment(Pos.CENTER_LEFT);
 
         Label lblCartTitle = new Label("Billing Cart");
@@ -668,19 +672,17 @@ public class SalesBillingView {
         lblItemCount.getStyleClass().add("text-caption");
         lblItemCount.setMinWidth(Region.USE_PREF_SIZE);
 
-        Region sp = new Region();
-        HBox.setHgrow(sp, Priority.ALWAYS);
-
         Button btnWeightAdjust = new Button("Kg / Price (F3)");
         btnWeightAdjust.getStyleClass().add("btn-primary-outline");
         btnWeightAdjust.setStyle("-fx-min-height: 30px; -fx-padding: 4px 10px; -fx-font-size: 12px;");
+        btnWeightAdjust.setMinWidth(Region.USE_PREF_SIZE);
         btnWeightAdjust.setTooltip(new Tooltip("Adjust weight (100g, 250g, 500g, 1kg) or rate for selected cart item (F3)"));
         btnWeightAdjust.setOnAction(e -> openWeightAdjustForActiveItem());
 
         Label lblShortcuts = new Label("F2 Search · F3 Kg · F4 Mode · F5 Pay");
         lblShortcuts.getStyleClass().add("text-caption");
 
-        tblHeader.getChildren().addAll(lblCartTitle, lblItemCount, sp, btnWeightAdjust, lblShortcuts);
+        tblHeader.getChildren().addAll(lblCartTitle, lblItemCount, btnWeightAdjust, lblShortcuts);
 
         // 2. Direct Cart Row Actions (Always Visible 1-Click Bar)
         HBox cartActionRow = new HBox(6);

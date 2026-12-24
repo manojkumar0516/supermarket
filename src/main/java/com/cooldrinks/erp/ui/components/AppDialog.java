@@ -1,5 +1,6 @@
 package com.cooldrinks.erp.ui.components;
 
+import com.cooldrinks.erp.config.AppConfig;
 import com.cooldrinks.erp.ui.IconFactory;
 import com.cooldrinks.erp.ui.design.DesignTokens;
 import com.cooldrinks.erp.ui.design.ThemeManager;
@@ -44,6 +45,7 @@ public class AppDialog {
     public AppDialog(Window owner, String title, String subtitle, Size size) {
         stage.initModality(Modality.APPLICATION_MODAL);
         if (owner != null) stage.initOwner(owner);
+        AppConfig.applyAppIcons(stage);
         stage.setTitle(title);
 
         root.getStyleClass().add("app-dialog-root");

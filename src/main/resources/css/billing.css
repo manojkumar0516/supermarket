@@ -116,14 +116,33 @@
     -fx-text-fill: -pos-text-secondary;
     -fx-font-size: 12px;
     -fx-font-weight: 700;
-    -fx-padding: 4px 10px;
+    -fx-padding: 5px 12px;
     -fx-min-height: 28px;
     -fx-background-radius: 5px;
     -fx-cursor: hand;
 }
 
-.price-mode-btn-active {
+.price-mode-btn:hover {
+    -fx-background-color: #E2E8F0;
+    -fx-text-fill: -pos-text;
+}
+
+.price-mode-btn-active,
+.price-mode-btn.price-mode-btn-active {
     -fx-background-color: -pos-primary;
+    -fx-border-color: transparent;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-padding: 5px 12px;
+    -fx-min-height: 28px;
+    -fx-background-radius: 5px;
+    -fx-cursor: hand;
+}
+
+.price-mode-btn-active:hover,
+.price-mode-btn.price-mode-btn-active:hover {
+    -fx-background-color: -pos-primary-hover;
     -fx-text-fill: #FFFFFF;
 }
 

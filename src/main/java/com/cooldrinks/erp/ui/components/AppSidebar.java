@@ -45,8 +45,8 @@ public class AppSidebar extends VBox {
 
         // Brand Header
         ImageView sideLogo = AppConfig.createLogoView(null, 28, 28);
-        lblBrandTitle.getStyleClass().add("app-sidebar-title");
-        lblBrandBadge.getStyleClass().add("app-sidebar-subtitle");
+        lblBrandTitle.getStyleClass().addAll("app-sidebar-title", "no-translate");
+        lblBrandBadge.getStyleClass().addAll("app-sidebar-subtitle", "no-translate");
         HBox brandRow = new HBox(8);
         brandRow.setAlignment(Pos.CENTER_LEFT);
         if (sideLogo != null) brandRow.getChildren().add(sideLogo);

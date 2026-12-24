@@ -33,8 +33,8 @@ public class MainApp extends Application {
             com.cooldrinks.erp.ui.TextSize.install();
             com.cooldrinks.erp.ui.SelectAllOnFocus.install();
 
-            javafx.scene.image.Image appIcon = com.cooldrinks.erp.config.AppConfig.loadLogoImage(null);
-            if (appIcon != null) primaryStage.getIcons().add(appIcon);
+            com.cooldrinks.erp.config.AppConfig.installTaskbarDockIcon();
+            com.cooldrinks.erp.config.AppConfig.applyAppIcons(primaryStage);
 
             // Step 3: Open Login View
             LoginView loginView = new LoginView(primaryStage);

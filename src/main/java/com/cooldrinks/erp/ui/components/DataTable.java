@@ -56,6 +56,14 @@ public class DataTable<T> extends VBox {
         VBox.setVgrow(table, Priority.ALWAYS);
         table.getStyleClass().add("enterprise-table");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        Runnable syncRowHeight = () -> {
+            var level = com.cooldrinks.erp.ui.TextSize.get();
+            double rowH = level == com.cooldrinks.erp.ui.TextSize.Level.EXTRA ? 66
+                    : (level == com.cooldrinks.erp.ui.TextSize.Level.LARGE ? 60 : 54);
+            table.setFixedCellSize(rowH);
+        };
+        syncRowHeight.run();
+        com.cooldrinks.erp.ui.TextSize.addListener(syncRowHeight);
         table.setItems(pageData);
         sortedData.comparatorProperty().bind(table.comparatorProperty());
 

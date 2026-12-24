@@ -37,6 +37,7 @@ public final class I18n {
     private static final String SHOWN = "i18n.shown";
     private static final String ORIGINAL_PROMPT = "i18n.originalPrompt";
     private static final String SHOWN_PROMPT = "i18n.shownPrompt";
+    private static final String ADDED_TAMIL_FONT = "i18n.addedTamilFont";
     /** Style classes whose text is data (product names etc.) and must not be translated. */
     private static final Set<String> SKIP_CLASSES = Set.of(
             "product-cell-name", "product-cell-tamil", "cart-name", "cart-name-tamil", "no-translate");
@@ -147,7 +148,16 @@ public final class I18n {
                 if (!shown.equals(title)) s.setTitle(shown);
             }
         }
-        if (scene.getRoot() != null) walk(scene.getRoot());
+        if (scene.getRoot() != null) {
+            if (current == Lang.TA) {
+                if (!scene.getRoot().getStyleClass().contains("app-lang-tamil")) {
+                    scene.getRoot().getStyleClass().add("app-lang-tamil");
+                }
+            } else {
+                scene.getRoot().getStyleClass().remove("app-lang-tamil");
+            }
+            walk(scene.getRoot());
+        }
     }
 
     private static void walk(Node node) {
@@ -212,6 +222,7 @@ public final class I18n {
         props.put(ORIGINAL, orig);
         props.put(SHOWN, shown);
         if (!shown.equals(text)) l.setText(shown);
+        syncTamilFontClass(l, shown);
     }
 
     private static void translatePrompt(Node n, String prompt, java.util.function.Consumer<String> setter) {
@@ -222,6 +233,29 @@ public final class I18n {
         props.put(ORIGINAL_PROMPT, orig);
         props.put(SHOWN_PROMPT, shown);
         if (!shown.equals(prompt)) setter.accept(shown);
+        syncTamilFontClass(n, shown);
+    }
+
+    private static void syncTamilFontClass(Node node, String text) {
+        boolean needsTamil = current == Lang.TA && containsTamil(text);
+        if (needsTamil) {
+            if (!node.getStyleClass().contains("tamil-text")) {
+                node.getStyleClass().add("tamil-text");
+                node.getProperties().put(ADDED_TAMIL_FONT, Boolean.TRUE);
+            }
+        } else if (Boolean.TRUE.equals(node.getProperties().get(ADDED_TAMIL_FONT))) {
+            node.getStyleClass().remove("tamil-text");
+            node.getProperties().remove(ADDED_TAMIL_FONT);
+        }
+    }
+
+    private static boolean containsTamil(String s) {
+        if (s == null) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= '\u0B80' && c <= '\u0BFF') return true;
+        }
+        return false;
     }
 
     private static void translateTooltip(Tooltip tip) {

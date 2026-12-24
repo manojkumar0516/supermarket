@@ -1,5 +1,11 @@
 # Changelog — Annachi Supermarket POS
 
+- **2026-12-24**: Released `v2.1.2` with multi-size Annachi JAR/Dock/Taskbar logo icons, responsive `A+`/`A++` GST & Billing layouts, Tamil font/sidebar fixes, and segmented active pill styling; pushed to GitHub and Cloudflare R2.
+- **2026-12-24**: Bundled multi-resolution Annachi logo icons (`annachi_16..256.png`, `annachi_logo.ico`) in `cooldrinks-erp-1.0.0.jar`, set macOS Dock/Taskbar icon (`AppConfig.installTaskbarDockIcon`), and applied `AppConfig.applyAppIcons` across all windows/dialogs.
+- **2026-12-24**: Made `GSTComplianceView`, `PageHeader`, and `TableToolbar` wrap cleanly at `A+` and `A++` (`FlowPane` tabs/quick-editor, 3-col Quick HSN editor, scrollable page wrapper, auto-wrapping toolbars).
+- **2026-12-24**: Fixed broken active pill selection styling on segmented toggle buttons (`All | Today | Week | Month` and GST tabs) in `billing.css`, `CustomerMasterView`, `SupplierMasterView`, and `GSTComplianceView`.
+- **2026-12-24**: Fixed `A++` (`TextSize.Level.EXTRA`) screen overflow and vertical control clipping by tuning scale factors (`1.12x`/`1.24x`), stripping rigid heights when scaled, making `SalesBillingView` header & tiles wrap/expand cleanly, and improving `PageHeader`/`TableToolbar` flex sizing.
+- **2026-12-24**: Fixed Tamil font rendering and sidebar translations across `AppSidebar`, `I18n` (`app-lang-tamil` + `.tamil-text`), `ThemeManager` (`NotoSansTamil` font loading), `typography.css`, and `ta.tsv`.
 - **2026-12-24**: Displayed release update timestamp (`updatedAt`) and developer credit (`developer`) on the `annachi-pos-updates.guttbrains.workers.dev` download page.
 - **2026-12-24**: Released `v2.1.1` with modern light `AppSidebar` (`#FFFFFF`, `#EFF6FF`/`#2563EB`), Billing Counter catalog sync on tab return (`refreshCatalog`), and `250`-item default billing grid; pushed to GitHub and Cloudflare R2.
 - **2026-12-24**: Updated `AppSidebar` to a modern light surface (`#FFFFFF`, soft `#EFF6FF`/`#2563EB` active pill, `#E2E8F0` borders); fixed Billing Counter catalog refresh on tab return (`refreshCatalog`) and raised default grid limit to 250.

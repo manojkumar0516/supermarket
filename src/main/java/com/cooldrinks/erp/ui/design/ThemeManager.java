@@ -15,6 +15,13 @@ public final class ThemeManager {
 
     public static synchronized void installBaseTheme() {
         if (baseApplied) return;
+        for (String fontPath : new String[]{"/fonts/NotoSansTamil-Regular.ttf", "/fonts/NotoSansTamil-Bold.ttf"}) {
+            try (var fontStream = ThemeManager.class.getResourceAsStream(fontPath)) {
+                if (fontStream != null) {
+                    javafx.scene.text.Font.loadFont(fontStream, 13);
+                }
+            } catch (Exception ignored) {}
+        }
         Application.setUserAgentStylesheet(new PrimerLight().getUserAgentStylesheet());
         baseApplied = true;
     }

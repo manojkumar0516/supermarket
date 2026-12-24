@@ -1073,15 +1073,13 @@ public class PurchaseEntryView {
 
     private VBox createTotalsAndActionsSection() {
         VBox box = new VBox(8);
-        box.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 12px 16px; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
+        box.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 10px 14px; -fx-background-radius: 10px; -fx-border-color: #E2E8F0; -fx-border-radius: 10px;");
 
-        HBox topSummaryRow = new HBox(10);
-        topSummaryRow.setAlignment(Pos.CENTER_LEFT);
-
+        // Row 1: Tax breakdown (left) + Total Invoice (right)
         VBox taxStats = new VBox(2);
-        taxStats.setMinWidth(Region.USE_PREF_SIZE);
+        taxStats.setMinWidth(0);
 
-        HBox line1 = new HBox(8);
+        FlowPane line1 = new FlowPane(8, 2);
         lblSubtotal = new Label("Taxable: ₹ 0.00");
         lblSubtotal.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #1E293B; -fx-font-weight: 700;");
         lblSubtotal.setMinWidth(Region.USE_PREF_SIZE);
@@ -1090,7 +1088,7 @@ public class PurchaseEntryView {
         lblDiscountTotal.setMinWidth(Region.USE_PREF_SIZE);
         line1.getChildren().addAll(lblSubtotal, lblDiscountTotal);
 
-        HBox gstRow = new HBox(8);
+        FlowPane gstRow = new FlowPane(8, 2);
         lblCgst = new Label("CGST: ₹ 0.00");
         lblCgst.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
         lblCgst.setMinWidth(Region.USE_PREF_SIZE);
@@ -1103,12 +1101,29 @@ public class PurchaseEntryView {
         gstRow.getChildren().addAll(lblCgst, lblSgst, lblRoundOff);
         taxStats.getChildren().addAll(line1, gstRow);
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
+        Region topSpacer = new Region();
+        HBox.setHgrow(topSpacer, Priority.ALWAYS);
 
-        // TCS + Paid + Balance
+        VBox grandBox = new VBox(0);
+        grandBox.setAlignment(Pos.CENTER_RIGHT);
+        grandBox.setMinWidth(Region.USE_PREF_SIZE);
+        Label lblGrandTag = new Label("TOTAL INVOICE");
+        lblGrandTag.setStyle("-fx-font-size: 9.5px; -fx-font-weight: 700; -fx-text-fill: #64748B;");
+        lblGrandTag.setMinWidth(Region.USE_PREF_SIZE);
+        lblGrandTotal = new Label("₹ 0.00");
+        lblGrandTotal.setStyle("-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #059669;");
+        lblGrandTotal.setMinWidth(Region.USE_PREF_SIZE);
+        grandBox.getChildren().addAll(lblGrandTag, lblGrandTotal);
+
+        HBox topSummaryRow = new HBox(10, taxStats, topSpacer, grandBox);
+        topSummaryRow.setAlignment(Pos.CENTER_LEFT);
+
+        // Row 2: TCS + Paid + Outstanding (wraps cleanly on A++)
+        FlowPane payAndActionRow = new FlowPane(10, 6);
+        payAndActionRow.setAlignment(Pos.CENTER_LEFT);
+
         HBox payInputs = new HBox(6);
-        payInputs.setAlignment(Pos.CENTER_RIGHT);
+        payInputs.setAlignment(Pos.CENTER_LEFT);
         payInputs.setMinWidth(Region.USE_PREF_SIZE);
 
         Label lblTcsTag = new Label("TCS:");
@@ -1116,7 +1131,7 @@ public class PurchaseEntryView {
         lblTcsTag.setMinWidth(Region.USE_PREF_SIZE);
 
         txtTcsAmount = new TextField("0.00");
-        txtTcsAmount.setPrefWidth(52);
+        txtTcsAmount.setPrefWidth(62);
         txtTcsAmount.setAlignment(Pos.CENTER_RIGHT);
         txtTcsAmount.setStyle("-fx-font-weight: bold; -fx-font-size: 11.5px;");
         txtTcsAmount.textProperty().addListener((obs, o, n) -> recalculateTotals());
@@ -1126,7 +1141,7 @@ public class PurchaseEntryView {
         lblPaidTag.setMinWidth(Region.USE_PREF_SIZE);
 
         txtPaidAmount = new TextField("0.00");
-        txtPaidAmount.setPrefWidth(76);
+        txtPaidAmount.setPrefWidth(82);
         txtPaidAmount.setAlignment(Pos.CENTER_RIGHT);
         txtPaidAmount.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
         txtPaidAmount.textProperty().addListener((obs, oldVal, newVal) -> {
@@ -1159,30 +1174,11 @@ public class PurchaseEntryView {
 
         payInputs.getChildren().addAll(lblTcsTag, txtTcsAmount, lblPaidTag, txtPaidAmount, btnPayFull, balBox);
 
-        VBox grandBox = new VBox(0);
-        grandBox.setAlignment(Pos.CENTER_RIGHT);
-        grandBox.setMinWidth(Region.USE_PREF_SIZE);
-        Label lblGrandTag = new Label("TOTAL INVOICE");
-        lblGrandTag.setStyle("-fx-font-size: 9.5px; -fx-font-weight: 700; -fx-text-fill: #64748B;");
-        lblGrandTag.setMinWidth(Region.USE_PREF_SIZE);
-        lblGrandTotal = new Label("₹ 0.00");
-        lblGrandTotal.setStyle("-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #059669;");
-        lblGrandTotal.setMinWidth(Region.USE_PREF_SIZE);
-        grandBox.getChildren().addAll(lblGrandTag, lblGrandTotal);
-
-        topSummaryRow.getChildren().addAll(taxStats, spacer, payInputs, grandBox);
-
-        HBox actionRow = new HBox(8);
-        actionRow.setAlignment(Pos.CENTER_RIGHT);
-
         chkUpdateBuyPrice = new CheckBox("Update Master Buy Price");
         chkUpdateBuyPrice.setSelected(true);
         chkUpdateBuyPrice.setStyle("-fx-font-size: 11.5px; -fx-font-weight: 700; -fx-text-fill: #2563EB;");
         chkUpdateBuyPrice.setTooltip(new Tooltip("When checked, modified buy prices in this bill also update each product's master buy price."));
-        chkUpdateBuyPrice.setMinWidth(0);
-
-        Region actSpacer = new Region();
-        HBox.setHgrow(actSpacer, Priority.ALWAYS);
+        chkUpdateBuyPrice.setMinWidth(Region.USE_PREF_SIZE);
 
         Button btnCancel = new Button("Cancel");
         btnCancel.getStyleClass().add("btn-danger");
@@ -1195,13 +1191,16 @@ public class PurchaseEntryView {
         btnSave.setOnAction(e -> savePurchase(false));
 
         Button btnSavePdf = new Button("Save & PDF (F7)");
-        btnSavePdf.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("file", "#059669"));
+        btnSavePdf.setGraphic(com.cooldrinks.erp.ui.IconFactory.createSidebarIcon("file", "#FFFFFF"));
         btnSavePdf.getStyleClass().add("btn-success");
         btnSavePdf.setMinWidth(Region.USE_PREF_SIZE);
         btnSavePdf.setOnAction(e -> savePurchase(true));
 
-        actionRow.getChildren().addAll(chkUpdateBuyPrice, actSpacer, btnCancel, btnSave, btnSavePdf);
-        box.getChildren().addAll(topSummaryRow, actionRow);
+        HBox actionButtons = new HBox(8, btnCancel, btnSave, btnSavePdf);
+        actionButtons.setAlignment(Pos.CENTER_RIGHT);
+
+        payAndActionRow.getChildren().addAll(payInputs, chkUpdateBuyPrice, actionButtons);
+        box.getChildren().addAll(topSummaryRow, payAndActionRow);
         return box;
     }
 

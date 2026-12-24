@@ -199,10 +199,10 @@ public class GSTComplianceView {
         }
         btnTabMaster.setSelected(true);
 
-        HBox tabBar = new HBox(4, btnTabMaster, btnTabCbic, btnTabGstr1, btnTabGstr2, btnTabGstr3b);
+        FlowPane tabBar = new FlowPane(4, 4, btnTabMaster, btnTabCbic, btnTabGstr1, btnTabGstr2, btnTabGstr3b);
         tabBar.getStyleClass().add("price-mode-switch");
         tabBar.setAlignment(Pos.CENTER_LEFT);
-        tabBar.setMaxWidth(Region.USE_PREF_SIZE);
+        tabBar.setPrefWrapLength(740);
 
         btnTabMaster.setOnAction(e -> switchTab("MASTER"));
         btnTabCbic.setOnAction(e -> switchTab("CBIC"));
@@ -220,21 +220,26 @@ public class GSTComplianceView {
 
         contentStack.getChildren().addAll(gstMasterPane, cbicRefPane, itemWiseCard, gstr3bCard);
 
-        Region tabSpacer = new Region();
-        HBox.setHgrow(tabSpacer, Priority.ALWAYS);
-        HBox tabHeaderRow = new HBox(12, tabBar, tabSpacer, dateRangeBar);
+        FlowPane tabHeaderRow = new FlowPane(12, 8, tabBar, dateRangeBar);
         tabHeaderRow.setAlignment(Pos.CENTER_LEFT);
 
         rootLayout.getChildren().addAll(header, kpiRow, tabHeaderRow, contentStack);
         switchTab("MASTER");
         loadKpisAsync();
-        return rootLayout;
+
+        ScrollPane pageScroll = new ScrollPane(rootLayout);
+        pageScroll.setFitToWidth(true);
+        pageScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        pageScroll.getStyleClass().add("hidden-scroll");
+        pageScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        return pageScroll;
     }
 
     private void switchTab(String tabId) {
         activeTab = tabId;
         for (ToggleButton tb : List.of(btnTabMaster, btnTabCbic, btnTabGstr1, btnTabGstr2, btnTabGstr3b)) {
-            tb.getStyleClass().setAll(tb.isSelected() ? "price-mode-btn-active" : "price-mode-btn");
+            tb.getStyleClass().setAll("price-mode-btn");
+            if (tb.isSelected()) tb.getStyleClass().add("price-mode-btn-active");
         }
         gstMasterPane.setVisible("MASTER".equals(tabId));
         cbicRefPane.setVisible("CBIC".equals(tabId));
@@ -253,19 +258,26 @@ public class GSTComplianceView {
         cmbMasterCatFilter = new ComboBox<>();
         cmbMasterCatFilter.getItems().add("All Categories");
         cmbMasterCatFilter.setValue("All Categories");
-        cmbMasterCatFilter.setPrefWidth(175);
+        cmbMasterCatFilter.setPrefWidth(155);
+        cmbMasterCatFilter.setMinWidth(130);
         cmbMasterCatFilter.setOnAction(e -> filterMasterTable());
 
-        Button btnImportExcel = new Button("Import 15-Col Excel");
+        Button btnImportExcel = new Button("Import Excel");
+        btnImportExcel.setTooltip(new Tooltip("Import 15-Col GST Excel"));
         btnImportExcel.getStyleClass().add("btn-subtle");
+        btnImportExcel.setMinWidth(Region.USE_PREF_SIZE);
         btnImportExcel.setOnAction(e -> importGstMasterExcel());
 
-        Button btnExportExcel = new Button("Export 15-Col Excel");
+        Button btnExportExcel = new Button("Export Excel");
+        btnExportExcel.setTooltip(new Tooltip("Export 15-Col GST Excel"));
         btnExportExcel.getStyleClass().add("btn-primary-outline");
+        btnExportExcel.setMinWidth(Region.USE_PREF_SIZE);
         btnExportExcel.setOnAction(e -> exportGstMasterExcel());
 
         dtGstMaster = new DataTable<Product>().setEntityName("products");
         dtGstMaster.setPaginationEnabled(true);
+        dtGstMaster.setMinHeight(240);
+        dtGstMaster.setPrefHeight(290);
         VBox.setVgrow(dtGstMaster, Priority.ALWAYS);
 
         toolbar.addLeft(searchMaster);
@@ -312,12 +324,13 @@ public class GSTComplianceView {
         txtEditSellRate = new TextField(); txtEditSellRate.setPromptText("0.00");
         txtEditMrp = new TextField(); txtEditMrp.setPromptText("0.00");
 
-        HBox quickRates = new HBox(6);
+        FlowPane quickRates = new FlowPane(6, 4);
         quickRates.setAlignment(Pos.CENTER_LEFT);
         for (int rate : new int[]{0, 5, 12, 18, 28}) {
             Button b = new Button(rate == 0 ? "0% Exempt" : rate + "%");
             b.getStyleClass().add("btn-subtle");
             b.setStyle("-fx-padding: 3px 9px; -fx-font-size: 11.5px; -fx-min-height: 28px;");
+            b.setMinWidth(Region.USE_PREF_SIZE);
             b.setOnAction(e -> txtEditGstPct.setText(String.valueOf(rate)));
             quickRates.getChildren().add(b);
         }
@@ -333,19 +346,19 @@ public class GSTComplianceView {
         Button btnSave = new Button("Save GST Changes");
         btnSave.setGraphic(IconFactory.createIcon("check", "#FFFFFF", 0.70));
         btnSave.getStyleClass().add("btn-primary");
+        btnSave.setMinWidth(Region.USE_PREF_SIZE);
         btnSave.setOnAction(e -> saveEditedMasterProduct());
 
-        HBox editorHeader = new HBox(10, badgeSelectedProd, quickRates, new Region(), lblSplitPreview, btnSave);
-        HBox.setHgrow(editorHeader.getChildren().get(2), Priority.ALWAYS);
+        FlowPane editorHeader = new FlowPane(10, 8, badgeSelectedProd, quickRates, lblSplitPreview, btnSave);
         editorHeader.setAlignment(Pos.CENTER_LEFT);
 
-        FormSection editorFields = new FormSection("Quick HSN & Rate Editor", null, 6);
+        FormSection editorFields = new FormSection("Quick HSN & Rate Editor", null, 3);
         editorFields.add(new FormField("HSN Code", false, txtEditHsn), 0, 0)
                     .add(new FormField("GST %", false, txtEditGstPct), 1, 0)
                     .add(new FormField("Sub Category", false, txtEditSubCat), 2, 0)
-                    .add(new FormField("Purchase ₹", false, txtEditPurRate), 3, 0)
-                    .add(new FormField("Sell Rate ₹", false, txtEditSellRate), 4, 0)
-                    .add(new FormField("MRP ₹", false, txtEditMrp), 5, 0);
+                    .add(new FormField("Purchase ₹", false, txtEditPurRate), 0, 1)
+                    .add(new FormField("Sell Rate ₹", false, txtEditSellRate), 1, 1)
+                    .add(new FormField("MRP ₹", false, txtEditMrp), 2, 1);
         editorFields.getChildren().add(1, editorHeader);
 
         dtGstMaster.getTable().getSelectionModel().selectedItemProperty().addListener((o, ov, sel) -> {

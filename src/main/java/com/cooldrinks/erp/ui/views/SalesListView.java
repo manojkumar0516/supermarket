@@ -1,5 +1,6 @@
 package com.cooldrinks.erp.ui.views;
 
+import com.cooldrinks.erp.config.AppConfig;
 import com.cooldrinks.erp.model.Sale;
 import com.cooldrinks.erp.repository.SalesRepository;
 import com.cooldrinks.erp.service.PrintService;
@@ -231,6 +232,7 @@ public class SalesListView {
         Sale sale = salesRepository.getSaleByInvoiceNo(listRow.getInvoiceNo()).orElse(listRow);
         Stage dialog = new Stage();
         dialog.initModality(Modality.APPLICATION_MODAL);
+        AppConfig.applyAppIcons(dialog);
         dialog.setTitle("Invoice Viewer — " + sale.getInvoiceNo());
 
         String html = printService.generateInvoiceHtml(sale);
