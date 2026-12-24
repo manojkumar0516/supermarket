@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Dark Navy collapsible Enterprise Blue sidebar with organized module groups:
+ * Modern Light collapsible Enterprise Blue sidebar with organized module groups:
  * OVERVIEW, SALES, INVENTORY, BUSINESS, FINANCE, SYSTEM.
  */
 public class AppSidebar extends VBox {
