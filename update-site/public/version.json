@@ -1,8 +1,10 @@
 {
-  "version": "2.1.2",
-  "updatedAt": "24 Dec 2026, 02:02 PM IST",
+  "version": "2.1.3",
+  "updatedAt": "25 Dec 2026, 10:56 AM IST",
   "developer": "Muthuhariramar (GuttBrains)",
-  "jarUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.1.2/cooldrinks-erp-1.0.0.jar",
-  "notes": "v2.1.2: Multi-size Annachi logo icons inside JAR/Dock/Taskbar/dialogs, clean A+/A++ wrapping on GST/Billing/Tables, fixed Tamil sidebar & table header glyphs, and crisp active toggle pill selection.",
-  "sha256": "97f244017cdb66a7cae4a2e5a3dbbe486bf86e71b1433a596ee8ab33dd8232d8"
+  "zipUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.1.3/Anachi_Supermarket_POS_Windows.zip",
+  "zipSha256": "25471e54a966fd0ad4536f005325697ea87ee4f918a7939dc1dfbbae6e611b6f",
+  "jarUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.1.3/cooldrinks-erp-1.0.0.jar",
+  "notes": "v2.1.3: Full Windows Installer ZIP (Install_POS.bat with automatic pre-install database backup in %APPDATA%\\SupermarketPOS, Java 17 auto-detection/winget setup, Desktop shortcut with Annachi logo), plus zero-warning code cleanup.",
+  "sha256": "6fb7c72a6ee9fffecdb1b4c16c4480d5890695f4e7237e5a60d3748d3de4a84a"
 }

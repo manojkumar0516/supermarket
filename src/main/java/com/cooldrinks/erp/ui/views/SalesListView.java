@@ -15,7 +15,6 @@ import com.cooldrinks.erp.utils.ExcelExporter;
 import com.cooldrinks.erp.utils.FormatUtils;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.print.PrinterJob;
 import javafx.scene.Node;

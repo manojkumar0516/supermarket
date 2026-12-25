@@ -8,7 +8,6 @@ import com.cooldrinks.erp.ui.components.EmptyState;
 import com.cooldrinks.erp.ui.components.FormField;
 import com.cooldrinks.erp.ui.components.Notification;
 import com.cooldrinks.erp.ui.components.StatusBadge;
-import com.cooldrinks.erp.ui.design.DesignTokens;
 import com.cooldrinks.erp.utils.AlertUtils;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleIntegerProperty;

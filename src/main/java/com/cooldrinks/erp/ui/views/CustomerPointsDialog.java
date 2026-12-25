@@ -5,7 +5,6 @@ import com.cooldrinks.erp.service.AuthenticationService;
 import com.cooldrinks.erp.service.LoyaltyService;
 import com.cooldrinks.erp.ui.IconFactory;
 import com.cooldrinks.erp.ui.components.*;
-import com.cooldrinks.erp.ui.design.DesignTokens;
 import com.cooldrinks.erp.utils.AlertUtils;
 import com.cooldrinks.erp.utils.FormatUtils;
 import javafx.geometry.Pos;

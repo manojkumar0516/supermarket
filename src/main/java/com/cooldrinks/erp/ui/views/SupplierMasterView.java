@@ -12,7 +12,6 @@ import com.cooldrinks.erp.utils.ExcelSupplierImporter;
 import com.cooldrinks.erp.utils.FormatUtils;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleDoubleProperty;
-import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
@@ -26,7 +25,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class SupplierMasterView {
     private final SupplierRepository supplierRepository = new SupplierRepository();

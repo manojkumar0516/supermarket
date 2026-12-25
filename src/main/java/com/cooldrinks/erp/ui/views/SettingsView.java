@@ -33,6 +33,7 @@ import javafx.stage.FileChooser;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -478,7 +479,7 @@ public class SettingsView {
                 .setEntityName("users")
                 .setPaginationEnabled(false);
 
-        dt.getTable().getColumns().addAll(
+        dt.getTable().getColumns().addAll(List.<TableColumn<User, ?>>of(
                 DataTable.twoLineColumn("User", 220, "users",
                         u -> u.getFullName() != null && !u.getFullName().isBlank() ? u.getFullName() : u.getUsername(),
                         u -> "@" + u.getUsername(),
@@ -489,7 +490,7 @@ public class SettingsView {
                         u -> "ADMIN".equalsIgnoreCase(u.getRole()) ? StatusBadge.Tone.INFO : StatusBadge.Tone.NEUTRAL),
                 DataTable.badgeColumn("Status", 120,
                         u -> u.isActive() ? "Active" : "Inactive",
-                        u -> u.isActive() ? StatusBadge.Tone.SUCCESS : StatusBadge.Tone.DANGER));
+                        u -> u.isActive() ? StatusBadge.Tone.SUCCESS : StatusBadge.Tone.DANGER)));
 
         dt.setItems(userRepository.findAll());
         VBox.setVgrow(dt, Priority.ALWAYS);

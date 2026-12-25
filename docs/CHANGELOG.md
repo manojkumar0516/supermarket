@@ -1,5 +1,7 @@
 # Changelog — Annachi Supermarket POS
 
+- **2026-12-25**: Released `v2.1.3` with full customer Windows ZIP package (`Anachi_Supermarket_POS_Windows.zip` including `Install_POS.bat`, automatic `%APPDATA%` DB backup before install/update, Java 17 auto-detection/winget installer, Desktop shortcut with `annachi_logo.ico`, plus JAR-only download).
+- **2026-12-25**: Cleaned all unused imports, unused `CustomerMasterView.allCustomersCache` field, and `SettingsView` generic `TableColumn` varargs warning across 12 UI files.
 - **2026-12-24**: Released `v2.1.2` with multi-size Annachi JAR/Dock/Taskbar logo icons, responsive `A+`/`A++` GST & Billing layouts, Tamil font/sidebar fixes, and segmented active pill styling; pushed to GitHub and Cloudflare R2.
 - **2026-12-24**: Bundled multi-resolution Annachi logo icons (`annachi_16..256.png`, `annachi_logo.ico`) in `cooldrinks-erp-1.0.0.jar`, set macOS Dock/Taskbar icon (`AppConfig.installTaskbarDockIcon`), and applied `AppConfig.applyAppIcons` across all windows/dialogs.
 - **2026-12-24**: Made `GSTComplianceView`, `PageHeader`, and `TableToolbar` wrap cleanly at `A+` and `A++` (`FlowPane` tabs/quick-editor, 3-col Quick HSN editor, scrollable page wrapper, auto-wrapping toolbars).

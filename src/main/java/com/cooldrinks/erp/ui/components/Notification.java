@@ -1,7 +1,6 @@
 package com.cooldrinks.erp.ui.components;
 
 import com.cooldrinks.erp.ui.IconFactory;
-import com.cooldrinks.erp.ui.design.DesignTokens;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Insets;

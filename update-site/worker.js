@@ -14,7 +14,10 @@ export default {
       obj.writeHttpMetadata(headers);
       headers.set("etag", obj.httpEtag);
       const filename = key.split("/").pop() || "cooldrinks-erp-1.0.0.jar";
-      headers.set("Content-Type", "application/java-archive");
+      const contentType = filename.toLowerCase().endsWith(".zip")
+        ? "application/zip"
+        : "application/java-archive";
+      headers.set("Content-Type", contentType);
       headers.set("Content-Disposition", `attachment; filename="${filename}"`);
       return new Response(obj.body, { headers });
     }

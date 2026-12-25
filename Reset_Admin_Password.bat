@@ -1,4 +1,5 @@
 @echo off
+setlocal EnableExtensions EnableDelayedExpansion
 title SUPERMARKET POS - Reset Admin Password
 cd /d "%~dp0"
 echo ============================================================
@@ -16,17 +17,29 @@ if /i not "%ok%"=="YES" (
     exit /b
 )
 
-where java >nul 2>nul
-if %errorlevel% neq 0 (
+set "JAVA_EXE="
+for /f "delims=" %%J in ('where java 2^>nul') do (
+    if not defined JAVA_EXE set "JAVA_EXE=%%J"
+)
+if not defined JAVA_EXE (
+    for %%R in ("%ProgramFiles%\Eclipse Adoptium" "%ProgramFiles%\Java" "%ProgramFiles%\Microsoft" "%ProgramFiles%\Zulu") do (
+        if exist "%%~R" (
+            for /d %%D in ("%%~R\*") do (
+                if not defined JAVA_EXE if exist "%%~D\bin\java.exe" set "JAVA_EXE=%%~D\bin\java.exe"
+            )
+        )
+    )
+)
+if not defined JAVA_EXE (
     echo [ERROR] Java 17 or higher is not installed or not in PATH.
     pause
     exit /b 1
 )
 
 if exist "cooldrinks-erp-1.0.0.jar" (
-    java -jar "cooldrinks-erp-1.0.0.jar" --reset-admin-password
+    "%JAVA_EXE%" -jar "cooldrinks-erp-1.0.0.jar" --reset-admin-password
 ) else if exist "target\cooldrinks-erp-1.0.0.jar" (
-    java -jar "target\cooldrinks-erp-1.0.0.jar" --reset-admin-password
+    "%JAVA_EXE%" -jar "target\cooldrinks-erp-1.0.0.jar" --reset-admin-password
 ) else (
     echo [ERROR] cooldrinks-erp-1.0.0.jar not found in this folder.
 )

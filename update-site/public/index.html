@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Annachi Supermarket POS — Software Updates</title>
+  <title>Annachi Supermarket POS — Download & Updates</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 36px 16px; }
-    .container { max-width: 660px; margin: 0 auto; }
+    .container { max-width: 680px; margin: 0 auto; }
     .brand-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; padding: 0 4px; }
     .brand-link { display: inline-flex; align-items: center; text-decoration: none; gap: 10px; }
     .brand-logo { height: 34px; width: auto; display: block; }
@@ -20,8 +20,11 @@
     .badge { display: inline-block; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-weight: 700; font-size: 13px; padding: 4px 12px; border-radius: 999px; }
     .meta-pill { display: inline-block; background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; font-weight: 600; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; }
     .safe { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 12px 14px; border-radius: 8px; font-size: 14px; margin: 14px 0; line-height: 1.5; }
-    .btn { display: inline-block; background: #2563eb; color: #fff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 22px; border-radius: 8px; margin-top: 8px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    .btn { display: inline-block; background: #2563eb; color: #fff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 20px; border-radius: 8px; border: 1px solid #2563eb; }
     .btn:hover { background: #1d4ed8; }
+    .btn-secondary { display: inline-block; background: #fff; color: #1d4ed8; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 18px; border-radius: 8px; border: 1px solid #bfdbfe; }
+    .btn-secondary:hover { background: #eff6ff; }
     pre { background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px 14px; border-radius: 8px; white-space: pre-wrap; font-size: 13px; color: #334155; }
     .steps { font-size: 14px; color: #475569; line-height: 1.65; padding-left: 20px; }
     code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-size: 12.5px; color: #0f172a; }
@@ -43,21 +46,24 @@
       <h1>Annachi Supermarket POS</h1>
       <div class="meta-row">
         <div id="verBadge" class="badge">Loading latest version...</div>
-        <div id="updatedBadge" class="meta-pill">Updated: 24 Dec 2026, 02:02 PM IST</div>
+        <div id="updatedBadge" class="meta-pill">Updated: 25 Dec 2026, 10:50 AM IST</div>
         <div id="devBadge" class="meta-pill">Developer: Muthuhariramar (GuttBrains)</div>
       </div>
       <div class="safe">
-        <strong>Your Store Database is Safe:</strong><br/>
-        Your bills, products, customers, and settings are stored in <code>%APPDATA%\SupermarketPOS\database\supermarket_pos.db</code> — updating the app never overwrites your database.
+        <strong>Your Store Database is 100% Safe:</strong><br/>
+        All bills, products, customers, suppliers, and settings are saved separately in <code>%APPDATA%\SupermarketPOS\database\supermarket_pos.db</code>. Installing or updating with the Full ZIP never overwrites your database, and <code>Install_POS.bat</code> saves an automatic backup copy first.
       </div>
       <h3>What's New</h3>
       <pre id="notes">Checking version.json...</pre>
-      <a id="dlBtn" class="btn" href="#">Download Latest Update (JAR)</a>
-      <h3>Manual Update Steps (if updating without in-app updater)</h3>
+      <div class="btn-row">
+        <a id="zipBtn" class="btn" href="#">Download Full Windows Package (.ZIP)</a>
+        <a id="dlBtn" class="btn-secondary" href="#">Download App Only (.JAR)</a>
+      </div>
+      <h3>Easy Install / Update Steps (Windows)</h3>
       <ol class="steps">
-        <li>Close Annachi Supermarket POS.</li>
-        <li>Download <code>cooldrinks-erp-1.0.0.jar</code> above and replace the old <code>cooldrinks-erp-1.0.0.jar</code> in your POS folder.</li>
-        <li>Double-click <code>Run_Supermarket_POS.bat</code>. Your existing store data will load automatically.</li>
+        <li>Click <strong>Download Full Windows Package (.ZIP)</strong> above and right-click &rarr; <strong>Extract All...</strong> into a folder (e.g., <code>C:\AnnachiPOS</code>).</li>
+        <li>Double-click <code>Install_POS.bat</code> (this automatically backs up any existing store database, sets up Java 17 if needed, and creates a Desktop shortcut with the Annachi logo).</li>
+        <li>Next time, open from the <strong>Annachi Supermarket POS</strong> Desktop icon or double-click <code>Run_Supermarket_POS.bat</code>.</li>
       </ol>
       <div class="footer">
         <a class="footer-brand" href="https://guttbrains.com" target="_blank" rel="noopener noreferrer">
@@ -80,6 +86,7 @@
         }
         document.getElementById('notes').textContent = d.notes || 'Latest release ready.';
         document.getElementById('dlBtn').href = d.jarUrl;
+        document.getElementById('zipBtn').href = d.zipUrl || d.jarUrl;
       })
       .catch(() => {
         document.getElementById('verBadge').textContent = 'Update Manifest Unavailable';

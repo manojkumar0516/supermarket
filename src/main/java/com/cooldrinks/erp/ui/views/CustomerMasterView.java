@@ -13,7 +13,6 @@ import com.cooldrinks.erp.utils.FormatUtils;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
@@ -23,7 +22,6 @@ import javafx.stage.Window;
 import java.io.File;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,7 +35,6 @@ public class CustomerMasterView {
     private DataTable<Customer> dtAll;
     private DataTable<Customer> dtOutstanding;
     private Map<Integer, CustomerPeriodStats> periodStatsMap = new HashMap<>();
-    private List<Customer> allCustomersCache = new ArrayList<>();
 
     private TabPane customerTabs;
     private Tab tabAllCustomers;
@@ -333,7 +330,6 @@ public class CustomerMasterView {
             @SuppressWarnings("unchecked")
             List<Customer> list = (List<Customer>) res[1];
             periodStatsMap = stats;
-            allCustomersCache = list;
 
             double totalOut = 0.0, totalBilled = 0.0, totalPaid = 0.0;
             int outCount = 0;
