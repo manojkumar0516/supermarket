@@ -1,5 +1,6 @@
 # Changelog — Annachi Supermarket POS
 
+- **2026-12-25**: Released `v2.1.4`: switched `atlantafx-base` to `2.0.1` (Java 17 class file version 61.0) so customer PCs running Java 17 no longer hit `UnsupportedClassVersionError` (`65.0` vs `61.0`), verified zero classes > 61 in fat JAR, and pushed to GitHub & Cloudflare R2.
 - **2026-12-25**: Released `v2.1.3` with full customer Windows ZIP package (`Anachi_Supermarket_POS_Windows.zip` including `Install_POS.bat`, automatic `%APPDATA%` DB backup before install/update, Java 17 auto-detection/winget installer, Desktop shortcut with `annachi_logo.ico`, plus JAR-only download).
 - **2026-12-25**: Cleaned all unused imports, unused `CustomerMasterView.allCustomersCache` field, and `SettingsView` generic `TableColumn` varargs warning across 12 UI files.
 - **2026-12-24**: Released `v2.1.2` with multi-size Annachi JAR/Dock/Taskbar logo icons, responsive `A+`/`A++` GST & Billing layouts, Tamil font/sidebar fixes, and segmented active pill styling; pushed to GitHub and Cloudflare R2.
