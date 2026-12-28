@@ -52,8 +52,17 @@ public final class SelectAllOnFocus {
         scene.rootProperty().addListener((o, oldRoot, newRoot) -> {
             if (newRoot != null) walk(newRoot);
         });
+        final boolean[] scheduled = {false};
+        final long[] lastRunNs = {0L};
         scene.addPostLayoutPulseListener(() -> {
-            if (scene.getRoot() != null) walk(scene.getRoot());
+            long now = System.nanoTime();
+            if (scheduled[0] || (now - lastRunNs[0]) < 200_000_000L) return;
+            scheduled[0] = true;
+            Platform.runLater(() -> {
+                scheduled[0] = false;
+                lastRunNs[0] = System.nanoTime();
+                if (scene.getRoot() != null) walk(scene.getRoot());
+            });
         });
     }
 

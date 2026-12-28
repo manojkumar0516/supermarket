@@ -83,17 +83,25 @@ public final class TextSize {
     private static void hook(Scene scene) {
         if (scene == null || scene.getProperties().containsKey("ts.hooked")) return;
         scene.getProperties().put("ts.hooked", Boolean.TRUE);
-        // After each layout pass, size whatever is new. Nodes already done are only compared, not changed.
+        final boolean[] scheduled = {false};
+        final long[] lastRunNs = {0L};
+        // Debounced post-layout sizing: avoids walking thousands of nodes on every hover/scroll pulse.
         scene.addPostLayoutPulseListener(() -> {
-            // A text-size problem must never stop the screen from drawing.
-            try {
-                if (scene.getRoot() != null) {
-                    walk(scene.getRoot());
-                    ensureModalFits(scene);
+            long now = System.nanoTime();
+            if (scheduled[0] || (now - lastRunNs[0]) < 150_000_000L) return;
+            scheduled[0] = true;
+            javafx.application.Platform.runLater(() -> {
+                scheduled[0] = false;
+                lastRunNs[0] = System.nanoTime();
+                try {
+                    if (scene.getRoot() != null) {
+                        walk(scene.getRoot());
+                        ensureModalFits(scene);
+                    }
+                } catch (RuntimeException ex) {
+                    org.slf4j.LoggerFactory.getLogger(TextSize.class).error("Text size failed", ex);
                 }
-            } catch (RuntimeException ex) {
-                org.slf4j.LoggerFactory.getLogger(TextSize.class).error("Text size failed", ex);
-            }
+            });
         });
     }
 
@@ -215,7 +223,7 @@ public final class TextSize {
         if (!tamilFontChecked) {
             tamilFontChecked = true;
             var families = javafx.scene.text.Font.getFamilies();
-            for (String f : List.of("Nirmala UI", "Tamil Sangam MN", "Kohinoor Tamil", "Tamil MN", "Noto Sans Tamil", "Latha")) {
+            for (String f : List.of("Noto Sans Tamil", "Nirmala UI", "Kohinoor Tamil", "Tamil MN", "Tamil Sangam MN", "Latha")) {
                 if (families.contains(f)) {
                     cachedTamilFont = f;
                     break;

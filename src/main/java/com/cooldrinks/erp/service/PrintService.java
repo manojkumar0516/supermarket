@@ -963,29 +963,74 @@ public class PrintService {
             return;
         }
 
-        // 1. Automatically generate PDF for WhatsApp sharing
+        // 1. Automatically generate PDF for WhatsApp sharing (PDF format only — no text bill dump)
         File pdfFile = getOrGenerateInvoicePdf(sale);
-        if (pdfFile != null && pdfFile.exists()) {
-            copyFileToClipboard(pdfFile);
+        if (pdfFile == null || !pdfFile.exists()) {
+            AlertUtils.showError("WhatsApp PDF Error", "Could not generate the bill PDF.");
+            return;
         }
+        copyFileToClipboard(pdfFile);
 
-        // 2. Open WhatsApp chat with prefilled summary
-        String message = generateWhatsAppMessage(sale);
-        try {
-            String encodedMsg = java.net.URLEncoder.encode(message, java.nio.charset.StandardCharsets.UTF_8.name());
-            String whatsappUrl = "https://api.whatsapp.com/send?phone=91" + mobile + "&text=" + encodedMsg;
-            if (java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
-                java.awt.Desktop.getDesktop().browse(new java.net.URI(whatsappUrl));
-            } else {
-                new ProcessBuilder("cmd", "/c", "start", whatsappUrl.replace("&", "^&")).start();
+        final String targetMobile = mobile;
+        final File targetPdf = pdfFile;
+        com.cooldrinks.erp.ui.components.Notification.info(
+                "Opening WhatsApp & auto-attaching PDF for +91 " + targetMobile + "... Please don't click for 3s.");
+
+        // 2. Open WhatsApp Desktop directly and auto-attach + send PDF on a background thread
+        Thread waThread = new Thread(() -> {
+            boolean opened = openWhatsAppChat(targetMobile);
+            if (!opened) {
+                showWhatsAppPdfInstructions(targetPdf, targetMobile);
+                return;
             }
-        } catch (Exception e) {
-            logger.error("Error launching WhatsApp URL", e);
-            AlertUtils.showError("WhatsApp Error", "Could not open WhatsApp: " + e.getMessage());
-        }
+            try {
+                boolean isMac = System.getProperty("os.name", "").toLowerCase().contains("mac");
+                Thread.sleep(isMac ? 2600 : 2400);
+                java.awt.Robot robot = new java.awt.Robot();
+                robot.setAutoDelay(60);
+                int modKey = isMac ? java.awt.event.KeyEvent.VK_META : java.awt.event.KeyEvent.VK_CONTROL;
+                robot.keyPress(modKey);
+                robot.keyPress(java.awt.event.KeyEvent.VK_V);
+                robot.keyRelease(java.awt.event.KeyEvent.VK_V);
+                robot.keyRelease(modKey);
+                Thread.sleep(1300);
+                robot.keyPress(java.awt.event.KeyEvent.VK_ENTER);
+                robot.keyRelease(java.awt.event.KeyEvent.VK_ENTER);
+                javafx.application.Platform.runLater(() ->
+                        com.cooldrinks.erp.ui.components.Notification.success(
+                                "PDF bill auto-sent to +91 " + targetMobile + " via WhatsApp."));
+            } catch (Throwable t) {
+                logger.warn("Auto-paste/send unavailable ({}), falling back to manual paste prompt.", t.getMessage());
+                showWhatsAppPdfInstructions(targetPdf, targetMobile);
+            }
+        }, "whatsapp-auto-send");
+        waThread.setDaemon(true);
+        waThread.start();
+    }
 
-        // 3. Show instructions and handy quick actions
-        showWhatsAppPdfInstructions(pdfFile, mobile);
+    private boolean openWhatsAppChat(String mobile) {
+        String[] uris = {
+                "whatsapp://send?phone=91" + mobile,
+                "https://api.whatsapp.com/send?phone=91" + mobile
+        };
+        for (String uri : uris) {
+            try {
+                if (java.awt.Desktop.isDesktopSupported()
+                        && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
+                    java.awt.Desktop.getDesktop().browse(new java.net.URI(uri));
+                    return true;
+                }
+            } catch (Exception e) {
+                logger.debug("WhatsApp URI {} failed: {}", uri, e.getMessage());
+            }
+        }
+        try {
+            new ProcessBuilder("cmd", "/c", "start", "", uris[0]).start();
+            return true;
+        } catch (Exception e) {
+            logger.error("Error launching WhatsApp Desktop", e);
+            return false;
+        }
     }
 
     public File getOrGenerateInvoicePdf(Sale sale) {
@@ -1054,10 +1099,12 @@ public class PrintService {
             alert.setTitle("WhatsApp PDF Invoice");
             alert.setHeaderText("📄 PDF Invoice Generated & Copied to Clipboard!");
 
+            boolean isMac = System.getProperty("os.name", "").toLowerCase().contains("mac");
+            String pasteKey = isMac ? "Cmd + V" : "Ctrl + V";
             String fileName = pdfFile != null ? pdfFile.getName() : "Invoice.pdf";
-            String msg = "WhatsApp chat with +91 " + mobile + " has been opened.\n\n"
+            String msg = "WhatsApp chat with +91 " + mobile + " has been opened (PDF only mode).\n\n"
                     + "📋 The PDF invoice (" + fileName + ") is already COPIED to your Clipboard!\n\n"
-                    + "👉 In WhatsApp, simply press Ctrl + V (Paste) to attach and send the PDF!";
+                    + "👉 In WhatsApp, simply press " + pasteKey + " (Paste) to attach and send the PDF!";
             alert.setContentText(msg);
 
             ButtonType btnCopyAgain = new ButtonType("📋 Copy PDF Again");
@@ -1070,12 +1117,16 @@ public class PrintService {
             if (choice.isPresent()) {
                 if (choice.get() == btnCopyAgain && pdfFile != null) {
                     copyFileToClipboard(pdfFile);
-                    AlertUtils.showSuccess("Copied", "PDF invoice copied to clipboard again. Press Ctrl+V in WhatsApp!");
+                    AlertUtils.showSuccess("Copied", "PDF invoice copied to clipboard again. Press " + pasteKey + " in WhatsApp!");
                 } else if (choice.get() == btnOpenFolder && pdfFile != null) {
                     try {
-                        new ProcessBuilder("explorer.exe", "/select," + pdfFile.getAbsolutePath()).start();
+                        if (isMac) {
+                            new ProcessBuilder("open", "-R", pdfFile.getAbsolutePath()).start();
+                        } else {
+                            new ProcessBuilder("explorer.exe", "/select," + pdfFile.getAbsolutePath()).start();
+                        }
                     } catch (Exception ex) {
-                        logger.error("Could not open explorer", ex);
+                        logger.error("Could not open file location", ex);
                     }
                 }
             }

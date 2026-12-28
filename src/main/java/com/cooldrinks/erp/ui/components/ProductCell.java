@@ -127,7 +127,7 @@ public class ProductCell extends ListCell<Product> {
             String key = f.getAbsolutePath() + "@" + (int) size;
             Image img = IMAGE_CACHE.get(key);
             if (img == null) {
-                img = new Image(f.toURI().toString(), size, size, true, true, false);
+                img = new Image(f.toURI().toString(), size, size, true, true, true);
                 if (img.isError()) return null;
                 IMAGE_CACHE.put(key, img);
             }

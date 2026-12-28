@@ -33,6 +33,7 @@ import java.util.function.Predicate;
  * numbered pagination footer, two-line icon/thumbnail cells, pill badges, and three-dot row menus.
  */
 public class DataTable<T> extends VBox {
+    private static final java.util.Map<String, Image> THUMB_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
     private final TableView<T> table = new TableView<>();
     private final ObservableList<T> masterData = FXCollections.observableArrayList();
     private final FilteredList<T> filteredData = new FilteredList<>(masterData, t -> true);
@@ -307,7 +308,13 @@ public class DataTable<T> extends VBox {
                             try {
                                 File f = new File(path);
                                 if (f.exists()) {
-                                    imgThumb.setImage(new Image(f.toURI().toString(), 38, 38, true, true));
+                                    String cacheKey = f.getAbsolutePath() + "@38";
+                                    Image cached = THUMB_CACHE.get(cacheKey);
+                                    if (cached == null) {
+                                        cached = new Image(f.toURI().toString(), 38, 38, true, true, true);
+                                        THUMB_CACHE.put(cacheKey, cached);
+                                    }
+                                    imgThumb.setImage(cached);
                                     loaded = true;
                                 }
                             } catch (Exception ignored) {}

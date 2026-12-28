@@ -395,11 +395,12 @@ public class ProductMasterView {
         final boolean[] saving = {false};
         Runnable markDirty = () -> { if (initialized[0]) dirty[0] = true; };
 
-        // --- Category Setup ---
+        // --- Category Setup (Searchable Autocomplete with Live Suggestions) ---
         ComboBox<String> comboCat = new ComboBox<>();
         comboCat.setEditable(true);
-        comboCat.setPromptText("Select or type category");
+        comboCat.setPromptText("Search or type category...");
         comboCat.setMaxWidth(Double.MAX_VALUE);
+        comboCat.setVisibleRowCount(8);
         HBox.setHgrow(comboCat, Priority.ALWAYS);
 
         List<String> dbCats = categoryRepository.findAllNames();
@@ -407,17 +408,75 @@ public class ProductMasterView {
             categoryRepository.getOrCreateCategory("General");
             dbCats = categoryRepository.findAllNames();
         }
-        comboCat.getItems().setAll(dbCats);
+        List<String> allCatNames = new java.util.ArrayList<>(dbCats);
+        final boolean[] updatingCatItems = {false};
+
+        comboCat.getItems().setAll(allCatNames);
         if (existing != null && existing.getCategoryName() != null && !existing.getCategoryName().trim().isEmpty()) {
             comboCat.setValue(existing.getCategoryName());
         } else {
             String activeFilterCat = comboCategoryFilter != null ? comboCategoryFilter.getValue() : null;
-            if (activeFilterCat != null && !"All Categories".equals(activeFilterCat) && comboCat.getItems().contains(activeFilterCat)) {
+            if (activeFilterCat != null && !"All Categories".equals(activeFilterCat) && allCatNames.contains(activeFilterCat)) {
                 comboCat.setValue(activeFilterCat);
-            } else if (!comboCat.getItems().isEmpty()) {
+            } else if (!allCatNames.isEmpty()) {
                 comboCat.getSelectionModel().select(0);
             }
         }
+
+        TextField catEditor = comboCat.getEditor();
+        catEditor.textProperty().addListener((obs, oldText, newText) -> {
+            if (updatingCatItems[0] || !catEditor.isFocused()) return;
+            String typed = newText != null ? newText : "";
+            String q = typed.trim().toLowerCase();
+            // Skip re-filtering when the editor text matches the currently selected item exactly
+            if (comboCat.getSelectionModel().getSelectedItem() != null
+                    && comboCat.getSelectionModel().getSelectedItem().equals(typed)) {
+                return;
+            }
+            List<String> matches;
+            if (q.isEmpty()) {
+                matches = new java.util.ArrayList<>(allCatNames);
+            } else {
+                List<String> starts = new java.util.ArrayList<>();
+                List<String> contains = new java.util.ArrayList<>();
+                for (String cName : allCatNames) {
+                    String lc = cName.toLowerCase();
+                    if (lc.startsWith(q)) starts.add(cName);
+                    else if (lc.contains(q)) contains.add(cName);
+                }
+                matches = new java.util.ArrayList<>(starts.size() + contains.size());
+                matches.addAll(starts);
+                matches.addAll(contains);
+            }
+            updatingCatItems[0] = true;
+            try {
+                int caret = catEditor.getCaretPosition();
+                comboCat.getItems().setAll(matches);
+                catEditor.setText(typed);
+                catEditor.positionCaret(Math.min(caret, typed.length()));
+                if (!matches.isEmpty()) {
+                    comboCat.show();
+                } else {
+                    comboCat.hide();
+                }
+            } finally {
+                updatingCatItems[0] = false;
+            }
+        });
+        comboCat.showingProperty().addListener((obs, wasShowing, isShowing) -> {
+            if (!isShowing && !updatingCatItems[0]) {
+                updatingCatItems[0] = true;
+                try {
+                    String curText = catEditor.getText();
+                    comboCat.getItems().setAll(allCatNames);
+                    if (curText != null && !curText.isBlank()) {
+                        catEditor.setText(curText);
+                    }
+                } finally {
+                    updatingCatItems[0] = false;
+                }
+            }
+        });
 
         String initialCode = existing != null
                 ? existing.getCode()
@@ -493,8 +552,16 @@ public class ProductMasterView {
         btnQuickAddCat.setStyle("-fx-padding: 0;");
         btnQuickAddCat.setTooltip(new Tooltip("Add New Category"));
         btnQuickAddCat.setOnAction(e -> CategoryManagerDialog.promptQuickAdd(categoryRepository).ifPresent(newName -> {
-            comboCat.getItems().setAll(categoryRepository.findAllNames());
-            comboCat.setValue(newName);
+            List<String> refreshed = categoryRepository.findAllNames();
+            allCatNames.clear();
+            allCatNames.addAll(refreshed);
+            updatingCatItems[0] = true;
+            try {
+                comboCat.getItems().setAll(allCatNames);
+                comboCat.setValue(newName);
+            } finally {
+                updatingCatItems[0] = false;
+            }
             reloadCategoryFilter();
             markDirty.run();
         }));

@@ -116,13 +116,16 @@ public final class I18n {
         scene.getProperties().put("i18n.hooked", Boolean.TRUE);
         final boolean[] scheduled = {false};
         final boolean[] running = {false};
+        final long[] lastRunNs = {0L};
         scene.addPostLayoutPulseListener(() -> {
-            if (current == Lang.TA && !running[0] && !scheduled[0]) {
+            long now = System.nanoTime();
+            if (current == Lang.TA && !running[0] && !scheduled[0] && (now - lastRunNs[0]) >= 250_000_000L) {
                 scheduled[0] = true;
                 javafx.application.Platform.runLater(() -> {
                     scheduled[0] = false;
                     if (current == Lang.TA && !running[0]) {
                         running[0] = true;
+                        lastRunNs[0] = System.nanoTime();
                         try {
                             apply(w);
                         } finally {

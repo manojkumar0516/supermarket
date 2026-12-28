@@ -306,87 +306,131 @@ public class ReceiptPrinter {
     }
 
     /**
-     * Plain-text bill for WhatsApp sharing (same structure & wording as the printed bill).
+     * Clean, highly readable WhatsApp bill template (supports English & Tamil).
      */
     public static String textBill(Sale sale, CompanySettings company, boolean tamil) {
         BillLanguage lang = tamil ? BillLanguage.TA : BillLanguage.EN;
         Words w = Words.of(lang);
-        String line = "------------------------------\n";
+        String sep = "━━━━━━━━━━━━━━━━━━━━━━\n";
+        String dash = "──────────────────────\n";
         StringBuilder sb = new StringBuilder();
-        sb.append("*").append(shopDisplayName(company, lang)).append("*\n");
-        String place = joinNonEmpty(" | ", joinNonEmpty(", ", company.getAddress(), company.getCity()), company.getPhone());
-        if (!place.isEmpty()) sb.append(place).append("\n");
+
+        // Header
+        sb.append("🛒 *").append(shopDisplayName(company, lang)).append("*\n");
+        String place = joinNonEmpty(", ", company.getAddress(), company.getCity());
+        if (!place.isEmpty()) sb.append("📍 ").append(place).append("\n");
+        if (!nz(company.getPhone()).isEmpty()) sb.append("📞 ").append(company.getPhone()).append("\n");
         if (!nz(company.getGstin()).isEmpty()) sb.append("GSTIN: ").append(company.getGstin()).append("\n");
-        sb.append(line);
-        sb.append(w.billNo()).append(" ").append(nz(sale.getInvoiceNo())).append("\n");
-        sb.append(w.date()).append(" ").append(billDate(sale.getInvoiceDate())).append("\n");
-        sb.append(w.time()).append(" ").append(billTime(sale)).append("\n");
+        sb.append(sep);
+
+        // Invoice metadata
+        sb.append("🧾 *").append(w.billNo()).append("* ").append(nz(sale.getInvoiceNo())).append("\n");
+        sb.append("📅 ").append(billDate(sale.getInvoiceDate())).append("  •  🕒 ").append(billTime(sale)).append("\n");
         String cust = customerDisplay(sale);
-        if (!cust.isEmpty()) sb.append(w.customer()).append(" ").append(cust).append("\n");
-        if (sale.isWholesale()) sb.append("*").append(w.wholesale()).append("*\n");
-        sb.append(line);
+        if (!cust.isEmpty()) sb.append("👤 ").append(cust).append("\n");
+        if (sale.isWholesale()) sb.append("🏷️ *").append(w.wholesale()).append("*\n");
+        sb.append(dash);
+
+        // Itemized list
+        sb.append(tamil ? "*பொருட்கள் விவரம்:*\n" : "*ITEMS PURCHASED*\n");
         double totalMrp = 0;
+        int totalQty = 0;
+        int idx = 1;
         if (sale.getItems() != null) {
             for (SaleItem it : sale.getItems()) {
-                sb.append("*").append(itemName(it, lang)).append("*  ").append(money(it.getTotal())).append("\n");
-                if (it.getMrp() > it.getRate() + 0.005) sb.append("MRP ").append(money(it.getMrp())).append(" | ");
-                sb.append(w.rate()).append(" ").append(money(it.getRate())).append(" | ").append(w.qty()).append(" ").append(it.getQty());
-                if ("BOX".equalsIgnoreCase(it.getUnit())) sb.append(" ").append(w.box());
+                String unitSuffix = "";
+                if ("BOX".equalsIgnoreCase(it.getUnit())) unitSuffix = " " + w.box();
                 else if (it.getUnit() != null && !it.getUnit().isBlank()
                         && !"PCS".equalsIgnoreCase(it.getUnit()) && !"WS".equalsIgnoreCase(it.getUnit())) {
-                    sb.append(" (").append(it.getUnit()).append(")");
+                    unitSuffix = " (" + it.getUnit() + ")";
+                }
+                sb.append(idx++).append(". *").append(itemName(it, lang)).append("*\n");
+                sb.append("   ").append(it.getQty()).append(unitSuffix)
+                  .append(" × ").append(money(it.getRate()))
+                  .append("  =  *").append(money(it.getTotal())).append("*");
+                if (it.getMrp() > it.getRate() + 0.005) {
+                    sb.append("  ~(MRP ").append(money(it.getMrp())).append(")~");
                 }
                 sb.append("\n");
+                totalQty += Math.max(0, it.getQty());
                 totalMrp += (it.getMrp() > 0 ? Math.max(it.getMrp(), it.getRate()) : it.getRate()) * it.getQty();
             }
         }
-        sb.append(line);
+        sb.append(dash);
+
+        // Totals (always showing NET payable after points discount!)
+        int lineCount = sale.getItems() != null ? sale.getItems().size() : 0;
+        sb.append(tamil ? "பொருட்கள் / அளவு: " : "Items / Qty: ").append(lineCount).append(" / ").append(totalQty).append("\n");
         double grossTotal = sale.getGrandTotal();
         double pointsDisc = Math.max(0, sale.getPointsValue());
         double total = Math.max(0, Math.round((grossTotal - pointsDisc) * 100.0) / 100.0);
         double saved = Math.round((totalMrp - grossTotal) * 100.0) / 100.0;
         if (saved > 0.005) {
             sb.append(w.totalMrp()).append(": ").append(money(totalMrp)).append("\n");
-            sb.append(w.discount()).append(": ").append(money(saved)).append("\n");
+            sb.append(w.discount()).append(": -").append(money(saved)).append("\n");
         }
         if (pointsDisc > 0.005) {
-            sb.append(w.paidByPoints()).append(" (").append(sale.getPointsRedeemed()).append("): -").append(money(pointsDisc)).append("\n");
+            sb.append("⭐ ").append(w.paidByPoints()).append(" (").append(sale.getPointsRedeemed()).append(" pts): -").append(money(pointsDisc)).append("\n");
         }
-        sb.append("*").append(w.total()).append(": ").append(money(total)).append("*\n");
-        if (saved > 0.005) sb.append("🎉 ").append(w.saved()).append(" ").append(money(saved)).append("\n");
-        sb.append(line);
+        sb.append(sep);
+        sb.append("💰 *").append(w.total().toUpperCase()).append(": ").append(money(total)).append("*\n");
+        sb.append(sep);
+        if (saved > 0.005 || pointsDisc > 0.005) {
+            double totalBenefits = Math.round((Math.max(0, saved) + pointsDisc) * 100.0) / 100.0;
+            sb.append("🎉 *").append(w.saved()).append(" ").append(money(totalBenefits)).append("!*\n");
+        }
+
+        // Payment summary
         double moneyPaid = Math.max(0, sale.getPaidAmount() - sale.getPointsValue());
         double received = sale.getCashReceived() > 0 ? sale.getCashReceived() : moneyPaid;
-        sb.append(w.payment()).append(" ").append(payModeName(sale.getPaymentType(), lang)).append("\n");
-        sb.append(w.received()).append(" ").append(money(received)).append("\n");
+        sb.append("💳 ").append(w.payment()).append(" *").append(payModeName(sale.getPaymentType(), lang)).append("*\n");
+        sb.append("   ").append(w.received()).append(" ").append(money(received)).append("\n");
         double change = Math.round((received - moneyPaid) * 100.0) / 100.0;
-        if (change > 0.005) sb.append(w.change()).append(" ").append(money(change)).append("\n");
-        if (sale.getBalanceAmount() > 0.005) sb.append("*").append(w.due()).append(" ").append(money(sale.getBalanceAmount())).append("*\n");
+        if (change > 0.005) sb.append("   ").append(w.change()).append(" ").append(money(change)).append("\n");
+        if (sale.getBalanceAmount() > 0.005) {
+            sb.append("⚠️ *").append(w.due()).append(" ").append(money(sale.getBalanceAmount())).append("*\n");
+        }
+
+        // GST breakdown
         double gstAmt = sale.getCgst() + sale.getSgst() + sale.getIgst();
         if (gstAmt > 0.005) {
-            sb.append(line);
-            sb.append(lang != BillLanguage.EN ? "GST விவரம் (MRP-க்குள் அடக்கம்):\n" : "GST Included in MRP:\n");
-            sb.append(w.taxable()).append(": ").append(money(sale.getSubtotal()))
+            sb.append(dash);
+            sb.append(tamil ? "GST விவரம் (MRP-க்குள் அடக்கம்):\n" : "GST Included in MRP:\n");
+            sb.append("Taxable: ").append(money(sale.getSubtotal()))
               .append(" | CGST: ").append(money(sale.getCgst()))
-              .append(" | SGST: ").append(money(sale.getSgst()))
-              .append(" | Total GST: ").append(money(gstAmt)).append("\n");
+              .append(" | SGST: ").append(money(sale.getSgst())).append("\n");
         }
+
+        // Loyalty Points
         if (sale.getPointsEarned() > 0 || sale.getPointsRedeemed() > 0) {
             int balance = sale.getCustomerId() > 0 ? LoyaltyService.getBalance(sale.getCustomerId()) : sale.getPointsBalance();
             int prev = LoyaltyService.previousBalanceForSale(sale.getCustomerId(), sale.getId(), sale.getPointsEarned(), sale.getPointsRedeemed());
             LoyaltyService.BillPointsBreakdown bd = sale.getPointsEarned() > 0 ? LoyaltyService.breakdownForSale(sale) : null;
-            sb.append("⭐ ").append(w.points()).append(":\n");
+            sb.append(dash);
+            sb.append("⭐ *").append(w.points()).append("*\n");
             if (bd != null && !bd.categories().isEmpty()) {
                 for (LoyaltyService.CategoryPoint cp : bd.categories()) {
-                    if (cp.points() > 0) sb.append("   • ").append(cp.categoryName()).append(": +").append(cp.points()).append("\n");
+                    if (cp.points() > 0) sb.append("   • ").append(cp.categoryName()).append(": +").append(cp.points()).append(" pts\n");
                 }
             }
-            sb.append("   ").append(lang != BillLanguage.EN ? "முந்தையது" : "Previous").append(": ").append(prev)
-              .append(" | +").append(sale.getPointsEarned())
-              .append(" => ").append(lang != BillLanguage.EN ? "மொத்தம்" : "Total").append(": ").append(balance).append("\n");
+            sb.append("   ").append(tamil ? "முந்தையது" : "Previous").append(": ").append(prev)
+              .append("  |  +").append(sale.getPointsEarned())
+              .append(sale.getPointsRedeemed() > 0 ? "  |  -" + sale.getPointsRedeemed() : "")
+              .append("  =  *").append(balance).append(" pts*\n");
         }
-        sb.append(line);
-        sb.append(w.thanks()).append(" 🙏");
+
+        // UPI quick-pay reminder
+        String upi = nz(company.getUpiId());
+        if (!upi.isEmpty() && sale.getBalanceAmount() > 0.005) {
+            sb.append(dash);
+            sb.append("📲 UPI: `").append(upi).append("`\n");
+        }
+
+        sb.append(sep);
+        sb.append("🙏 ").append(w.thanks()).append("\n");
+        if (!nz(company.getPhone()).isEmpty()) {
+            sb.append(tamil ? "ஆர்டர் செய்ய WhatsApp: " : "Order on WhatsApp: ").append(company.getPhone());
+        }
         return sb.toString();
     }
 
@@ -1059,8 +1103,8 @@ public class ReceiptPrinter {
 
     private static String pickFont() {
         for (String f : List.of(
-                "Nirmala UI", "Tamil Sangam MN", "Kohinoor Tamil", "Tamil MN",
-                "Noto Sans Tamil", "Latha", "Segoe UI", "Helvetica Neue")) {
+                "Noto Sans Tamil", "Nirmala UI", "Kohinoor Tamil", "Tamil MN",
+                "Tamil Sangam MN", "Latha", "Segoe UI", "Helvetica Neue")) {
             if (Font.getFamilies().contains(f)) return f;
         }
         return Font.getDefault().getFamily();

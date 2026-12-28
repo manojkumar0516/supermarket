@@ -1,10 +1,10 @@
 {
-  "version": "2.1.4",
-  "updatedAt": "25 Dec 2026, 11:11 AM IST",
+  "version": "2.2.0",
+  "updatedAt": "29 Dec 2026, 12:49 AM IST",
   "developer": "Muthuhariramar (GuttBrains)",
-  "zipUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.1.4/Anachi_Supermarket_POS_Windows.zip",
-  "zipSha256": "4fce61f35c1c36e81d6e3982583699ba858dd58c6fa8d713d9bf642def8f1e6c",
-  "jarUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.1.4/cooldrinks-erp-1.0.0.jar",
-  "notes": "v2.1.4: Fixed Java 17 compatibility (AtlantaFX 2.0.1 bytecode 61.0 so Windows PCs on Java 17 run without UnsupportedClassVersionError), Full Windows Installer ZIP with DB safety backup, and Desktop icon.",
-  "sha256": "a1a843ca00ef87381ee6d29b07b01a06fc4ee0023d3470fdff5339c8407b65e7"
+  "zipUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.2.0/Anachi_Supermarket_POS_Windows.zip",
+  "zipSha256": "0dd25159e0215ff2568486407e9865952d02aaa252ede48e43ff2d7789ad9cb1",
+  "jarUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.2.0/cooldrinks-erp-1.0.0.jar",
+  "notes": "v2.2.0: Major speed & smoothness optimizations (SQLite RAM cache/mmap + 12 indexes, debounced layout listeners, async cached thumbnails, Check_Performance.bat speed diagnostic), multi-customer Hold/Resume billing (F6/F7 with clean slot numbering), 1-click WhatsApp PDF-only auto-send (no Meta API), searchable Category suggestions in Add/Edit Product, and macOS CoreText receipt crash fix.",
+  "sha256": "8fb66cb2cc6bcf4b64adbef287e6e9573e9b3f5a707fa289486e33ffd4932176"
 }

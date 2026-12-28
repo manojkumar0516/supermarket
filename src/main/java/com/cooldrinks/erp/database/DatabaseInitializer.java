@@ -868,6 +868,23 @@ public class DatabaseInitializer {
         """);
         stmt.execute("CREATE INDEX IF NOT EXISTS idx_loyalty_customer ON loyalty_transactions(customer_id);");
         stmt.execute("CREATE INDEX IF NOT EXISTS idx_loyalty_sale ON loyalty_transactions(sale_id);");
+        // Performance indexes for instant search, billing, history, and reports on low-end PCs
+        for (String idxSql : new String[]{
+                "CREATE INDEX IF NOT EXISTS idx_sales_date ON sales(invoice_date);",
+                "CREATE INDEX IF NOT EXISTS idx_sales_customer ON sales(customer_id);",
+                "CREATE INDEX IF NOT EXISTS idx_sales_invoice_no ON sales(invoice_no);",
+                "CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id);",
+                "CREATE INDEX IF NOT EXISTS idx_sale_items_product ON sale_items(product_id);",
+                "CREATE INDEX IF NOT EXISTS idx_products_code ON products(code);",
+                "CREATE INDEX IF NOT EXISTS idx_products_barcode ON products(barcode);",
+                "CREATE INDEX IF NOT EXISTS idx_products_name ON products(name);",
+                "CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);",
+                "CREATE INDEX IF NOT EXISTS idx_customers_mobile ON customers(mobile);",
+                "CREATE INDEX IF NOT EXISTS idx_purchases_date ON purchases(purchase_date);",
+                "CREATE INDEX IF NOT EXISTS idx_purchases_supplier ON purchases(supplier_id);"
+        }) {
+            try { stmt.execute(idxSql); } catch (SQLException ignored) {}
+        }
         // Older versions saved customers without a mobile as 9999999999 (the walk-in number).
         stmt.execute("UPDATE customers SET mobile = NULL WHERE mobile = '9999999999' AND code != 'WALK-IN';");
     }

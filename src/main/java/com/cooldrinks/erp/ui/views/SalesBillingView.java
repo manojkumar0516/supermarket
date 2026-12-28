@@ -48,6 +48,7 @@ public class SalesBillingView {
     private final SalesRepository salesRepository = new SalesRepository();
     private final SettingsRepository settingsRepository = new SettingsRepository();
     private final AccountsRepository accountsRepository = new AccountsRepository();
+    private final com.cooldrinks.erp.service.PrintService printService = new com.cooldrinks.erp.service.PrintService();
 
     private boolean isEditMode = false;
     private Sale editingSale = null;
@@ -91,6 +92,21 @@ public class SalesBillingView {
     private ToggleButton btnWholesaleMode;
 
     private List<Product> productCache = new ArrayList<>();
+    private final java.util.Map<Integer, Product> productByIdCache = new java.util.HashMap<>();
+    private List<Customer> customerCache = new ArrayList<>();
+    private List<String> categoryNamesCache = new ArrayList<>();
+    private javafx.animation.PauseTransition searchDebounce;
+
+    // Hold / Multi-tasking Billing State
+    private record HeldBill(
+            String label, String heldAt, List<SaleItem> items,
+            Customer customer, String mobile, String name,
+            boolean wholesale, double pendingCash, double grandTotal
+    ) {}
+    private final List<HeldBill> heldBills = new ArrayList<>();
+    private String activeHoldLabel = null;
+    private Button btnHeldBills;
+    private FlowPane heldBillsStrip;
 
     public SalesBillingView(MainLayout mainLayout) {
         this(mainLayout, null);
@@ -109,10 +125,15 @@ public class SalesBillingView {
         root.setPadding(new Insets(12));
         root.setStyle("-fx-background-color: " + DesignTokens.BG_APP + ";");
 
-        // 1. Unified Responsive Top Billing Header Bar
+        // 1. Unified Responsive Top Billing Header Bar + compact Held Bills quick-switch strip
         Pane topBar = createTopBar();
-        BorderPane.setMargin(topBar, new Insets(0, 0, 10, 0));
-        root.setTop(topBar);
+        heldBillsStrip = new FlowPane(6, 6);
+        heldBillsStrip.setAlignment(Pos.CENTER_LEFT);
+        heldBillsStrip.setVisible(false);
+        heldBillsStrip.setManaged(false);
+        VBox topStack = new VBox(6, topBar, heldBillsStrip);
+        BorderPane.setMargin(topStack, new Insets(0, 0, 10, 0));
+        root.setTop(topStack);
 
         // 2. Two-Pane Workspace: Left Catalog (~43%) | Right Billing Cart & Checkout (~57%)
         HBox centerBox = new HBox(12);
@@ -216,9 +237,9 @@ public class SalesBillingView {
         lblPointsBadge.setManaged(false);
 
         mobileSuggest = new CustomerSuggest(txtCustomerMobile, CustomerSuggest.Mode.MOBILE,
-                customerRepository::findAll, this::pickCustomer);
+                this::getCachedCustomers, this::pickCustomer);
         nameSuggest = new CustomerSuggest(txtCustomerName, CustomerSuggest.Mode.NAME,
-                customerRepository::findAll, this::pickCustomer);
+                this::getCachedCustomers, this::pickCustomer);
         txtCustomerMobile.setTooltip(new Tooltip("Type 10-digit mobile number to look up saved customer & points"));
         txtCustomerName.setTooltip(new Tooltip("Optional customer name"));
 
@@ -285,11 +306,30 @@ public class SalesBillingView {
         btnBillPdf.setTooltip(new Tooltip("Open last bill as PDF"));
         btnBillPdf.setOnAction(e -> openLastBillPdf());
 
+        Button btnLastWhatsApp = new Button("WhatsApp");
+        btnLastWhatsApp.getStyleClass().add("btn-success");
+        btnLastWhatsApp.setStyle("-fx-min-height: 30px; -fx-padding: 3px 10px; -fx-font-size: 12px;");
+        btnLastWhatsApp.setTooltip(new Tooltip("Send last completed bill on WhatsApp (no Meta API required)"));
+        btnLastWhatsApp.setOnAction(e -> sendLastBillWhatsApp(null));
+
         Button btnSalesHistory = new Button("Sales History");
         btnSalesHistory.getStyleClass().add("btn-subtle");
         btnSalesHistory.setStyle("-fx-min-height: 30px; -fx-padding: 3px 8px; -fx-font-size: 12px;");
         btnSalesHistory.setTooltip(new Tooltip("Open completed sales bills & invoices"));
         btnSalesHistory.setOnAction(e -> mainLayout.loadSalesListView());
+
+        Button btnHoldBill = new Button("Hold (F6)");
+        btnHoldBill.setGraphic(IconFactory.createIcon("history", DesignTokens.WARNING, 0.65));
+        btnHoldBill.getStyleClass().add("btn-subtle");
+        btnHoldBill.setStyle("-fx-min-height: 30px; -fx-padding: 3px 8px; -fx-font-size: 12px;");
+        btnHoldBill.setTooltip(new Tooltip("Hold current bill to serve another customer (F6)"));
+        btnHoldBill.setOnAction(e -> holdCurrentBill());
+
+        btnHeldBills = new Button("Held (0)");
+        btnHeldBills.getStyleClass().add("btn-primary-outline");
+        btnHeldBills.setStyle("-fx-min-height: 30px; -fx-padding: 3px 8px; -fx-font-size: 12px;");
+        btnHeldBills.setTooltip(new Tooltip("View & switch held customer bills (F7)"));
+        btnHeldBills.setOnAction(e -> showHeldBillsDialog());
 
         Button btnClearCart = new Button("Clear");
         btnClearCart.getStyleClass().add("btn-danger");
@@ -298,6 +338,7 @@ public class SalesBillingView {
         btnClearCart.setOnAction(e -> {
             if (!cartItems.isEmpty() && AlertUtils.showConfirmation("Clear Bill", "Remove all scanned items in this bill?")) {
                 cartItems.clear();
+                activeHoldLabel = null;
                 recalculateTotals();
                 txtBarcodeOrCode.requestFocus();
             }
@@ -309,7 +350,7 @@ public class SalesBillingView {
         mobGroup.setAlignment(Pos.CENTER_LEFT);
         HBox nameGroup = new HBox(6, lblCustTag, txtCustomerName);
         nameGroup.setAlignment(Pos.CENTER_LEFT);
-        HBox utilGroup = new HBox(6, btnLogoToggle, btnLastBill, btnBillPdf, btnSalesHistory, btnClearCart);
+        HBox utilGroup = new HBox(6, btnHoldBill, btnHeldBills, btnLogoToggle, btnLastBill, btnBillPdf, btnLastWhatsApp, btnSalesHistory, btnClearCart);
         utilGroup.setAlignment(Pos.CENTER_LEFT);
 
         bar.getChildren().addAll(
@@ -414,15 +455,27 @@ public class SalesBillingView {
             txtBarcodeOrCode.requestFocus();
         });
 
+        searchDebounce = new javafx.animation.PauseTransition(javafx.util.Duration.millis(90));
+        searchDebounce.setOnFinished(e -> {
+            showAllMatches = false;
+            filterQuickProducts(txtBarcodeOrCode.getText());
+        });
+
         txtBarcodeOrCode.textProperty().addListener((obs, oldV, newV) -> {
             boolean has = newV != null && !newV.isEmpty();
             btnClearSearch.setVisible(has);
             btnClearSearch.setManaged(has);
-            showAllMatches = false;
-            filterQuickProducts(newV);
+            if (!has) {
+                searchDebounce.stop();
+                showAllMatches = false;
+                filterQuickProducts("");
+            } else {
+                searchDebounce.playFromStart();
+            }
         });
         txtBarcodeOrCode.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ENTER) {
+                if (searchDebounce != null) searchDebounce.stop();
                 handleScanOrCodeInput();
             }
         });
@@ -518,7 +571,10 @@ public class SalesBillingView {
 
         List<String> categories = new ArrayList<>();
         categories.add("ALL");
-        categories.addAll(categoryRepository.findAllNames());
+        if (categoryNamesCache.isEmpty()) {
+            categoryNamesCache = categoryRepository.findAllNames();
+        }
+        categories.addAll(categoryNamesCache);
         if (!"ALL".equals(selectedCategory)
                 && categories.stream().noneMatch(c -> c.equalsIgnoreCase(selectedCategory))) {
             selectedCategory = "ALL";
@@ -1197,26 +1253,58 @@ public class SalesBillingView {
         }
     }
 
-    private void reloadProductCache() {
-        productCache = productRepository.findAll();
+    private List<Customer> getCachedCustomers() {
+        if (customerCache.isEmpty()) {
+            customerCache = customerRepository.findAll();
+        }
+        return customerCache;
     }
 
-    /** Refreshes product list and categories when returning to a cached billing screen without clearing the active cart. */
-    public void refreshCatalog() {
-        reloadProductCache();
-        if (categoryPillsBar != null) {
-            buildCategoryPills();
+    private void reloadProductCache() {
+        List<Product> fresh = productRepository.findAll();
+        applyProductCache(fresh);
+        customerCache = customerRepository.findAll();
+        categoryNamesCache = categoryRepository.findAllNames();
+    }
+
+    private void applyProductCache(List<Product> fresh) {
+        productCache = fresh != null ? fresh : new ArrayList<>();
+        productByIdCache.clear();
+        for (Product p : productCache) {
+            productByIdCache.put(p.getId(), p);
         }
-        String query = txtBarcodeOrCode != null && txtBarcodeOrCode.getText() != null
-                ? txtBarcodeOrCode.getText() : "";
-        filterQuickProducts(query);
+    }
+
+    /** Refreshes product list and categories off the UI thread without clearing the active cart or held bills. */
+    public void refreshCatalog() {
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            List<Product> freshProds = productRepository.findAll();
+            List<Customer> freshCusts = customerRepository.findAll();
+            List<String> freshCats = categoryRepository.findAllNames();
+            return new Object[]{freshProds, freshCusts, freshCats};
+        }).thenAccept(res -> Platform.runLater(() -> {
+            @SuppressWarnings("unchecked")
+            List<Product> freshProds = (List<Product>) res[0];
+            @SuppressWarnings("unchecked")
+            List<Customer> freshCusts = (List<Customer>) res[1];
+            @SuppressWarnings("unchecked")
+            List<String> freshCats = (List<String>) res[2];
+            applyProductCache(freshProds);
+            customerCache = freshCusts != null ? freshCusts : new ArrayList<>();
+            categoryNamesCache = freshCats != null ? freshCats : new ArrayList<>();
+            if (categoryPillsBar != null) {
+                buildCategoryPills();
+            }
+            String query = txtBarcodeOrCode != null && txtBarcodeOrCode.getText() != null
+                    ? txtBarcodeOrCode.getText() : "";
+            filterQuickProducts(query);
+        }));
     }
 
     private int packSizeFor(int productId) {
-        for (Product p : productCache) {
-            if (p.getId() == productId) {
-                return p.getPackSize() > 0 ? p.getPackSize() : 1;
-            }
+        Product cached = productByIdCache.get(productId);
+        if (cached != null) {
+            return cached.getPackSize() > 0 ? cached.getPackSize() : 1;
         }
         return productRepository.findById(productId)
                 .map(p -> p.getPackSize() > 0 ? p.getPackSize() : 1)
@@ -1908,6 +1996,10 @@ public class SalesBillingView {
         dialog.setBeforeCloseGuard(() -> !submitting[0]);
 
         dialog.getFooter().addCancel("Cancel", dialog::requestClose);
+        CheckBox chkSendWhatsApp = new CheckBox("Send WhatsApp");
+        chkSendWhatsApp.setStyle("-fx-font-weight: 600; -fx-text-fill: #15803D;");
+        chkSendWhatsApp.setTooltip(new Tooltip("Open WhatsApp with formatted bill directly after saving (no Meta API)"));
+        dialog.getFooter().addLeft(chkSendWhatsApp);
         Button btnPayNoPrint = dialog.getFooter().addSecondaryOutline("Pay Without Print", null);
         Button btnPayPrint = dialog.getFooter().addPrimary("Pay & Print", null);
         btnPayPrint.setGraphic(IconFactory.createIcon("receipt", "#FFFFFF", 0.72));
@@ -1950,6 +2042,8 @@ public class SalesBillingView {
             btnPayNoPrint.setDisable(true);
             btnPayPrint.setDisable(true);
 
+            String waMobile = txtCustomerMobile != null ? txtCustomerMobile.getText().trim() : "";
+            boolean sendWa = chkSendWhatsApp.isSelected();
             pendingCashReceived = Math.max(0, received);
             boolean success = executeFinalizeBill(
                     selectedMethod,
@@ -1959,11 +2053,16 @@ public class SalesBillingView {
                     printRequested
             );
             if (success) {
+                String savedInv = lastInvoiceNo;
                 submitting[0] = false;
                 dialog.closeForce();
                 cartItems.clear();
+                activeHoldLabel = null;
                 recalculateTotals();
                 initDefaults();
+                if (sendWa && savedInv != null) {
+                    Platform.runLater(() -> sendBillWhatsAppByNo(savedInv, waMobile));
+                }
                 if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
             } else {
                 submitting[0] = false;
@@ -2160,6 +2259,24 @@ public class SalesBillingView {
         setStatus(r.message(), r.ok());
     }
 
+    private void sendLastBillWhatsApp(String overrideMobile) {
+        if (lastInvoiceNo == null) {
+            setStatus("No bill completed yet on this screen. Older bills are in Sales History.", false);
+            return;
+        }
+        sendBillWhatsAppByNo(lastInvoiceNo, overrideMobile);
+    }
+
+    private void sendBillWhatsAppByNo(String invoiceNo, String overrideMobile) {
+        Optional<Sale> saved = salesRepository.getSaleByInvoiceNo(invoiceNo);
+        if (saved.isEmpty()) {
+            setStatus("Bill " + invoiceNo + " not found.", false);
+            return;
+        }
+        printService.sendWhatsApp(saved.get(), overrideMobile);
+        setStatus("Opened WhatsApp for bill " + invoiceNo, true);
+    }
+
     private void setStatus(String text, boolean good) {
         if (lblFeedbackStatus == null) return;
         lblFeedbackStatus.setText(text);
@@ -2251,9 +2368,9 @@ public class SalesBillingView {
         int missingWs = 0;
         for (SaleItem item : cartItems) {
             if ("BOX".equalsIgnoreCase(item.getUnit())) continue;
-            Optional<Product> prodOpt = productRepository.findById(item.getProductId());
-            if (prodOpt.isEmpty()) continue;
-            Product prod = prodOpt.get();
+            Product prod = productByIdCache.get(item.getProductId());
+            if (prod == null) prod = productRepository.findById(item.getProductId()).orElse(null);
+            if (prod == null) continue;
             if (wholesale) {
                 if (prod.getWholesaleRate() > 0) {
                     item.setUnit("WS");
@@ -2287,6 +2404,12 @@ public class SalesBillingView {
         if (event.getCode() == KeyCode.F5) {
             openPaymentDialog();
             event.consume();
+        } else if (event.getCode() == KeyCode.F6) {
+            holdCurrentBill();
+            event.consume();
+        } else if (event.getCode() == KeyCode.F7) {
+            showHeldBillsDialog();
+            event.consume();
         } else if (event.getCode() == KeyCode.F4) {
             if (isWholesaleMode && btnRetailMode != null) btnRetailMode.setSelected(true);
             else if (!isWholesaleMode && btnWholesaleMode != null) btnWholesaleMode.setSelected(true);
@@ -2301,5 +2424,222 @@ public class SalesBillingView {
             if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
             event.consume();
         }
+    }
+
+    // ------------------------------------------------------------------ Hold / Resume Multi-tasking Billing
+
+    private void holdCurrentBill() {
+        if (cartItems.isEmpty()) {
+            setStatus("Add at least one item before holding a bill (F6).", false);
+            return;
+        }
+        String label = parkCurrentCartInternal();
+        Notification.info("Held " + label + " — counter ready for the next customer.");
+        if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
+    }
+
+    private String nextAvailableHoldLabel() {
+        if (activeHoldLabel != null && !activeHoldLabel.isBlank()) {
+            boolean taken = false;
+            for (HeldBill hb : heldBills) {
+                if (activeHoldLabel.equals(hb.label())) { taken = true; break; }
+            }
+            if (!taken) return activeHoldLabel;
+        }
+        java.util.Set<String> used = new java.util.HashSet<>();
+        for (HeldBill hb : heldBills) used.add(hb.label());
+        int n = 1;
+        while (used.contains("Hold #" + n)) n++;
+        return "Hold #" + n;
+    }
+
+    private String parkCurrentCartInternal() {
+        List<SaleItem> copy = new ArrayList<>(cartItems.size());
+        double total = 0.0;
+        for (SaleItem it : cartItems) {
+            SaleItem clone = copySaleItem(it);
+            copy.add(clone);
+            total += clone.getTotal();
+        }
+        String mobile = txtCustomerMobile != null ? txtCustomerMobile.getText().trim() : "";
+        String name = txtCustomerName != null ? txtCustomerName.getText().trim() : "";
+        String label = nextAvailableHoldLabel();
+        activeHoldLabel = null;
+        String heldAt = java.time.LocalTime.now().format(DateTimeFormatter.ofPattern("hh:mm a"));
+        heldBills.add(new HeldBill(label, heldAt, copy, currentCustomer, mobile, name, isWholesaleMode, pendingCashReceived, total));
+        heldBills.sort(java.util.Comparator.comparingInt(hb -> {
+            try { return Integer.parseInt(hb.label().replace("Hold #", "").trim()); }
+            catch (NumberFormatException ex) { return Integer.MAX_VALUE; }
+        }));
+
+        cartItems.clear();
+        pendingCashReceived = -1;
+        isWholesaleMode = false;
+        if (btnRetailMode != null) btnRetailMode.setSelected(true);
+        currentCustomer = customerRepository.getOrCreateWalkInCustomer();
+        autoFilledName = null;
+        if (nameSuggest != null) nameSuggest.setTextQuietly("");
+        else if (txtCustomerName != null) txtCustomerName.setText("");
+        if (mobileSuggest != null) mobileSuggest.setTextQuietly("");
+        else if (txtCustomerMobile != null) txtCustomerMobile.setText("");
+        showPointsBadge(null);
+        txtInvoiceNo.setText(settingsRepository.generateNextInvoiceNumber());
+        recalculateTotals();
+        refreshHeldBillsUI();
+        return label;
+    }
+
+    private void resumeHeldBill(HeldBill hb) {
+        if (hb == null) return;
+        if (!cartItems.isEmpty()) {
+            parkCurrentCartInternal();
+        }
+        heldBills.remove(hb);
+        activeHoldLabel = hb.label();
+
+        isWholesaleMode = hb.wholesale();
+        if (btnWholesaleMode != null && btnRetailMode != null) {
+            if (isWholesaleMode) btnWholesaleMode.setSelected(true);
+            else btnRetailMode.setSelected(true);
+        }
+        pendingCashReceived = hb.pendingCash();
+        currentCustomer = hb.customer() != null ? hb.customer() : customerRepository.getOrCreateWalkInCustomer();
+        if (mobileSuggest != null) mobileSuggest.setTextQuietly(hb.mobile());
+        else if (txtCustomerMobile != null) txtCustomerMobile.setText(hb.mobile());
+        if (nameSuggest != null) nameSuggest.setTextQuietly(hb.name());
+        else if (txtCustomerName != null) txtCustomerName.setText(hb.name());
+        showPointsBadge(hb.customer() != null && !"WALK-IN".equalsIgnoreCase(hb.customer().getCode()) ? hb.customer() : null);
+
+        cartItems.setAll(hb.items());
+        if (tableCart != null) tableCart.refresh();
+        recalculateTotals();
+        refreshHeldBillsUI();
+        setStatus("Resumed " + hb.label() + " (" + hb.items().size() + " item(s))", true);
+        if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
+    }
+
+    private void refreshHeldBillsUI() {
+        if (btnHeldBills != null) {
+            btnHeldBills.setText("Held (" + heldBills.size() + ")");
+            btnHeldBills.getStyleClass().setAll(heldBills.isEmpty() ? "btn-subtle" : "btn-primary-outline");
+            btnHeldBills.setStyle("-fx-min-height: 30px; -fx-padding: 3px 8px; -fx-font-size: 12px;");
+        }
+        if (heldBillsStrip == null) return;
+        heldBillsStrip.getChildren().clear();
+        boolean show = !heldBills.isEmpty();
+        heldBillsStrip.setVisible(show);
+        heldBillsStrip.setManaged(show);
+        if (!show) return;
+
+        Label lblHead = new Label("Held Bills:");
+        lblHead.setStyle("-fx-font-size: 11.5px; -fx-font-weight: 700; -fx-text-fill: " + DesignTokens.TEXT_SECONDARY + ";");
+        heldBillsStrip.getChildren().add(lblHead);
+
+        for (HeldBill hb : heldBills) {
+            String who = !hb.name().isBlank() ? " · " + hb.name() : (!hb.mobile().isBlank() ? " · " + hb.mobile() : "");
+            Button pill = new Button(hb.label() + who + " · " + hb.items().size() + " items · " + FormatUtils.formatCurrency(hb.grandTotal()));
+            pill.getStyleClass().add("btn-primary-outline");
+            pill.setStyle("-fx-min-height: 28px; -fx-padding: 2px 10px; -fx-font-size: 11.5px;");
+            pill.setTooltip(new Tooltip("Click to resume " + hb.label() + " (held at " + hb.heldAt() + ")"));
+            pill.setOnAction(e -> resumeHeldBill(hb));
+            heldBillsStrip.getChildren().add(pill);
+        }
+    }
+
+    private void showHeldBillsDialog() {
+        Window owner = txtBarcodeOrCode != null && txtBarcodeOrCode.getScene() != null
+                ? txtBarcodeOrCode.getScene().getWindow() : null;
+        AppDialog dialog = new AppDialog(
+                owner,
+                "Held Bills (" + heldBills.size() + ")",
+                "Switch smoothly between multiple customers. Active items are auto-held when resuming.",
+                AppDialog.Size.MEDIUM
+        );
+
+        VBox listBox = new VBox(8);
+        listBox.setPadding(new Insets(12));
+        Runnable renderList = new Runnable() {
+            @Override
+            public void run() {
+                listBox.getChildren().clear();
+                if (heldBills.isEmpty()) {
+                    listBox.getChildren().add(new EmptyState("history", "No Held Bills", "Press F6 or click Hold to park a customer's bill."));
+                    return;
+                }
+                for (HeldBill hb : new ArrayList<>(heldBills)) {
+                    String who = !hb.name().isBlank() ? hb.name() : "Walk-in Customer";
+                    if (!hb.mobile().isBlank()) who += " (" + hb.mobile() + ")";
+                    Label lTitle = new Label(hb.label() + " — " + who);
+                    lTitle.setStyle("-fx-font-weight: 700; -fx-font-size: 13.5px;");
+                    Label lMeta = new Label(hb.items().size() + " item(s) · " + FormatUtils.formatCurrency(hb.grandTotal()) + " · Held at " + hb.heldAt()
+                            + (hb.wholesale() ? " · WHOLESALE" : ""));
+                    lMeta.getStyleClass().add("text-caption");
+                    VBox info = new VBox(2, lTitle, lMeta);
+                    HBox.setHgrow(info, Priority.ALWAYS);
+
+                    Button btnResume = new Button("Resume");
+                    btnResume.getStyleClass().add("btn-primary");
+                    btnResume.setOnAction(e -> {
+                        dialog.closeForce();
+                        resumeHeldBill(hb);
+                    });
+
+                    Button btnDel = new Button("Discard");
+                    btnDel.getStyleClass().add("btn-danger");
+                    btnDel.setOnAction(e -> {
+                        if (AlertUtils.showConfirmation("Discard Held Bill", "Remove " + hb.label() + " (" + hb.items().size() + " items)?")) {
+                            heldBills.remove(hb);
+                            refreshHeldBillsUI();
+                            run();
+                        }
+                    });
+
+                    HBox row = new HBox(10, info, btnResume, btnDel);
+                    row.setAlignment(Pos.CENTER_LEFT);
+                    row.setPadding(new Insets(10, 12, 10, 12));
+                    row.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #E2E8F0; -fx-border-radius: 8px; -fx-background-radius: 8px;");
+                    listBox.getChildren().add(row);
+                }
+            }
+        };
+        renderList.run();
+
+        Button btnHoldNow = new Button("Hold Current Bill");
+        btnHoldNow.getStyleClass().add("btn-primary-outline");
+        btnHoldNow.setDisable(cartItems.isEmpty());
+        btnHoldNow.setOnAction(e -> {
+            parkCurrentCartInternal();
+            btnHoldNow.setDisable(true);
+            renderList.run();
+        });
+
+        dialog.setContent(listBox);
+        dialog.getFooter().addLeft(btnHoldNow);
+        dialog.getFooter().addCancel("Close", dialog::closeForce);
+        dialog.showAndWait();
+    }
+
+    private static SaleItem copySaleItem(SaleItem src) {
+        SaleItem c = new SaleItem();
+        c.setId(src.getId());
+        c.setSaleId(src.getSaleId());
+        c.setProductId(src.getProductId());
+        c.setProductCode(src.getProductCode());
+        c.setProductName(src.getProductName());
+        c.setProductNameTamil(src.getProductNameTamil());
+        c.setHsn(src.getHsn());
+        c.setBatchNo(src.getBatchNo());
+        c.setUnit(src.getUnit());
+        c.setQty(src.getQty());
+        c.setMrp(src.getMrp());
+        c.setRate(src.getRate());
+        c.setDiscount(src.getDiscount());
+        c.setGstPercent(src.getGstPercent());
+        c.setTaxableAmount(src.getTaxableAmount());
+        c.setCgst(src.getCgst());
+        c.setSgst(src.getSgst());
+        c.setIgst(src.getIgst());
+        c.setTotal(src.getTotal());
+        return c;
     }
 }
