@@ -1,10 +1,10 @@
 {
-  "version": "2.2.0",
-  "updatedAt": "29 Dec 2026, 12:49 AM IST",
+  "version": "2.2.1",
+  "updatedAt": "30 Dec 2026, 08:46 AM IST",
   "developer": "Muthuhariramar (GuttBrains)",
-  "zipUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.2.0/Anachi_Supermarket_POS_Windows.zip",
-  "zipSha256": "0dd25159e0215ff2568486407e9865952d02aaa252ede48e43ff2d7789ad9cb1",
-  "jarUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.2.0/cooldrinks-erp-1.0.0.jar",
-  "notes": "v2.2.0: Major speed & smoothness optimizations (SQLite RAM cache/mmap + 12 indexes, debounced layout listeners, async cached thumbnails, Check_Performance.bat speed diagnostic), multi-customer Hold/Resume billing (F6/F7 with clean slot numbering), 1-click WhatsApp PDF-only auto-send (no Meta API), searchable Category suggestions in Add/Edit Product, and macOS CoreText receipt crash fix.",
-  "sha256": "8fb66cb2cc6bcf4b64adbef287e6e9573e9b3f5a707fa289486e33ffd4932176"
+  "zipUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.2.1/Anachi_Supermarket_POS_Windows.zip",
+  "zipSha256": "5d898bc2f85cf206e8b447788c2b72d21b31492bd40c8e534925bfa8a9d128d7",
+  "jarUrl": "https://annachi-pos-updates.guttbrains.workers.dev/download/v2.2.1/cooldrinks-erp-1.0.0.jar",
+  "notes": "v2.2.1: Billing Counter typing/scroll performance optimizations, >30 paise round-off (9b5a540), plus v2.2.0 Hold/Resume billing, WhatsApp PDF-only auto-send, and Java 17 compatibility.",
+  "sha256": "949767df2ca48d77099f2d0ea9c73ff6ebb6f93ca8aa246910af0791461c5842"
 }

@@ -20,7 +20,7 @@ public class AppConfig {
 
     public static final String APP_NAME = "ANNACHI SUPERMARKET POS";
     public static final String APP_SUBTITLE = "RETAIL BILLING & INVENTORY MANAGEMENT";
-    public static final String APP_VERSION = "2.2.0";
+    public static final String APP_VERSION = "2.2.1";
 
     // Application Data Directory
     private static final String USER_HOME = System.getProperty("user.home");

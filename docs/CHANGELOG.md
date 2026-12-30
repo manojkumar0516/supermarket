@@ -1,5 +1,6 @@
 # Changelog — Annachi Supermarket POS
 
+- **2026-12-30**: Released `v2.2.1` with pulled Billing Counter typing/scroll performance optimizations and >30 paise round-off (`9b5a540`).
 - **2026-12-29**: Added live search and autocomplete suggestions (prefix-first, contains-second, instant dropdown popup) to the **Category** selector inside Add/Edit Product (`ProductMasterView`).
 - **2026-12-29**: Automated WhatsApp PDF-only attach & send in `PrintService.sendWhatsApp(...)` using `whatsapp://send` + background `java.awt.Robot` (`Ctrl+V`/`Cmd+V` + `Enter`, with non-blocking toast and manual fallback if permissions/focus block automation).
 - **2026-12-28**: Updated `PrintService.sendWhatsApp(...)` to open WhatsApp chat in **PDF-only mode** (no prefilled text bill dump), copy the invoice PDF to clipboard, and support both macOS (`open -R` / `Cmd+V`) and Windows (`explorer.exe` / `Ctrl+V`).
