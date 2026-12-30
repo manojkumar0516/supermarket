@@ -52,17 +52,23 @@ public final class SelectAllOnFocus {
         scene.rootProperty().addListener((o, oldRoot, newRoot) -> {
             if (newRoot != null) walk(newRoot);
         });
-        final boolean[] scheduled = {false};
-        final long[] lastRunNs = {0L};
-        scene.addPostLayoutPulseListener(() -> {
-            long now = System.nanoTime();
-            if (scheduled[0] || (now - lastRunNs[0]) < 200_000_000L) return;
-            scheduled[0] = true;
-            Platform.runLater(() -> {
-                scheduled[0] = false;
-                lastRunNs[0] = System.nanoTime();
-                if (scene.getRoot() != null) walk(scene.getRoot());
-            });
+        scene.focusOwnerProperty().addListener((o, oldFocus, newFocus) -> {
+            if (newFocus instanceof TextField tf) {
+                boolean wasHooked = tf.getProperties().containsKey(NODE_HOOKED);
+                attach(tf);
+                if (!wasHooked && tf.isEditable()) {
+                    Platform.runLater(() -> {
+                        if (tf.isFocused() && tf.isEditable()
+                                && !tf.getText().isEmpty() && tf.getSelectedText().isEmpty()) {
+                            tf.selectAll();
+                        }
+                    });
+                }
+            } else if (newFocus instanceof Spinner<?> sp && sp.getEditor() != null) {
+                attach(sp.getEditor());
+            } else if (newFocus instanceof ComboBox<?> cb && cb.isEditable() && cb.getEditor() != null) {
+                attach(cb.getEditor());
+            }
         });
     }
 

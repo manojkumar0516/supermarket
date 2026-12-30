@@ -36,10 +36,12 @@ public final class TextSize {
         public Level next() { return values()[(ordinal() + 1) % values().length]; }
     }
 
-    private static final String BASE = "ts.base", ORIG_STYLE = "ts.orig", APPLIED = "ts.applied";
+    private static final String BASE = "ts.base", ORIG_STYLE = "ts.orig", APPLIED = "ts.applied", DONE_LEVEL = "ts.doneLevel";
     /** Add this style class to a node to keep its size unchanged (e.g. the receipt preview). */
     public static final String SKIP_CLASS = "fixed-text-size";
     private static final Pattern FONT_SIZE = Pattern.compile("-fx-font-size\\s*:\\s*([0-9.]+)px");
+    private static final Pattern PREF_HEIGHT = Pattern.compile("-fx-pref-height\\s*:[^;]+;?");
+    private static final Pattern MAX_HEIGHT = Pattern.compile("-fx-max-height\\s*:[^;]+;?");
 
     private static Level current = Level.LARGE;
     private static boolean installed = false;
@@ -85,10 +87,10 @@ public final class TextSize {
         scene.getProperties().put("ts.hooked", Boolean.TRUE);
         final boolean[] scheduled = {false};
         final long[] lastRunNs = {0L};
-        // Debounced post-layout sizing: avoids walking thousands of nodes on every hover/scroll pulse.
+        // Debounced post-layout sizing: avoids walking thousands of nodes on every hover/scroll/keystroke pulse.
         scene.addPostLayoutPulseListener(() -> {
             long now = System.nanoTime();
-            if (scheduled[0] || (now - lastRunNs[0]) < 150_000_000L) return;
+            if (scheduled[0] || (now - lastRunNs[0]) < 400_000_000L) return;
             scheduled[0] = true;
             javafx.application.Platform.runLater(() -> {
                 scheduled[0] = false;
@@ -172,6 +174,9 @@ public final class TextSize {
         var props = c.getProperties();
         String style = c.getStyle() == null ? "" : c.getStyle();
         Object applied = props.get(APPLIED);
+        if (current.equals(props.get(DONE_LEVEL)) && applied != null && applied.equals(style)) {
+            return;
+        }
 
         if (applied == null || !applied.equals(style)) {
             // First time, or the program changed the style since: remember the program's own style.
@@ -197,9 +202,7 @@ public final class TextSize {
             double raw = Math.max(current.min, base * current.factor);
             double capped = base >= 22 ? Math.min(38, raw) : Math.min(24, raw);
             double size = Math.round(capped);
-            String cleaned = orig
-                    .replaceAll("-fx-pref-height\\s*:[^;]+;?", "")
-                    .replaceAll("-fx-max-height\\s*:[^;]+;?", "");
+            String cleaned = MAX_HEIGHT.matcher(PREF_HEIGHT.matcher(orig).replaceAll("")).replaceAll("");
             String sep = cleaned.isBlank() || cleaned.trim().endsWith(";") ? "" : ";";
             wanted = cleaned + sep + " -fx-font-size: " + (int) size + "px;";
         }
@@ -214,6 +217,7 @@ public final class TextSize {
         }
         if (!wanted.equals(style)) c.setStyle(wanted);
         props.put(APPLIED, wanted);
+        props.put(DONE_LEVEL, current);
     }
 
     private static String cachedTamilFont = null;

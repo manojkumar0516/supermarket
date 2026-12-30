@@ -39,7 +39,7 @@ import java.util.function.DoubleSupplier;
 import java.util.stream.Collectors;
 
 public class SalesBillingView {
-    private static final int DEFAULT_RESULT_LIMIT = 250;
+    private static final int DEFAULT_RESULT_LIMIT = 48;
 
     private final MainLayout mainLayout;
     private final CustomerRepository customerRepository = new CustomerRepository();
@@ -63,6 +63,8 @@ public class SalesBillingView {
     private boolean showAllMatches = false;
     private List<Product> currentFilteredProducts = new ArrayList<>();
     private int totalMatchingCount = 0;
+    private List<String> renderedCategoryList = new ArrayList<>();
+    private String lastGridRenderSignature = "";
 
     // Cart & Summary Controls
     private TableView<SaleItem> tableCart;
@@ -455,7 +457,7 @@ public class SalesBillingView {
             txtBarcodeOrCode.requestFocus();
         });
 
-        searchDebounce = new javafx.animation.PauseTransition(javafx.util.Duration.millis(90));
+        searchDebounce = new javafx.animation.PauseTransition(javafx.util.Duration.millis(180));
         searchDebounce.setOnFinished(e -> {
             showAllMatches = false;
             filterQuickProducts(txtBarcodeOrCode.getText());
@@ -554,6 +556,16 @@ public class SalesBillingView {
                 + "; -fx-background: " + DesignTokens.BG_APP
                 + "; -fx-border-color: " + DesignTokens.BORDER
                 + "; -fx-border-radius: 8px; -fx-background-radius: 8px;");
+        gridScroll.setOnScroll(ev -> {
+            if (ev.getDeltaY() != 0 && productGridPane.getHeight() > gridScroll.getViewportBounds().getHeight()) {
+                double scrollableHeight = productGridPane.getHeight() - gridScroll.getViewportBounds().getHeight();
+                if (scrollableHeight > 0) {
+                    double delta = (ev.getDeltaY() * 2.2) / scrollableHeight;
+                    gridScroll.setVvalue(Math.max(0.0, Math.min(1.0, gridScroll.getVvalue() - delta)));
+                    ev.consume();
+                }
+            }
+        });
         VBox.setVgrow(gridScroll, Priority.ALWAYS);
 
         // 5. Status Feedback Line
@@ -567,8 +579,6 @@ public class SalesBillingView {
     }
 
     private void buildCategoryPills() {
-        categoryPillsBar.getChildren().clear();
-
         List<String> categories = new ArrayList<>();
         categories.add("ALL");
         if (categoryNamesCache.isEmpty()) {
@@ -580,10 +590,19 @@ public class SalesBillingView {
             selectedCategory = "ALL";
         }
 
+        if (categories.equals(renderedCategoryList) && categoryPillsBar.getChildren().size() == categories.size()) {
+            updateCategoryPillActiveStyles(categories);
+            return;
+        }
+
+        renderedCategoryList = new ArrayList<>(categories);
+        categoryPillsBar.getChildren().clear();
+
         for (String cat : categories) {
             String label = "ALL".equals(cat) ? "All Items" : cat;
             Button btnPill = new Button(label);
             btnPill.setMinWidth(Region.USE_PREF_SIZE);
+            btnPill.setUserData(cat);
             btnPill.getStyleClass().add("category-pill");
             if (cat.equals(selectedCategory)) {
                 btnPill.getStyleClass().add("category-pill-active");
@@ -591,7 +610,7 @@ public class SalesBillingView {
             btnPill.setOnAction(e -> {
                 selectedCategory = cat;
                 showAllMatches = false;
-                buildCategoryPills();
+                updateCategoryPillActiveStyles(renderedCategoryList);
                 filterQuickProducts(txtBarcodeOrCode.getText());
                 if (txtBarcodeOrCode != null) txtBarcodeOrCode.requestFocus();
             });
@@ -599,8 +618,35 @@ public class SalesBillingView {
         }
     }
 
+    private void updateCategoryPillActiveStyles(List<String> categories) {
+        for (Node node : categoryPillsBar.getChildren()) {
+            if (node instanceof Button btn) {
+                String cat = String.valueOf(btn.getUserData());
+                boolean active = cat.equals(selectedCategory);
+                if (active && !btn.getStyleClass().contains("category-pill-active")) {
+                    btn.getStyleClass().add("category-pill-active");
+                } else if (!active) {
+                    btn.getStyleClass().remove("category-pill-active");
+                }
+            }
+        }
+    }
+
     private void renderProductGrid() {
         if (productGridPane == null) return;
+
+        StringBuilder sig = new StringBuilder(currentFilteredProducts.size() * 16);
+        sig.append(isWholesaleMode ? 'W' : 'R').append('|');
+        for (Product p : currentFilteredProducts) {
+            sig.append(p.getId()).append(':').append(p.getCurrentStock()).append(':')
+               .append(p.getSellingRate()).append(':').append(p.getWholesaleRate()).append(';');
+        }
+        String newSig = sig.toString();
+        if (newSig.equals(lastGridRenderSignature)) {
+            return;
+        }
+        lastGridRenderSignature = newSig;
+
         productGridPane.getChildren().clear();
 
         if (currentFilteredProducts.isEmpty()) {
@@ -684,11 +730,13 @@ public class SalesBillingView {
         lblPrice.getStyleClass().add("product-cell-price");
         lblPrice.setMinWidth(Region.USE_PREF_SIZE);
 
-        FlowPane footer = new FlowPane(6, 4);
+        HBox footer = new HBox(6);
         footer.setAlignment(Pos.CENTER_LEFT);
         footer.getChildren().add(lblPrice);
 
         if (item.getPackSize() > 1 && item.getBoxSellingPrice() > 0) {
+            Region footerSp = new Region();
+            HBox.setHgrow(footerSp, Priority.ALWAYS);
             Button btnBox = new Button("+ Box (" + item.getPackSize() + ")");
             btnBox.getStyleClass().add("btn-tile-box");
             btnBox.setMinWidth(Region.USE_PREF_SIZE);
@@ -698,7 +746,7 @@ public class SalesBillingView {
                 txtBarcodeOrCode.clear();
                 txtBarcodeOrCode.requestFocus();
             });
-            footer.getChildren().add(btnBox);
+            footer.getChildren().addAll(footerSp, btnBox);
         }
 
         tile.getChildren().addAll(topRow, midRow, footer);
@@ -1693,27 +1741,48 @@ public class SalesBillingView {
     }
 
     private void recalculateTotals() {
-        double grandTotal = 0.0;
+        double rawTotal = 0.0;
         double taxable = 0.0;
         double tax = 0.0;
         int totalItems = 0;
 
         for (SaleItem item : cartItems) {
-            grandTotal += item.getTotal();
+            rawTotal += item.getTotal();
             taxable += item.getTaxableAmount();
             tax += (item.getCgst() + item.getSgst());
             totalItems += item.getQty();
         }
 
+        double grandTotal = roundOffAmount(rawTotal);
+        double roundOff = Math.round((grandTotal - rawTotal) * 100.0) / 100.0;
+
         lblItemCount.setText("(" + totalItems + " items)");
         lblSubtotal.setText("Taxable: " + FormatUtils.formatCurrency(taxable));
-        lblGstTotal.setText("GST (Incl. in MRP): " + FormatUtils.formatCurrency(tax));
+        String gstText = "GST (Incl. in MRP): " + FormatUtils.formatCurrency(tax);
+        if (Math.abs(roundOff) >= 0.005) {
+            String sign = roundOff > 0 ? "+" : "-";
+            gstText += "  ·  Round Off: " + sign + FormatUtils.formatCurrency(Math.abs(roundOff));
+        }
+        lblGstTotal.setText(gstText);
         lblGrandTotal.setText(FormatUtils.formatCurrency(grandTotal));
         updatePointsLine();
     }
 
-    private double calculateGrandTotalValue() {
+    private double calculateRawTotalValue() {
         return cartItems.stream().mapToDouble(SaleItem::getTotal).sum();
+    }
+
+    private double calculateGrandTotalValue() {
+        return roundOffAmount(calculateRawTotalValue());
+    }
+
+    /** Rounds bill total to whole rupees: <= 30 paise rounds down, > 30 paise rounds up. */
+    public static double roundOffAmount(double rawTotal) {
+        if (rawTotal <= 0.0) return 0.0;
+        long totalPaise = Math.round(rawTotal * 100.0);
+        long rupees = totalPaise / 100;
+        long paise = totalPaise % 100;
+        return paise > 30 ? (double) (rupees + 1) : (double) rupees;
     }
 
     // --------------------------------------------------------------------------
@@ -2152,12 +2221,15 @@ public class SalesBillingView {
             double pointsValue = Math.round(pointsRedeemed * rules.pointValue * 100.0) / 100.0;
             double paidTotal = Math.min(grandTotal, Math.max(0, paidAmount) + pointsValue);
 
+            double rawTotal = calculateRawTotalValue();
+            double roundOff = Math.round((grandTotal - rawTotal) * 100.0) / 100.0;
+
             sale.setSubtotal(taxable);
             sale.setDiscount(0.0);
             sale.setCgst(cgst);
             sale.setSgst(sgst);
             sale.setIgst(0.0);
-            sale.setRoundOff(0.0);
+            sale.setRoundOff(roundOff);
             sale.setGrandTotal(grandTotal);
             sale.setPointsRedeemed(pointsRedeemed);
             sale.setPointsValue(pointsValue);

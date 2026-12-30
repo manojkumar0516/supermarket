@@ -129,6 +129,7 @@ public class ProductCell extends ListCell<Product> {
             if (img == null) {
                 img = new Image(f.toURI().toString(), size, size, true, true, true);
                 if (img.isError()) return null;
+                if (IMAGE_CACHE.size() > 200) IMAGE_CACHE.clear();
                 IMAGE_CACHE.put(key, img);
             }
             ImageView iv = new ImageView(img);

@@ -372,6 +372,10 @@ public class ReceiptPrinter {
         if (pointsDisc > 0.005) {
             sb.append("⭐ ").append(w.paidByPoints()).append(" (").append(sale.getPointsRedeemed()).append(" pts): -").append(money(pointsDisc)).append("\n");
         }
+        if (Math.abs(sale.getRoundOff()) >= 0.005) {
+            String roSign = sale.getRoundOff() > 0 ? "+" : "-";
+            sb.append(tamil ? "ரவுண்ட் ஆஃப்: " : "Round Off: ").append(roSign).append(money(Math.abs(sale.getRoundOff()))).append("\n");
+        }
         sb.append(sep);
         sb.append("💰 *").append(w.total().toUpperCase()).append(": ").append(money(total)).append("*\n");
         sb.append(sep);
@@ -684,6 +688,10 @@ public class ReceiptPrinter {
         }
         if (pointsDisc > 0.005) {
             box.getChildren().add(lr(w.paidByPoints() + " (" + sale.getPointsRedeemed() + ")", "-" + money(pointsDisc), family, base, false, contentW));
+        }
+        if (Math.abs(sale.getRoundOff()) >= 0.005) {
+            String roSign = sale.getRoundOff() > 0 ? "+" : "-";
+            box.getChildren().add(lr(ta ? "ரவுண்ட் ஆஃப்" : "Round Off", roSign + money(Math.abs(sale.getRoundOff())), family, base, false, contentW));
         }
         box.getChildren().add(lr(w.total(), money(total), family, base + 4.5, true, contentW));
         if (saved > 0.005) {
